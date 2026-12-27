@@ -70,7 +70,7 @@ public enum Fase
 /// <summary>A che punto è un'installazione. I byte ci sono solo mentre scarica.</summary>
 public readonly record struct Passo(Fase Fase, long Fatti = 0, long Tutti = 0);
 
-/// <summary>Cosa sa winget di un programma: la versione che c'è, l'ultima, e se vale la pena aggiornare.</summary>
+/// <summary>Cosa sa winget di un programma installato: la versione, se la conosce, l'ultima uscita, e se vale la pena aggiornare.</summary>
 public sealed record Pacchetto(string? Installata, string? Ultima, bool DaAggiornare);
 
 /// <summary>Il gestore dei pacchetti di Windows. Gli errori arrivano come Problema, già in parole semplici.</summary>

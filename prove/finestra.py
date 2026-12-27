@@ -198,50 +198,90 @@ def con_i_giochi(p):
     return gc
 
 
-def programmi(p, quale):
+def programmi(p, quale, numero="", vecchia=""):
     print(f"\n== Un PC senza Steam, e winget al lavoro su «{quale}»")
     base = Path(os.environ.get("RUNNER_TEMP", os.environ["TEMP"])) / "gc-nuovo"
     shutil.rmtree(base, ignore_errors=True)
     subprocess.run(["reg", "delete", r"HKCU\Software\Valve", "/f"], capture_output=True)
+    if vecchia:
+        # Una versione di prima, messa dal prompt: così c'è qualcosa da aggiornare
+        fatto = subprocess.run(["winget", "install", "--id", numero, "--version", vecchia, "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements"], capture_output=True)
+        print(f"   {numero} {vecchia} dal prompt: codice {fatto.returncode}")
     gc = Programma(p, base)
     g = gc.pagina
-    segna("accoglie chi non ha Steam", aspetta(lambda: "Cosa giochi oggi?" in g.inner_text(".palco"), 15))
-    time.sleep(4)
-    foto("6-senza-steam")
-    stato = "id => import('./stato.js').then(m => { const p = m.stato.programmi.get(id); return { ...p, controllato: m.stato.controllato, guaio: m.stato.guaio }; })"
-    s = aspetta(lambda: (x := g.evaluate(stato, quale))["controllato"] and x, 180, 1)
-    segna("winget risponde", s and not s["guaio"], s)
-    gc.vai(next(z for z in ("negozi", "strumenti", "emulatori", "cloud", "ia") if g.evaluate(
-        "([z, id]) => import('./stato.js').then(m => m.vociCatalogo().some(p => p.id === id && p.sezione === z))", [z, quale])))
+    leggi = "id => import('./stato.js').then(m => { const p = m.stato.programmi.get(id); return { ...p, controllato: m.stato.controllato, guaio: m.stato.guaio }; })"
+    stato = lambda: g.evaluate(leggi, quale)
     nome = g.evaluate("id => import('./stato.js').then(m => m.vociCatalogo().find(p => p.id === id).nome)", quale)
+    casa = next(z for z in ("negozi", "strumenti", "emulatori", "cloud", "ia") if g.evaluate(
+        "([z, id]) => import('./stato.js').then(m => m.vociCatalogo().some(p => p.id === id && p.sezione === z))", [z, quale]))
     riga = g.locator(".programma", has=g.locator(".nome", has_text=nome)).first
+    fermo = lambda: (stato().get("lavoro") or {}).get("fase") not in ("attesa", "scarico", "installo", "tolgo")
+
+    segna("accoglie chi non ha Steam", aspetta(lambda: "Cosa giochi oggi?" in g.inner_text(".palco"), 15))
+    time.sleep(3)
+    foto("6-senza-steam")
+    s = aspetta(lambda: (x := stato())["controllato"] and x, 180, 0.5)
+    segna("winget risponde", s and not s["guaio"], s)
+
+    if vecchia:
+        segna("vede la versione vecchia", s and s["presenza"] == "daAggiornare" and s["versione"].startswith(vecchia[:3]), f"{s.get('versione')} -> {s.get('ultima')}")
+        gc.vai("aggiornamenti")
+        foto("7-da-aggiornare")
+        riga.locator("button", has_text="Aggiorna").first.click()
+        time.sleep(1)
+        aspetta(fermo, 420, 1)
+        fatto = aspetta(lambda: (x := stato())["presenza"] == "presente" and x.get("versione") != s["versione"] and x, 40, 1)
+        segna("aggiornato", fatto, fatto or stato())
+        gc.vai(casa)
+        togli(gc, riga, stato)
+
+    gc.vai(casa)
     riga.scroll_into_view_if_needed()
     riga.locator("button", has_text="Installa").first.click()
     visto = aspetta(lambda: "Scarico" in riga.inner_text() and "MB" in riga.inner_text(), 60, 0.1)
     segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
-    foto("7-installa")
-    aspetta(lambda: (g.evaluate(stato, quale).get("lavoro") or {}).get("fase") not in ("attesa", "scarico", "installo"), 420, 1)
-    fatto = aspetta(lambda: (x := g.evaluate(stato, quale))["presenza"] != "assente" and x.get("versione") and x, 40, 1)
-    segna("installato", fatto, fatto or g.evaluate(stato, quale))
-    if not fatto:
-        subprocess.run(["winget", "list", "--id", g.evaluate("id => id", quale), "--accept-source-agreements"])
-        subprocess.run(["powershell", "-c", f"Get-StartApps | Where-Object Name -like '*{nome}*' | Format-List"])
-    segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 20)
+    foto("8-installa")
+    aspetta(fermo, 600, 1)
+    fatto = aspetta(lambda: (x := stato())["presenza"] != "assente" and x.get("versione") and x, 40, 1)
+    segna("installato", fatto, fatto or stato())
+    segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)
           and aspetta(lambda: riga.locator("img").first.evaluate("i => i.naturalWidth") == 128, 10))
-    foto("8-installato")
-    riga.locator(".menu > button").click()
-    riga.locator("[role=menuitem]", has_text="Disinstalla").click()
-    g.click("#domanda button[value=si]")
-    tolto = aspetta(lambda: g.evaluate(stato, quale)["presenza"] == "assente", 240, 1)
-    segna("disinstallato", tolto, g.evaluate(stato, quale))
+    foto("9-installato")
+    if not fatto:
+        subprocess.run(["winget", "list", nome, "--accept-source-agreements"])
+        subprocess.run(["powershell", "-c", f"Get-StartApps | Where-Object Name -like '*{nome}*' | Format-List"])
+    prima = processi()
+    riga.locator("button", has_text="Apri").click()
+    nuovi = aspetta(lambda: processi() - prima, 25, 1)
+    segna("si apre dal suo pulsante", nuovi, sorted(nuovi or []))
+    time.sleep(3)
+    foto("10-aperto")
+    for processo in nuovi or []:
+        subprocess.run(["taskkill", "/IM", processo, "/F"], capture_output=True)
+    u32.SetForegroundWindow(gc.h)
+    if not vecchia:
+        togli(gc, riga, stato)
     segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
     segna("si chiude", gc.chiudi())
     return gc
 
 
+def processi():
+    righe = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace").stdout.splitlines()
+    return {r.split('","')[0].strip('"') for r in righe} - {"tasklist.exe", "conhost.exe", "svchost.exe", "msedgewebview2.exe", "dllhost.exe", "WmiPrvSE.exe"}
+
+
+def togli(gc, riga, stato):
+    riga.scroll_into_view_if_needed()
+    riga.locator(".menu > button").click()
+    riga.locator("[role=menuitem]", has_text="Disinstalla").click()
+    gc.pagina.click("#domanda button[value=si]")
+    segna("disinstallato", aspetta(lambda: stato()["presenza"] == "assente", 240, 1), stato())
+
+
 with sync_playwright() as p:
     solo = os.environ.get("GC_SOLO", "")
-    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, os.environ.get("GC_PROGRAMMA", "moonlight")))) if solo in ("", n)]:
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, *(os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0").split()))) if solo in ("", n)]:
         try:
             gc = prova()
             print("--- diario\n" + gc.diario())

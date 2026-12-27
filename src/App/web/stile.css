@@ -143,7 +143,7 @@ button { border: 0; background: none; padding: 0; cursor: default; }
     app-region: drag;
     transition: background-color .2s;
 }
-.cima.scorsa { background: color-mix(in srgb, var(--fondo) 94%, transparent); box-shadow: 0 1px 0 var(--filo); }
+.cima.scorsa { background: var(--fondo); box-shadow: 0 1px 0 var(--filo); }
 .cima button { app-region: no-drag; }
 .tondo {
     display: grid;
@@ -363,7 +363,8 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 
 .gruppo + .gruppo { margin-top: 34px; }
 .gruppo > h2 { margin-bottom: 4px; }
-.gruppo > p { color: var(--testo-piano); max-width: 68ch; }
+.gruppo > p, .da-soli { color: var(--testo-piano); max-width: 68ch; }
+.da-soli { margin-top: 34px; }
 .righe { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 0 40px; margin-top: 8px; }
 .programma { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; min-height: 84px; padding: 12px 0; border-bottom: 1px solid #222a4e; }
 .programma > img { width: 48px; height: 48px; object-fit: contain; border-radius: 10px; }

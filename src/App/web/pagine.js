@@ -5,7 +5,7 @@ import { barra, bottone, conta, data, dataIntera, el, figura, maiuscola, menu, o
 import { claude } from "./claude.js";
 import { Palco } from "./palco.js";
 import { apriCinema, pellicola } from "./cinema.js";
-import { avvisa, calma, chiediConferma, prova, stato, trovaGioco, vai, vecchi } from "./stato.js";
+import { avvisa, calma, chiediConferma, prova, stato, trovaGioco, vai, vecchi, vociCatalogo } from "./stato.js";
 
 // --- Pezzi comuni --------------------------------------------------------------------------------
 
@@ -543,6 +543,7 @@ export function aggiornamenti() {
         }
     }, { icona: "aggiorna" });
     const riassunto = el("p");
+    const daSoli = el("p", { class: "da-soli" });
     const parteProgrammi = el("section", { class: "gruppo" }, el("h2", null, "Programmi"), programmi);
     const parteGiochi = el("section", { class: "gruppo" }, el("h2", null, "Giochi"), el("p", null, "Li scarica Steam, quando il gioco è chiuso."), giochiVecchi);
     const visti = new Set();
@@ -558,7 +559,8 @@ export function aggiornamenti() {
         avvisoWinget(guaio);
         // Quelli già aggiornati restano in pagina finché ci sei: sparire sotto il mouse confonde
         vecchi().forEach(p => visti.add(p.id));
-        const elenco = stato.sezioni.flatMap(s => s.gruppi.flatMap(g => g.programmi.map(p => ({ ...p, sezione: s.id })))).filter(p => visti.has(p.id));
+        const elenco = vociCatalogo().filter(p => visti.has(p.id));
+        const autonomi = vociCatalogo().filter(p => p.daSolo && stato.programmi.get(p.id)?.presenza === "presente").map(p => p.nome);
         const daFare = vecchi().filter(p => !inCorso(stato.programmi.get(p.id).lavoro));
         const inSteam = stato.giochi.giochi.filter(g => ["daAggiornare", "inArrivo", "inPausa"].includes(g.stato));
         metti(elenco);
@@ -566,6 +568,8 @@ export function aggiornamenti() {
         mettiGiochi(inSteam);
         parteProgrammi.hidden = elenco.length === 0;
         parteGiochi.hidden = inSteam.length === 0;
+        daSoli.hidden = autonomi.length === 0;
+        daSoli.textContent = autonomi.length === 1 ? `${autonomi[0]} si aggiorna da solo, quindi qui non compare.` : `${elenca(autonomi)} si aggiornano da soli, quindi qui non compaiono.`;
         tutto.hidden = daFare.length < 2;
         riassunto.textContent = !stato.controllato ? "Chiedo a winget quali programmi hanno una versione nuova."
             : daFare.length ? (daFare.length === 1 ? "Un programma ha una versione nuova." : `${daFare.length} programmi hanno una versione nuova.`)
@@ -574,7 +578,7 @@ export function aggiornamenti() {
 
     aggiorna();
     return {
-        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, "Aggiornamenti"), riassunto, el("div", { class: "azioni" }, tutto, controlla)), guaio, parteProgrammi, parteGiochi),
+        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, "Aggiornamenti"), riassunto, el("div", { class: "azioni" }, tutto, controlla)), guaio, parteProgrammi, parteGiochi, daSoli),
         notizie: { programmi: aggiorna, lavoro: aggiorna, giochi: aggiorna },
     };
 }

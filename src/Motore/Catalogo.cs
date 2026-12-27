@@ -34,6 +34,12 @@ public sealed record Programma
     /// <summary>Dove installarlo, per i pochi che non sanno scegliere da soli.</summary>
     public string? Cartella { get; init; }
 
+    /// <summary>
+    /// Si aggiorna da solo: su winget è segnato RequireExplicitUpgrade o UpgradeBehavior: deny, e la versione che winget legge
+    /// resta indietro. Segnalarla sarebbe un falso allarme.
+    /// </summary>
+    public bool DaSolo { get; init; }
+
     /// <summary>Giochi e parole che portano qui, nella ricerca.</summary>
     public string Cerca { get; init; } = "";
 

@@ -234,8 +234,8 @@ public sealed class Programmi : IDisposable
         // Winget riconosce anche chi l'ha installato per conto suo; se non lo conosce resta il menu Start
         var presenza = pacchetto switch
         {
-            { Installata: not null, DaAggiornare: true } => Presenza.DaAggiornare,
-            { Installata: not null } => Presenza.Presente,
+            { DaAggiornare: true } when !programma.DaSolo => Presenza.DaAggiornare,
+            not null => Presenza.Presente,
             _ => siApre ? Presenza.Presente : Presenza.Assente,
         };
         return new StatoProgramma(programma.Id, presenza, siApre) { Versione = pacchetto?.Installata, Ultima = pacchetto?.Ultima, Lavoro = lavoro };
@@ -327,9 +327,27 @@ public sealed class Programmi : IDisposable
         Avanza?.Invoke(fine);
         if (fine.Fase == Fase.Finito)
         {
-            // Certi programmi finiscono di scrivere la loro voce nel menu Start un attimo dopo
-            await Task.Delay(1500);
             await Controlla();
+            _ = Task.Run(() => AspettaIlMenu(fine));
+        }
+    }
+
+    /// <summary>
+    /// Windows si accorge di una voce nuova nel menu Start, o di una tolta, qualche secondo dopo la fine del lavoro.
+    /// Intanto la fila va avanti.
+    /// </summary>
+    private async Task AspettaIlMenu(Lavoro fine)
+    {
+        var programma = catalogo.Trova(fine.Id)!;
+        for (var giro = 0; giro < 12 && !chiusura.IsCancellationRequested; giro++)
+        {
+            if (Elenco().First(s => s.Id == programma.Id).SiApre != (fine.Cosa == Cosa.Togli))
+            {
+                return;
+            }
+            await Task.Delay(1500);
+            LeggiMenu();
+            Cambiati?.Invoke();
         }
     }
 

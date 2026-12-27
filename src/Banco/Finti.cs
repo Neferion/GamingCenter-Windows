@@ -57,7 +57,7 @@ public sealed class SistemaFinto(string? steam, Catalogo catalogo) : ISistema
 
 public sealed class WingetFinto(SistemaFinto sistema, Catalogo catalogo) : IWinget
 {
-    private readonly HashSet<string> vecchi = ["discord", "obs"];
+    private readonly HashSet<string> vecchi = ["claude", "discord", "obs"];
 
     /// <summary>Se non è null, winget risponde sempre così.</summary>
     public string? Guasto { get; set; }

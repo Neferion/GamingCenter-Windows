@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs:
+      programma:
+        description: Il programma del catalogo da installare e togliere, per esempio battlenet
+        required: false
 
 permissions:
   contents: read
@@ -30,6 +34,8 @@ jobs:
         shell: pwsh
         env:
           PYTHONUTF8: "1"
+          GC_PROGRAMMA: ${{ inputs.programma }}
+          GC_SOLO: ${{ inputs.programma && 'programmi' || '' }}
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Lo schermo resta com'è: $_" }
           pip install --quiet playwright pillow

@@ -87,7 +87,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         // Il catalogo di Microsoft insieme a quello che c'è su questo PC, così ogni programma sa se è già installato
         var remoto = gestore.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog);
         remoto.AcceptSourceAgreements = true;
-        var insieme = new CreateCompositePackageCatalogOptions { CompositeSearchBehavior = CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs };
+        var insieme = new CreateCompositePackageCatalogOptions { CompositeSearchBehavior = CompositeSearchBehavior.RemotePackagesFromAllCatalogs };
         insieme.Catalogs.Add(remoto);
         var collegamento = await gestore.CreateCompositePackageCatalog(insieme).ConnectAsync().AsTask(stop);
         if (collegamento.Status != ConnectResultStatus.Ok)
