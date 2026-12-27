@@ -142,21 +142,15 @@ internal sealed class Finestra : Form
             var sopra = Marshal.PtrToStructure<Win32.Riquadro>(m.LParam).Sopra;
             base.WndProc(ref m);
             var riquadro = Marshal.PtrToStructure<Win32.Riquadro>(m.LParam);
-            // Massimizzata, Windows la fa sporgere dallo schermo quanto la cornice
+            // Massimizzata, Windows la fa sporgere dallo schermo quanto la cornice. Lo si chiede a lui: WindowState qui è ancora quello di prima
             var dpi = (uint)DeviceDpi;
-            riquadro.Sopra = sopra + (IsZoomed ? Win32.GetSystemMetricsForDpi(Win32.SM_CYSIZEFRAME, dpi) + Win32.GetSystemMetricsForDpi(Win32.SM_CXPADDEDBORDER, dpi) : 0);
+            riquadro.Sopra = sopra + (Win32.IsZoomed(Handle) ? Win32.GetSystemMetricsForDpi(Win32.SM_CYSIZEFRAME, dpi) + Win32.GetSystemMetricsForDpi(Win32.SM_CXPADDEDBORDER, dpi) : 0);
             Marshal.StructureToPtr(riquadro, m.LParam, false);
             m.Result = 0;
             return;
         }
         base.WndProc(ref m);
     }
-
-    private bool IsZoomed => WindowState == FormWindowState.Maximized || Win32Zoomed(Handle);
-
-    [DllImport("user32.dll", EntryPoint = "IsZoomed")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool Win32Zoomed(nint finestra);
 
     private async Task Prepara()
     {

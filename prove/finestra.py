@@ -74,6 +74,13 @@ def riquadro(h):
     return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
+def cima(h):
+    """Quanto spazio resta sopra la pagina: niente da normale, e a tutto schermo la pagina comincia dove comincia lo schermo."""
+    p = wintypes.POINT(0, 0)
+    u32.ClientToScreen(h, ctypes.byref(p))
+    return p.y if u32.IsZoomed(h) else p.y - riquadro(h)[1]
+
+
 class Programma:
     """Il Gaming Center aperto, con la pagina a portata di mano."""
 
@@ -157,6 +164,7 @@ def con_i_giochi(p):
     foto("1-inizio")
 
     prima = riquadro(gc.h)
+    cime = [cima(gc.h)]
     for _ in range(2):
         g.click("#finestra [data-cosa=riduci]")
         ridotta = aspetta(lambda: u32.IsIconic(gc.h), 5)
@@ -168,10 +176,12 @@ def con_i_giochi(p):
     segna("si ingrandisce", aspetta(lambda: u32.IsZoomed(gc.h), 5), riquadro(gc.h))
     time.sleep(1)
     foto("2-ingrandita")
+    cime.append(cima(gc.h))
     g.click("#finestra [data-cosa=ingrandisci]")
     aspetta(lambda: not u32.IsZoomed(gc.h), 5)
     time.sleep(0.5)
     segna("torna come prima", riquadro(gc.h) == prima, riquadro(gc.h))
+    cime.append(cima(gc.h))
     x, y, larga, _ = prima
     topo(x + 330, y + 26, "giu")
     for i in range(1, 12):
@@ -180,6 +190,8 @@ def con_i_giochi(p):
     topo(x + 396, y + 59, "su")
     time.sleep(0.6)
     dopo = riquadro(gc.h)
+    cime.append(cima(gc.h))
+    segna("sopra la pagina non resta mai una striscia vuota", cime == [0, 0, 0, 0], cime)
     segna("si trascina dalla cima", dopo[:2] != prima[:2] and dopo[2:] == prima[2:], f"{prima[:2]} -> {dopo[:2]}")
 
     for nome in ("giochi", "scopri", "negozi", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni"):
@@ -236,6 +248,16 @@ def con_i_giochi(p):
         "(() => { const b = document.querySelector('.voci button'); b.focus({ focusVisible: true }); return b.matches(':focus-visible'); })()"))
     segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
     segna("si chiude", gc.chiudi())
+
+    # Riaperto, si ricorda che era a tutto schermo e quanto era grande prima
+    gc = Programma(p, base / "dati", base / "steam")
+    time.sleep(1)
+    grande = bool(u32.IsZoomed(gc.h)), cima(gc.h)
+    gc.pagina.click("#finestra [data-cosa=ingrandisci]")
+    aspetta(lambda: not u32.IsZoomed(gc.h), 5)
+    time.sleep(1)
+    segna("riaperto, torna com'era", grande == (True, 0) and riquadro(gc.h) == dopo and cima(gc.h) == 0, f"{grande} {riquadro(gc.h)} {cima(gc.h)}, {gc.avvio:.1f} secondi")
+    segna("si richiude", gc.chiudi())
     return gc
 
 
