@@ -64,6 +64,7 @@ public sealed class Programmi : IDisposable
     private readonly CancellationTokenSource chiusura = new();
     private readonly Dictionary<string, Pacchetto> pacchetti = [];
     private IReadOnlyList<VoceMenu> menu = [];
+    private long ultimoControllo = Environment.TickCount64;
     private string? guaio;
     private bool controllato;
 
@@ -126,6 +127,7 @@ public sealed class Programmi : IDisposable
     public async Task Controlla(CancellationToken stop = default)
     {
         await unoAllaVolta.WaitAsync(stop);
+        ultimoControllo = Environment.TickCount64;
         try
         {
             LeggiMenu();
@@ -159,6 +161,22 @@ public sealed class Programmi : IDisposable
             unoAllaVolta.Release();
         }
         Cambiati?.Invoke();
+    }
+
+    /// <summary>
+    /// La finestra è tornata davanti, e intanto la persona può aver installato o tolto qualcosa per conto suo.
+    /// Il menu Start si rilegge sempre; a winget si richiede solo se è passata mezz'ora.
+    /// </summary>
+    public async Task Riguarda()
+    {
+        if (Environment.TickCount64 - ultimoControllo > 30 * 60 * 1000)
+        {
+            await Controlla();
+        }
+        else if (LeggiMenu())
+        {
+            Cambiati?.Invoke();
+        }
     }
 
     public void Metti(string id, Cosa cosa)
@@ -299,12 +317,15 @@ public sealed class Programmi : IDisposable
     private string? SulDisco(Programma programma) =>
         (programma.Comando is null ? null : sistema.Comando(programma.Comando, programma.Winget!)) ?? (programma.File is null ? null : sistema.File(programma.File));
 
-    private void LeggiMenu()
+    /// <summary>Vero se è cambiato qualcosa.</summary>
+    private bool LeggiMenu()
     {
         var letto = sistema.MenuStart();
         lock (chiave)
         {
+            var cambiato = !letto.SequenceEqual(menu);
             menu = letto;
+            return cambiato;
         }
     }
 

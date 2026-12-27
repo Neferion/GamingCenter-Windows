@@ -79,6 +79,19 @@ public sealed class ProveProgrammi : IDisposable
     }
 
     [Fact]
+    public async Task Tornando_alla_finestra_si_vede_cosa_e_cambiato_fuori()
+    {
+        await programmi.Controlla();
+        var volte = 0;
+        programmi.Cambiati += () => volte++;
+        await programmi.Riguarda();
+        Assert.Equal(0, volte);
+        windows.Menu.Add("NVIDIA App");
+        await programmi.Riguarda();
+        Assert.Equal((1, Presenza.Presente), (volte, Stato("nvidia").Presenza));
+    }
+
+    [Fact]
     public async Task Chi_si_disinstalla_per_conto_suo_risulta_tolto_solo_quando_e_vero()
     {
         winget.Installati["Valve.Steam"] = new Pacchetto("2.10", "2.10", false);

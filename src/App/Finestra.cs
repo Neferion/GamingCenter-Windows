@@ -89,6 +89,15 @@ internal sealed class Finestra : Form
         }
     }
 
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        if (pronta)
+        {
+            _ = Task.Run(centro.Programmi.Riguarda);
+        }
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
