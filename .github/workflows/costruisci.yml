@@ -1,0 +1,36 @@
+name: Costruisci e prova
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Com'è fatto questo Windows
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSLanguage | Format-List
+          "Sessione: $((Get-Process -Id $PID).SessionId)  Interattiva: $([Environment]::UserInteractive)  Utente: $env:USERNAME"
+          query session
+          foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') { "WebView2 in $k : $((Get-ItemProperty $k -ErrorAction SilentlyContinue).pv)" }
+          Get-AppxPackage Microsoft.DesktopAppInstaller | Select-Object Name, Version, Status | Format-List
+          Get-AppxPackage -AllUsers Microsoft.DesktopAppInstaller | Select-Object Name, Version | Format-List
+          "winget: $((Get-Command winget -ErrorAction SilentlyContinue).Source)"
+          try { winget --version } catch { "winget non parte: $_" }
+      - name: Si possono fotografare le finestre?
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Start-Process notepad; Start-Sleep 4
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "Schermo: $s"
+          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD\schermo.png")
+      - uses: actions/upload-artifact@v4
+        with: { name: sonda, path: schermo.png }
