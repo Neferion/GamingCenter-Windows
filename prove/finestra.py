@@ -19,6 +19,7 @@ from pathlib import Path
 import psutil
 from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
+from pywinauto import Desktop
 
 from persona import Persona
 from steam_finto import scatta
@@ -116,6 +117,20 @@ def clic_icona(pid, tasto):
     """Lo stesso messaggio che manda Windows quando ci si clicca: l'icona vera può stare dietro la freccina."""
     h, numero, _ = icona(pid)
     u32.PostMessageW(h, 0x400 + 1024, numero, {"sinistro": 0x202, "destro": 0x205}[tasto])
+
+
+def pulsante(classe, nome):
+    """Il centro di un pulsante della barra delle applicazioni, o delle icone nascoste dietro la freccina."""
+    for b in Desktop(backend="uia").window(class_name=classe).descendants(control_type="Button"):
+        if b.element_info.name.startswith(nome) and b.rectangle().width() > 0:
+            punto = b.rectangle().mid_point()
+            return punto.x, punto.y
+    return None
+
+
+def tasto_windows(lettera):
+    for codice, come in ((0x5B, 0), (ord(lettera), 0), (ord(lettera), 2), (0x5B, 2)):
+        u32.keybd_event(codice, 0, come, 0)
 
 
 def menu_icona(gc):
@@ -223,6 +238,10 @@ class Programma:
     def scelte(self, **nuove):
         self.pagina.evaluate("n => import('./stato.js').then(m => m.scegli(n))", nuove)
 
+    def via(self, comando=True):
+        """La chiude come Alt+F4, o come la chiude un altro programma."""
+        u32.PostMessageW(self.h, *((0x112, 0xF060) if comando else (0x10, 0)), 0)
+
     def chiudi(self):
         try:
             self.pagina.click("#finestra [data-cosa=chiudi]", timeout=5000)
@@ -283,12 +302,15 @@ def con_i_giochi(p):
     g.keyboard.press("Escape")
     time.sleep(0.5)
     segna("quando si riduce chiede, e se ci si ripensa resta dov'è", chiede and not gc.ridotta() and gc.visibile() and not gc.domanda())
-    gc.riduci()
+    # Il clic vero sull'icona vera, nella barra delle applicazioni: una volta riduce, la seconda riporta
+    punto = aspetta(lambda: pulsante("Shell_TrayWnd", "Gaming Center"), 10, dillo="la barra delle applicazioni")
+    topo(*punto, "giu", "su")
     chiede = aspetta(gc.domanda, 5)
     gc.rispondi("barra", ricorda=True)
     ridotta = aspetta(gc.ridotta, 5)
-    gc.ripristina()
-    segna("chiede anche dalla barra delle applicazioni, e riduce", chiede and ridotta and gc.visibile())
+    topo(*punto, "giu", "su")
+    segna("chiede anche dalla barra delle applicazioni, riduce e torna", chiede and ridotta and aspetta(lambda: not gc.ridotta(), 5), punto)
+    time.sleep(0.6)
     g.click("#finestra [data-cosa=riduci]")
     segna("se la scelta è ricordata non chiede più", aspetta(gc.ridotta, 5) and not gc.domanda())
     gc.ripristina()
@@ -445,7 +467,7 @@ def screenshot(gc):
     g.locator("#cinema button", has_text="Mostra nella cartella").click()
     aperta = aspetta(lambda: finestra_di("Cyberpunk 2077"), 15)
     segna("si apre la sua cartella", aperta)
-    time.sleep(1.5)
+    time.sleep(6)
     foto("16-cartella")
     if aperta:
         u32.PostMessageW(aperta, 0x10, 0, 0)
@@ -478,7 +500,7 @@ def background(gc):
     gc.vai("inizio", 3)
     grande = bool(u32.IsZoomed(gc.h))
     sveglio = quanto_pesa(gc.processo.pid)
-    u32.PostMessageW(gc.h, 0x10, 0, 0)
+    gc.via()
     chiede = aspetta(gc.domanda, 5)
     time.sleep(0.4)
     foto("17-chiudo-o-resto")
@@ -497,13 +519,27 @@ def background(gc):
     segna("un clic sull'icona e torna com'era", aspetta(gc.visibile, 5) and bool(u32.IsZoomed(gc.h)) == grande and aspetta(lambda: not g.evaluate("document.hidden"), 5),
           "davanti a tutte" if u32.GetForegroundWindow() == gc.h else "non è davanti")
     time.sleep(1)
-    u32.PostMessageW(gc.h, 0x10, 0, 0)
+    gc.via(comando=False)
     segna("la seconda volta non chiede", aspetta(lambda: not gc.visibile(), 5) and not gc.domanda())
     acceso(1091500)
     time.sleep(4)
     acceso(0)
     time.sleep(14)
     segna("un gioco che si apre e si chiude non la fa ricomparire", not gc.visibile())
+    # Come farebbe una persona: la freccina, e poi l'icona
+    freccina = aspetta(lambda: pulsante("Shell_TrayWnd", "Show Hidden Icons"), 5, dillo="la freccina")
+    if freccina:
+        topo(*freccina, "giu", "su")
+        sua = aspetta(lambda: pulsante("TopLevelWindowForOverflowXamlIsland", "Gaming Center"), 8, dillo="l'icona")
+        time.sleep(0.6)
+        foto("18-freccina")
+        if sua:
+            topo(*sua, "giu", "su")
+            tornata = aspetta(gc.visibile, 5)
+            time.sleep(1)
+            segna("con il clic vero sull'icona torna davanti a tutte", tornata and u32.GetForegroundWindow() == gc.h, sua)
+            gc.via()
+            aspetta(lambda: not gc.visibile(), 5)
     print("   il menu:", menu_icona(gc))
     foto("19-menu")
     topo(300, 300, "giu", "su")
@@ -511,7 +547,7 @@ def background(gc):
     segna("aprirlo di nuovo la riporta", aspetta(gc.visibile, 15) and secondo.wait(10) == 0)
 
     # Quello in background è di una versione di prima: chi apre la nuova vede la nuova
-    u32.PostMessageW(gc.h, 0x10, 0, 0)
+    gc.via()
     aspetta(lambda: not gc.visibile(), 5)
     aperto = gc.cartella / "aperto.json"
     aperto.write_text(json.dumps({"versione": "0.0.1", "processo": gc.processo.pid}))
@@ -576,7 +612,12 @@ def programmi(p, quale, numero="", vecchia=""):
     nascosta = aspetta(lambda: not gc.visibile(), 5)
     aspetta(lambda: fermo(stato), 600, 0.5)
     time.sleep(2)
+    # Qui Windows è in «Non disturbare»: gli avvisi finiscono direttamente nel centro notifiche
+    tasto_windows("N")
+    time.sleep(2.5)
     foto("9-avviso")
+    tasto_windows("N")
+    time.sleep(1)
     segna("chiuso a metà avverte, e in background finisce", nome in avverte and nascosta and stato()["lavoro"]["fase"] == "finito", avverte.replace("\n", " / "))
     clic_icona(gc.processo.pid, "sinistro")
     aspetta(gc.visibile, 5)
@@ -606,8 +647,9 @@ def programmi(p, quale, numero="", vecchia=""):
 
 
 def processi():
-    righe = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace").stdout.splitlines()
-    return {r.split('","')[0].strip('"') for r in righe} - {"tasklist.exe", "conhost.exe", "svchost.exe", "msedgewebview2.exe", "dllhost.exe", "WmiPrvSE.exe"}
+    """I programmi aperti, senza quelli di Windows che vanno e vengono per conto loro."""
+    dove = {p.info["name"]: (p.info["exe"] or "").lower() for p in psutil.process_iter(["name", "exe"])}
+    return {n for n, file in dove.items() if file and not file.startswith("c:\\windows") and "defender" not in file and n != "msedgewebview2.exe"}
 
 
 def fermo(stato):

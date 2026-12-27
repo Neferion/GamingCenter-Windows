@@ -115,8 +115,9 @@ internal sealed class Finestra : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        // Se Windows si sta spegnendo non si chiede niente a nessuno
-        if (e.CloseReason == CloseReason.UserClosing && pronta && !spegne)
+        // Se Windows si sta spegnendo non si chiede niente a nessuno. TaskManagerClosing è una chiusura chiesta da un altro programma,
+        // e può essere anche la barra delle applicazioni
+        if (e.CloseReason is CloseReason.UserClosing or CloseReason.TaskManagerClosing && pronta && !spegne)
         {
             var lavora = InCorso().Count > 0;
             if (centro.Scelte.Chiudendo == Sparendo.Sfondo)

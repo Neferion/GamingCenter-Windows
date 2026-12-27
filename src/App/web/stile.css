@@ -93,6 +93,8 @@ button { border: 0; background: none; padding: 0; cursor: default; }
     white-space: nowrap;
 }
 .voci button:hover { background: #151b36; color: var(--testo); }
+/* L'elenco scorre, e taglierebbe il bordo che sporge */
+.voci button:focus-visible { outline-offset: -2px; }
 .voci button[aria-current] { background: var(--piano); color: var(--testo); font-weight: 600; }
 /* Il rombo dice dove sei */
 .voci button[aria-current]::before {

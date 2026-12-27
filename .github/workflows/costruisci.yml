@@ -38,7 +38,7 @@ jobs:
           GC_SOLO: ${{ inputs.programma && 'programmi' || '' }}
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Lo schermo resta com'è: $_" }
-          pip install --quiet playwright pillow psutil
+          pip install --quiet playwright pillow psutil pywinauto
           python prove/finestra.py consegna/GamingCenter.exe risultati
 
       - uses: actions/upload-artifact@v4
