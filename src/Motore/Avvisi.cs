@@ -4,14 +4,16 @@ namespace GamingCenter.Motore;
 public sealed record Avviso(string Titolo, string Testo, string Pagina);
 
 /// <summary>
-/// Quando la finestra è nascosta tiene d'occhio i programmi: dice com'è andata un'installazione, e ogni tanto chiede a winget se è uscito
-/// qualcosa di nuovo. Mai mentre si gioca.
+/// Quando la finestra è nascosta tiene d'occhio i programmi: dice com'è andata un'installazione, e ogni tanto chiede a winget, e a chi fa
+/// la scheda video, se è uscito qualcosa di nuovo. Mai mentre si gioca.
 /// </summary>
 public sealed class Avvisi : IDisposable
 {
     private const string Aggiornamenti = "aggiornamenti";
+    private const string SuoDriver = "il driver della scheda video";
 
     private readonly Programmi programmi;
+    private readonly Driver driver;
     private readonly ISistema sistema;
     private readonly Catalogo catalogo;
     private readonly CancellationTokenSource chiusura = new();
@@ -20,9 +22,9 @@ public sealed class Avvisi : IDisposable
     private readonly HashSet<string> detti = [];
     private bool nascosta;
 
-    public Avvisi(Programmi programmi, Catalogo catalogo, ISistema sistema)
+    public Avvisi(Programmi programmi, Catalogo catalogo, Driver driver, ISistema sistema)
     {
-        (this.programmi, this.catalogo, this.sistema) = (programmi, catalogo, sistema);
+        (this.programmi, this.catalogo, this.driver, this.sistema) = (programmi, catalogo, driver, sistema);
         programmi.Avanza += Concluso;
     }
 
@@ -63,7 +65,7 @@ public sealed class Avvisi : IDisposable
                 await Task.Delay(Passo, chiusura.Token);
                 if (Nascosta && Voluti() && programmi.DallUltimoControllo >= Ogni && sistema.GiocoAcceso == 0 && !programmi.Lavori().Any(l => l.InCorso))
                 {
-                    await programmi.Controlla(chiusura.Token);
+                    await Task.WhenAll(programmi.Controlla(chiusura.Token), driver.Controlla(chiusura.Token));
                     Nuovi();
                 }
             }
@@ -106,15 +108,21 @@ public sealed class Avvisi : IDisposable
     private void Nuovi()
     {
         List<string> nuovi;
+        bool ancheIlDriver;
         lock (chiave)
         {
-            var vecchi = Vecchi().ToList();
-            nuovi = [.. vecchi.Where(v => !detti.Contains(v.Segno)).Select(v => v.Nome)];
+            var vecchi = Vecchi().Where(v => !detti.Contains(v.Segno)).ToList();
             detti.UnionWith(vecchi.Select(v => v.Segno));
+            nuovi = [.. vecchi.Select(v => v.Nome)];
+            ancheIlDriver = vecchi.Any(v => v.Nome == SuoDriver);
         }
-        if (nuovi.Count > 0)
+        if (nuovi is [SuoDriver] && driver.Stato is { } stato)
         {
-            Di(new Avviso(nuovi.Count == 1 ? $"C'è una versione nuova di {nuovi[0]}" : $"{nuovi.Count} programmi hanno una versione nuova",
+            Di(new Avviso($"È uscito il driver {stato.Ultimo}", $"Per la tua {stato.Scheda} hai ancora il {stato.Installato}.", Aggiornamenti));
+        }
+        else if (nuovi.Count > 0)
+        {
+            Di(new Avviso(nuovi.Count == 1 ? $"C'è una versione nuova di {nuovi[0]}" : ancheIlDriver ? "C'è qualcosa da aggiornare" : $"{nuovi.Count} programmi hanno una versione nuova",
                 nuovi.Count == 1 ? "Si aggiorna da qui con un clic." : $"{Elenca(nuovi)}.", Aggiornamenti));
         }
     }
@@ -127,8 +135,17 @@ public sealed class Avvisi : IDisposable
         }
     }
 
-    private IEnumerable<(string Segno, string Nome)> Vecchi() =>
-        programmi.Elenco().Where(s => s.Presenza == Presenza.DaAggiornare).Select(s => ($"{s.Id} {s.Ultima}", catalogo.Trova(s.Id)!.Nome));
+    private IEnumerable<(string Segno, string Nome)> Vecchi()
+    {
+        foreach (var s in programmi.Elenco().Where(s => s.Presenza == Presenza.DaAggiornare))
+        {
+            yield return ($"{s.Id} {s.Ultima}", catalogo.Trova(s.Id)!.Nome);
+        }
+        if (driver.Stato is { Vecchio: true } stato)
+        {
+            yield return ($"driver {stato.Ultimo}", SuoDriver);
+        }
+    }
 
     public static Avviso Racconta(IReadOnlyList<Lavoro> lavori, Func<string, string> sezione)
     {

@@ -12,7 +12,7 @@ public sealed class SistemaFinto(string? steam, Catalogo catalogo) : ISistema
     public int GiocoAcceso { get; set; }
     public List<string> Aperti { get; } = [];
 
-    public Pc Pc => new("AMD Ryzen 9 7950X3D", "NVIDIA GeForce RTX 4090", "610.47", 64, "Windows 11");
+    public Pc Pc { get; set; } = new("AMD Ryzen 9 7950X3D", "NVIDIA GeForce RTX 4090", "610.47", 64, "Windows 11");
 
     public void Installa(string id) => nelMenu.Add(id);
 
@@ -32,6 +32,8 @@ public sealed class SistemaFinto(string? steam, Catalogo catalogo) : ISistema
     public string? File(string percorso) => null;
 
     public void AvviaFile(string percorso) => Segna($"file {percorso}");
+
+    public string? Versione(string nome) => nome == "NVIDIA app" && nelMenu.Contains("nvidia") ? "11.0.7.180" : null;
 
     public void Apri(string indirizzo)
     {

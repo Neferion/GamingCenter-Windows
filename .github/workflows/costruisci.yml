@@ -27,8 +27,18 @@ jobs:
       - name: Prove del motore
         run: dotnet test prove -v q --nologo
 
-      - name: Un file solo
-        run: dotnet publish src/App -c Release -o consegna -v q --nologo
+      - name: Il programma e il suo installatore
+        shell: pwsh
+        run: |
+          dotnet publish src/App -c Release -o consegna/programma -v q --nologo
+          if ($LASTEXITCODE) { exit 1 }
+          $versione = ([xml](Get-Content src/App/App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersione=$versione" installatore\gaming-center.iss
+          exit $LASTEXITCODE
+
+      - name: Cosa ne pensa un antivirus
+        shell: pwsh
+        run: ./prove/antivirus.ps1 consegna
 
       - name: Il programma vero, su questo Windows
         shell: pwsh
@@ -39,7 +49,7 @@ jobs:
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Lo schermo resta com'è: $_" }
           pip install --quiet playwright pillow psutil pywinauto
-          python prove/finestra.py consegna/GamingCenter.exe risultati
+          python prove/finestra.py "consegna/Installa Gaming Center.exe" risultati
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -51,5 +61,5 @@ jobs:
         if: always()
         with:
           name: GamingCenter
-          path: consegna/GamingCenter.exe
+          path: consegna/Installa Gaming Center.exe
           compression-level: 0

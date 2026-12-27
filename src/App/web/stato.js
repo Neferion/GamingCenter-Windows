@@ -8,6 +8,7 @@ export const stato = {
     programmi: new Map(),
     controllato: false,
     guaio: null,
+    driver: null,
     sezioni: [],
     scelte: { trailer: true, riduci: true, riducendo: "chiedi", chiudendo: "chiedi", avvisi: true, volume: 60 },
     pc: {},
@@ -25,6 +26,9 @@ export const trovaGioco = id => stato.giochi.giochi.find(g => g.id === id);
 export const vociCatalogo = () => stato.sezioni.flatMap(s => s.gruppi.flatMap(g => g.programmi.map(p => ({ ...p, sezione: s.id }))));
 
 export const vecchi = () => vociCatalogo().filter(p => stato.programmi.get(p.id)?.presenza === "daAggiornare");
+
+/** Quante cose ci sono da aggiornare: i programmi, e il driver della scheda video. */
+export const quantiVecchi = () => vecchi().length + (stato.driver?.vecchio ? 1 : 0);
 
 export const vai = dove => { location.hash = `#/${dove}`; };
 

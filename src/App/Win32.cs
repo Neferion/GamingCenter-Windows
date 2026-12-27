@@ -82,6 +82,10 @@ internal static partial class Win32
     [LibraryImport("shell32.dll")]
     private static partial int SHGetKnownFolderPath(in Guid quale, uint come, nint chi, out nint percorso);
 
+    /// <summary>Lo stesso nome che ha il collegamento nel menu Start: così nella barra delle applicazioni sono una cosa sola.</summary>
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int SetCurrentProcessExplicitAppUserModelID(string nome);
+
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint finestra, int quale, ref int valore, int misura);
 

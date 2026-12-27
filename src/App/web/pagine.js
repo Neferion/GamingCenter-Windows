@@ -6,7 +6,7 @@ import { claude } from "./claude.js";
 import { Palco } from "./palco.js";
 import { apriCinema, pellicola } from "./cinema.js";
 import { miei } from "./screenshot.js";
-import { avvisa, calma, chiediConferma, elenca, prova, scegli, stato, trovaGioco, vai, vecchi, vociCatalogo } from "./stato.js";
+import { avvisa, calma, chiediConferma, elenca, prova, quantiVecchi, scegli, stato, trovaGioco, vai, vecchi, vociCatalogo } from "./stato.js";
 
 // --- Pezzi comuni --------------------------------------------------------------------------------
 
@@ -401,7 +401,7 @@ export function scopri() {
 
 // --- Programmi ------------------------------------------------------------------------------------------------
 
-const RISERVA = { negozi: "negozio-blu", strumenti: "strumento", emulatori: "emulatore", cloud: "nube-blu", ia: "ai" };
+const RISERVA = { negozi: "negozio-blu", mod: "mod", strumenti: "strumento", emulatori: "emulatore", cloud: "nube-blu", ia: "ai" };
 const inCorso = lavoro => lavoro && ["attesa", "scarico", "installo", "tolgo"].includes(lavoro.fase);
 
 export function comeVa(lavoro) {
@@ -451,7 +451,7 @@ function riga(programma, sezione) {
         testo.textContent = lavora ? comeVa(lavoro) + (lavoro.fase === "tolgo" ? ". Se si apre una finestra, finisci da lì." : "")
             : lavoro?.fase === "fallito" ? lavoro.messaggio
                 : lavoro?.fase === "finito" && lavoro.messaggio ? lavoro.messaggio
-                    : s.presenza === "daAggiornare" ? `Hai la ${s.versione}, è uscita la ${s.ultima}.` : programma.testo;
+                    : s.presenza === "daAggiornare" ? `Hai la ${s.versione}, è uscita la ${s.ultima}.` : racconta(programma, s);
         if (figuraMessa !== installato) {
             figuraMessa = installato;
             const nuova = icona(programma, sezione);
@@ -509,6 +509,75 @@ function riga(programma, sezione) {
     return nodo;
 }
 
+/** Di chi non sta su winget, ma di cui si sa la versione, si dice anche quella. */
+function racconta(programma, s) {
+    if (programma.installabile || !s.ultima) {
+        return programma.testo;
+    }
+    if (s.presenza === "assente") {
+        return `${programma.testo} Adesso è alla ${s.ultima}.`;
+    }
+    return !s.versione ? programma.testo : s.versione === s.ultima ? `Hai l'ultima, la ${s.ultima}.` : `Hai la ${s.versione}, è uscita la ${s.ultima}: aprila e si aggiorna da sola.`;
+}
+
+
+/** Il driver della scheda video. Qui non si installa: si va dal programma di chi la fa, o dal suo sito. */
+function rigaDriver() {
+    const nome = el("p", { class: "nome" });
+    const testo = el("p", { class: "testo" });
+    const fare = el("div", { class: "fare" });
+    const nodo = el("article", { class: "programma" }, figura(["icone/scheda.svg"]), el("div", null, nome, testo), fare);
+    let firma = "";
+
+    nodo.aggiorna = () => {
+        const d = stato.driver;
+        nodo.hidden = !d;
+        if (!d) {
+            return;
+        }
+        const suo = vociCatalogo().find(p => p.id === d.marca);
+        const siApre = Boolean(stato.programmi.get(d.marca)?.siApre);
+        const adesso = JSON.stringify([d, siApre]);
+        if (adesso === firma) {
+            return;
+        }
+        firma = adesso;
+        const marca = d.vecchio ? ["rombo-mezzo", "Da aggiornare"] : d.ultimo && d.sicuro && d.installato ? ["rombo-pieno", "Aggiornato"] : null;
+        nome.replaceChildren(`Driver ${d.scheda}`, ...marca ? [segno(marca[0])] : []);
+        nome.querySelector("svg")?.setAttribute("role", "img");
+        nome.querySelector("svg")?.setAttribute("aria-label", marca[1]);
+        nome.querySelector("svg")?.removeAttribute("aria-hidden");
+        testo.textContent = comeSta(d);
+        const sito = () => prova("driver.sito");
+        const novita = d.novita && ["Cosa cambia", "novita", () => prova("driver.novita")];
+        const aFuoco = fare.contains(document.activeElement);
+        fare.replaceChildren(...(d.vecchio && siApre
+            ? [bottone(`Apri ${suo.nome}`, () => prova("programma.apri", { id: d.marca }), { tipo: "oro" }), menu([["Scaricalo dal sito", "fuori", sito], novita])]
+            : [bottone(d.vecchio ? "Scaricalo dal sito" : "Vai al sito", sito, { icona: "fuori", tipo: d.vecchio ? "oro" : "" }), novita && menu([novita])]).filter(Boolean));
+        if (aFuoco) {
+            fare.querySelector("button").focus({ preventScroll: true });
+        }
+    };
+
+    nodo.aggiorna();
+    return nodo;
+}
+
+function comeSta(d) {
+    const hai = d.installato && `Hai il ${d.installato}`;
+    const uscito = d.quando ? `${d.ultimo} del ${data(d.quando)}` : d.ultimo;
+    if (!d.ultimo) {
+        return [hai && `${hai}.`, d.guaio ?? `Chiedo ${d.marca === "amd" ? "ad AMD" : "a NVIDIA"} qual è l'ultimo.`].filter(Boolean).join(" ");
+    }
+    if (!d.sicuro) {
+        return `${hai ? `${hai}. ` : ""}L'ultimo di AMD è il ${uscito}, ma la tua scheda non è nel suo elenco: potrebbe non essere per lei.`;
+    }
+    if (!hai) {
+        return `L'ultimo è il ${uscito}.`;
+    }
+    return d.vecchio ? `${hai}, è uscito il ${uscito}.` : d.installato === d.ultimo ? `Hai l'ultimo, il ${uscito}.` : `${hai}. L'ultimo pubblicato è il ${uscito}.`;
+}
+
 const righe = nodo => nodo.querySelectorAll(".programma").forEach(r => r.aggiorna());
 
 function avvisoWinget(posto) {
@@ -523,7 +592,7 @@ export function sezione(id) {
     const { titolo: nome, testo, gruppi } = stato.sezioni.find(s => s.id === id);
     const guaio = el("div");
     const corpo = el("div", null, gruppi.filter(g => g.programmi.length).map(g => el("section", { class: "gruppo" },
-        el("h2", null, g.titolo), g.testo && el("p", null, g.testo), el("div", { class: "righe" }, g.programmi.map(p => riga(p, id))))));
+        el("h2", null, g.titolo), g.testo && el("p", null, g.testo), el("div", { class: "righe" }, g.driver && rigaDriver(), g.programmi.map(p => riga(p, id))))));
     const aggiorna = () => {
         avvisoWinget(guaio);
         righe(corpo);
@@ -543,13 +612,14 @@ export function aggiornamenti() {
         controlla.disabled = true;
         await prova("programmi.controlla");
         controlla.disabled = false;
-        if (!vecchi().length && !stato.guaio) {
-            avvisa("I programmi sono tutti aggiornati.");
+        if (!quantiVecchi() && !stato.guaio) {
+            avvisa(stato.driver?.ultimo ? "Programmi e driver sono tutti aggiornati." : "I programmi sono tutti aggiornati.");
         }
     }, { icona: "aggiorna" });
     const riassunto = el("p");
     const daSoli = el("p", { class: "da-soli" });
     const parteProgrammi = el("section", { class: "gruppo" }, el("h2", null, "Programmi"), programmi);
+    const parteDriver = el("section", { class: "gruppo" }, el("h2", null, "Scheda video"), el("div", { class: "righe" }, rigaDriver()));
     const parteGiochi = el("section", { class: "gruppo" }, el("h2", null, "Giochi"), el("p", null, "Li scarica Steam, quando il gioco è chiuso."), giochiVecchi);
     const visti = new Set();
 
@@ -570,20 +640,24 @@ export function aggiornamenti() {
         const inSteam = stato.giochi.giochi.filter(g => ["daAggiornare", "inArrivo", "inPausa"].includes(g.stato));
         metti(elenco);
         righe(programmi);
+        righe(parteDriver);
         mettiGiochi(inSteam);
+        parteDriver.hidden = !stato.driver;
         parteProgrammi.hidden = elenco.length === 0;
         parteGiochi.hidden = inSteam.length === 0;
         daSoli.hidden = autonomi.length === 0;
         daSoli.textContent = autonomi.length === 1 ? `${autonomi[0]} si aggiorna da solo, quindi qui non compare.` : `${elenca(autonomi)} si aggiornano da soli, quindi qui non compaiono.`;
         tutto.hidden = daFare.length < 2;
+        const nuovi = daFare.length === 1 ? "Un programma ha una versione nuova" : `${daFare.length} programmi hanno una versione nuova`;
         riassunto.textContent = !stato.controllato ? "Chiedo a winget quali programmi hanno una versione nuova."
-            : daFare.length ? (daFare.length === 1 ? "Un programma ha una versione nuova." : `${daFare.length} programmi hanno una versione nuova.`)
-                : stato.guaio ? "" : inSteam.length ? "I programmi sono tutti aggiornati." : "È tutto aggiornato, programmi e giochi.";
+            : daFare.length ? `${nuovi}${stato.driver?.vecchio ? ", e la scheda video ha un driver nuovo" : ""}.`
+                : stato.driver?.vecchio ? "La scheda video ha un driver nuovo."
+                    : stato.guaio ? "" : inSteam.length ? "I programmi sono tutti aggiornati." : "È tutto aggiornato, programmi e giochi.";
     }
 
     aggiorna();
     return {
-        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, "Aggiornamenti"), riassunto, el("div", { class: "azioni" }, tutto, controlla)), guaio, parteProgrammi, parteGiochi, daSoli),
+        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, "Aggiornamenti"), riassunto, el("div", { class: "azioni" }, tutto, controlla)), guaio, parteProgrammi, parteDriver, parteGiochi, daSoli),
         notizie: { programmi: aggiorna, lavoro: aggiorna, giochi: aggiorna },
     };
 }

@@ -48,7 +48,7 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "0.2";
+    public const string Versione = "0.3";
 
     private readonly string cartella;
     private readonly ISistema sistema;
@@ -67,12 +67,14 @@ public sealed class Centro : IDisposable
         Programmi = new Programmi(Catalogo, winget, sistema, Diario);
         Catture = new Catture(Giochi, Negozio, sistema);
         Figure = new Figure(Giochi, Programmi, Catture, Catalogo, sistema, this.rete, cartella);
-        Avvisi = new Avvisi(Programmi, Catalogo, sistema) { Voluti = () => Scelte.Avvisi };
-        Assistente = new Assistente(this.rete, sistema, Giochi, Programmi, Catalogo, Negozio, Diario, cartella, anthropic);
+        Driver = new Driver(this.rete, sistema, Diario, cartella);
+        Avvisi = new Avvisi(Programmi, Catalogo, Driver, sistema) { Voluti = () => Scelte.Avvisi };
+        Assistente = new Assistente(this.rete, sistema, Giochi, Programmi, Driver, Catalogo, Negozio, Diario, cartella, anthropic);
         Giochi.Cambiati += () => Avvisa("giochi");
         Giochi.Acceso += id => Avvisa("acceso", id);
         Programmi.Cambiati += () => Avvisa("programmi");
         Programmi.Avanza += lavoro => Avvisa("lavoro", lavoro);
+        Driver.Cambiato += () => Avvisa("driver");
         Assistente.Dice += cosa => Avvisa("ia", cosa);
         comandi = Comandi();
     }
@@ -87,6 +89,7 @@ public sealed class Centro : IDisposable
     public Negozio Negozio { get; }
     public Giochi Giochi { get; }
     public Programmi Programmi { get; }
+    public Driver Driver { get; }
     public Catture Catture { get; }
     public Figure Figure { get; }
     public Avvisi Avvisi { get; }
@@ -119,6 +122,14 @@ public sealed class Centro : IDisposable
         Giochi.Sorveglia();
         Avvisi.Comincia();
         _ = Task.Run(() => Programmi.Controlla());
+        _ = Task.Run(Driver.Comincia);
+    }
+
+    /// <summary>La finestra è tornata davanti: si guarda cosa è cambiato intanto.</summary>
+    public async Task Riguarda()
+    {
+        Driver.Riguarda();
+        await Programmi.Riguarda();
     }
 
     /// <summary>Vero solo la prima volta: dopo, la persona sa dove ritrovarlo.</summary>
@@ -176,6 +187,7 @@ public sealed class Centro : IDisposable
             sezioni = Sezioni(),
             giochi = Giochi.Elenco(),
             programmi = StatoProgrammi(),
+            driver = Driver.Stato,
             scelte = Scelte,
             pc = sistema.Pc,
         }),
@@ -183,9 +195,13 @@ public sealed class Centro : IDisposable
         ["programmi"] = _ => Subito(StatoProgrammi()),
         ["programmi.controlla"] = async _ =>
         {
-            await Programmi.Controlla();
+            await Task.WhenAll(Programmi.Controlla(), Driver.Controlla());
             return StatoProgrammi();
         },
+
+        ["driver"] = _ => Subito(Driver.Stato),
+        ["driver.sito"] = _ => Fatto(() => sistema.Apri(Driver.Pagina)),
+        ["driver.novita"] = _ => Fatto(() => sistema.Apri(Driver.Novita ?? Driver.Pagina)),
 
         ["gioco.scheda"] = async d => await Scheda(Numero(d)),
         ["gioco.novita"] = async d => await Negozio.Novita(Numero(d)),
@@ -252,10 +268,14 @@ public sealed class Centro : IDisposable
 
     private object StatoProgrammi() => new
     {
-        elenco = Programmi.Elenco(),
+        elenco = Programmi.Elenco().Select(ConLaVersione),
         controllato = Programmi.Controllato,
         guaio = Programmi.Guaio,
     };
+
+    /// <summary>La NVIDIA App e AMD Software su winget non ci sono: le loro versioni le sa chi chiede dei driver.</summary>
+    private StatoProgramma ConLaVersione(StatoProgramma s) => Catalogo.Trova(s.Id) is not { Winget: null, Scheda: { } marca } || Driver.Stato is not { App: { } ultima } driver || driver.Marca != marca
+        ? s : s with { Ultima = ultima, Versione = marca == "amd" ? driver.Installato : sistema.Versione("NVIDIA app") };
 
     private IEnumerable<object> Sezioni() => Catalogo.Sezioni.Select(s => new
     {
@@ -266,6 +286,7 @@ public sealed class Centro : IDisposable
         {
             g.Titolo,
             g.Testo,
+            g.Driver,
             Programmi = g.Programmi.Where(DaMostrare).Select(p => new
             {
                 p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, p.DaSolo, p.Perdi, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null,

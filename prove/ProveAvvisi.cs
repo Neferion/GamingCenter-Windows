@@ -10,7 +10,9 @@ public sealed class ProveAvvisi : IDisposable
     private readonly string cartella = Directory.CreateTempSubdirectory("gc-avvisi").FullName;
     private readonly Windows windows = new();
     private readonly Winget winget = new();
+    private readonly Pagine rete = new();
     private readonly Programmi programmi;
+    private readonly Driver driver;
     private readonly Avvisi avvisi;
     private readonly List<Avviso> arrivati = [];
     private bool voluti = true;
@@ -18,7 +20,8 @@ public sealed class ProveAvvisi : IDisposable
     public ProveAvvisi()
     {
         programmi = new Programmi(Catalogo, winget, windows, new Diario(Path.Combine(cartella, "diario.txt"))) { Pazienza = TimeSpan.Zero };
-        avvisi = new Avvisi(programmi, Catalogo, windows) { Voluti = () => voluti, Ogni = TimeSpan.Zero, Passo = TimeSpan.FromMilliseconds(40) };
+        driver = new Driver(new HttpClient(rete, disposeHandler: false), windows, new Diario(Path.Combine(cartella, "diario.txt")), cartella);
+        avvisi = new Avvisi(programmi, Catalogo, driver, windows) { Voluti = () => voluti, Ogni = TimeSpan.Zero, Passo = TimeSpan.FromMilliseconds(40) };
         avvisi.Arriva += a => { lock (arrivati) { arrivati.Add(a); } };
     }
 
@@ -26,6 +29,7 @@ public sealed class ProveAvvisi : IDisposable
     {
         avvisi.Dispose();
         programmi.Dispose();
+        rete.Dispose();
         Directory.Delete(cartella, true);
     }
 
@@ -84,6 +88,19 @@ public sealed class ProveAvvisi : IDisposable
         await Finche(() => arrivati.Count > 0);
         await Task.Delay(300);
         Assert.Equal(new Avviso("C'è una versione nuova di Moonlight", "Si aggiorna da qui con un clic.", "aggiornamenti"), Assert.Single(arrivati));
+    }
+
+    [Fact]
+    public async Task Del_driver_dice_quale_e_uscito()
+    {
+        rete["https://www.amd.com/en/support/download/drivers.html"] = """{"url":"https://www.amd.com/en/graphics/7900","title":"AMD Radeon™ RX 7900 XTX"}""";
+        rete["https://www.amd.com/en/graphics/7900"] = "<strong>Revision Number</strong> <p>Adrenalin 26.12.1 WHQL (Recommended)</p> <strong>Release Date</strong> <p>2026-12-16</p>";
+        windows.Pc = ProveDriver.Con("AMD Radeon RX 7900 XTX", "26.9.2");
+        avvisi.Nascosta = true;
+        avvisi.Comincia();
+        await Finche(() => arrivati.Count > 0);
+        await Task.Delay(200);
+        Assert.Equal(new Avviso("È uscito il driver 26.12.1", "Per la tua Radeon RX 7900 XTX hai ancora il 26.9.2.", "aggiornamenti"), Assert.Single(arrivati));
     }
 
     [Fact]

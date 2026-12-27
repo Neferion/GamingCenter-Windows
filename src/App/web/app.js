@@ -1,6 +1,6 @@
 import { chiedi, quando } from "./ponte.js";
 import { barra, bottone, el, segno } from "./pezzi.js";
-import { avvisa, mettiProgrammi, stato, vai, vecchi } from "./stato.js";
+import { avvisa, mettiProgrammi, quantiVecchi, stato, vai } from "./stato.js";
 import { aggiornamenti, comeVa, gioco, giochi, impostazioni, inizio, quanto, scopri, sezione } from "./pagine.js";
 import { screenshot } from "./screenshot.js";
 import { saluta } from "./saluto.js";
@@ -14,7 +14,7 @@ const indietro = document.getElementById("indietro");
 
 const VOCI = [
     ["inizio", "Inizio", "casa"], ["giochi", "I tuoi giochi", "giochi"], ["screenshot", "Screenshot", "screenshot"], ["scopri", "Scopri", "guida"], null,
-    ["negozi", "Negozi e launcher", "negozi"], ["strumenti", "Strumenti", "strumenti"], ["emulatori", "Emulatori", "emulatori"], ["cloud", "Cloud gaming", "cloud"], null,
+    ["negozi", "Negozi e launcher", "negozi"], ["mod", "Mod e addon", "mod"], ["strumenti", "Strumenti", "strumenti"], ["emulatori", "Emulatori", "emulatori"], ["cloud", "Cloud gaming", "cloud"], null,
     ["ia", "Assistenti IA", "ai"], null,
     ["aggiornamenti", "Aggiornamenti", "aggiorna"], ["impostazioni", "Impostazioni", "scelte"],
 ];
@@ -64,7 +64,7 @@ function disegnaVoci() {
 }
 
 function contaAggiornamenti() {
-    const quanti = vecchi().length;
+    const quanti = quantiVecchi();
     const voce = voci.querySelector("[data-id=aggiornamenti]");
     voce.querySelector(".conta")?.remove();
     if (quanti) {
@@ -124,6 +124,13 @@ const rileggi = {
         mettiProgrammi(await chiedi("programmi"));
         contaAggiornamenti();
         disegnaLavori();
+        notizia("programmi");
+    }),
+    driver: conCalma(async () => {
+        stato.driver = await chiedi("driver") ?? null;
+        // La NVIDIA App e AMD Software le versioni le sanno da qui
+        mettiProgrammi(await chiedi("programmi"));
+        contaAggiornamenti();
         notizia("programmi");
     }),
 };
@@ -211,8 +218,8 @@ controller({
 });
 
 try {
-    const { giochi: raccolta, programmi, sezioni, scelte, pc, versione } = await chiedi("avvio");
-    Object.assign(stato, { giochi: raccolta, sezioni, scelte, pc, versione, acceso: raccolta.giochi.find(g => g.acceso)?.id ?? 0 });
+    const { giochi: raccolta, programmi, driver = null, sezioni, scelte, pc, versione } = await chiedi("avvio");
+    Object.assign(stato, { giochi: raccolta, driver, sezioni, scelte, pc, versione, acceso: raccolta.giochi.find(g => g.acceso)?.id ?? 0 });
     mettiProgrammi(programmi);
     disegnaVoci();
     contaAggiornamenti();

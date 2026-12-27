@@ -1,9 +1,10 @@
-"""Prova il programma vero su un Windows vero: lo apre, gira le pagine, muove la finestra, lo lascia in background, installa e toglie un programma.
+"""Prova il programma vero su un Windows vero: lo installa, gira le pagine, muove la finestra, lo lascia in background, installa e toglie
+un programma, e alla fine lo aggiorna e lo disinstalla.
 
-    python prove/finestra.py GamingCenter.exe [CARTELLA DEI RISULTATI]
+    python prove/finestra.py "Installa Gaming Center.exe" [CARTELLA DEI RISULTATI]
 
-Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona. L'exe sta da solo
-in una cartella vuota e si apre senza diritti di amministratore, come quando qualcuno lo scarica e ci fa doppio clic.
+Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona. L'installatore si apre
+senza diritti di amministratore, come quando qualcuno lo scarica e ci fa doppio clic.
 """
 import base64
 import ctypes
@@ -27,7 +28,9 @@ from steam_finto import scatta
 QUI = Path(__file__).parent
 CASA = Path(os.environ["TEMP"]) / f"gc-prove-{int(time.time())}"
 (CASA / "Download").mkdir(parents=True)
-EXE = Path(shutil.copy(sys.argv[1], CASA / "Download"))
+INSTALLATORE = Path(shutil.copy(sys.argv[1], CASA / "Download"))
+CARTELLA = Path(os.environ["LOCALAPPDATA"]) / "Programs/Gaming Center"
+EXE = CARTELLA / "GamingCenter.exe"
 USCITA = Path(sys.argv[2] if len(sys.argv) > 2 else "risultati").resolve()
 USCITA.mkdir(parents=True, exist_ok=True)
 PORTA = 9333
@@ -307,6 +310,148 @@ def topo(x, y, *fasi):
 def acceso(gioco):
     """Steam scrive nel registro quale gioco è aperto."""
     subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", str(gioco), "/f"], check=True, capture_output=True)
+
+
+# --- L'installatore ---
+
+def finestre(titolo):
+    """Le finestre aperte che cominciano così, con quello che c'è scritto dentro: [(finestra, [(pezzo, tipo, testo)])]."""
+    trovate = []
+
+    def leggi(h):
+        testo, tipo = ctypes.create_unicode_buffer(600), ctypes.create_unicode_buffer(80)
+        u32.SendMessageTimeoutW(h, 0xD, 600, testo, 2, 500, None)
+        u32.GetClassNameW(h, tipo, 80)
+        return h, tipo.value, testo.value
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def guarda(h, _):
+        if u32.IsWindowVisible(h) and leggi(h)[2].startswith(titolo):
+            pezzi = []
+            dentro = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(lambda f, _: u32.IsWindowVisible(f) and pezzi.append(leggi(f)) or True)
+            u32.EnumChildWindows(h, dentro, 0)
+            trovate.append((h, pezzi))
+        return True
+
+    u32.EnumWindows(guarda, 0)
+    return trovate
+
+
+def scritto(titolo):
+    return " / ".join(t.replace("\r\n", " ").replace("\n", " ") for _, pezzi in finestre(titolo) for _, _, t in pezzi if t)
+
+
+def premi(titolo, *nomi, secondi=20):
+    """Preme il pulsante con uno di questi nomi, quando c'è e si può premere."""
+    def cerca():
+        for _, pezzi in finestre(titolo):
+            for h, tipo, testo in pezzi:
+                if "Button" in tipo and testo.replace("&", "") in nomi and u32.IsWindowEnabled(h):
+                    return h
+        return None
+
+    h = aspetta(cerca, secondi)
+    if h:
+        u32.PostMessageW(h, 0xF5, 0, 0)
+    return h
+
+
+def app_installata():
+    """Come sta scritto nelle Impostazioni di Windows, in App installate."""
+    dove = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B8ED0E1-A829-4798-BE78-AAC7CCA60605}_is1"
+    righe = subprocess.run(["reg", "query", dove], capture_output=True, text=True).stdout.splitlines()
+    return {r.split("    ")[1]: r.split("    ")[3] for r in righe if r.count("    ") >= 3}
+
+
+def nel_menu_start():
+    return subprocess.run(["powershell", "-NoProfile", "-c", "Get-StartApps | Where-Object Name -eq 'Gaming Center' | ForEach-Object { $_.AppID }"], capture_output=True, text=True).stdout.split()
+
+
+SCRIVANIA = Path.home() / "Desktop/Gaming Center.lnk"
+
+
+def installa(p):
+    print("\n== L'installatore")
+    titolo = "Installazione di Gaming Center"
+    ambiente = dict(os.environ, GC_CARTELLA=str(CASA / "prima"), GC_EDGE=f"--remote-debugging-port={PORTA}")
+    lancio = Persona([str(INSTALLATORE)], ambiente)
+    aspetta(lambda: finestre(titolo), 40)
+    testi = []
+    for nome, avanti in (("benvenuto", "Avanti >"), ("cartella", "Avanti >"), ("desktop", "Installa")):
+        time.sleep(1.2)
+        testi.append(scritto(titolo))
+        foto(f"i-{nome}")
+        premi(titolo, avanti)
+    segna("si presenta, e parla italiano", "Gaming Center 0." in testi[0] and "senza diritti di amministratore" in testi[0], testi[0][:260])
+    segna("propone la cartella dei programmi di chi installa", str(CARTELLA) in testi[1], testi[1][:200])
+    segna("arriva in fondo", aspetta(lambda: "mi trovi nel menu Start" in scritto(titolo), 120), scritto(titolo)[:260])
+    time.sleep(1)
+    foto("i-fatto")
+    app = app_installata()
+    segna("sta fra le app installate", app.get("DisplayName") == "Gaming Center" and app.get("DisplayVersion", "").startswith("0.") and "Neferion" in app.get("Publisher", ""),
+          {k: app.get(k) for k in ("DisplayName", "DisplayVersion", "Publisher", "EstimatedSize")})
+    segna("sta nel menu Start e sul desktop", aspetta(lambda: nel_menu_start() == ["Neferion.GamingCenter"], 20, 1) and SCRIVANIA.exists(), nel_menu_start())
+    premi(titolo, "Fine")
+    # Chi installa trova il programma già aperto, davanti a tutto
+    aperto = aspetta(lambda: next((q.info["pid"] for q in psutil.process_iter(["pid", "exe"]) if q.info["exe"] and Path(q.info["exe"]) == EXE), None), 30)
+    h = aspetta(lambda: finestra(aperto), 40) if aperto else None
+    time.sleep(5)
+    foto("i-aperto")
+    segna("alla fine si apre da solo", h and lancio.wait(20) == 0, aperto)
+    u32.PostMessageW(h, 0x10, 0, 0)
+    time.sleep(2)
+    subprocess.run(["taskkill", "/IM", "GamingCenter.exe", "/F"], capture_output=True)
+    aspetta(lambda: not psutil.pid_exists(aperto), 10)
+
+
+def aggiorna_e_togli(p):
+    print("\n== Aggiornarlo e disinstallarlo")
+    titolo = "Installazione di Gaming Center"
+    base = CASA / "dopo"
+    gc = Programma(p, base)
+    gc.scelte(chiudendo="sfondo")
+    gc.via()
+    aspetta(lambda: not gc.visibile(), 5)
+    vecchio = gc.processo.pid
+    fatto_il = EXE.stat().st_ctime
+    (CARTELLA / "appunti di una persona.txt").write_text("non sono tuoi")
+    Persona([str(INSTALLATORE)], gc.ambiente)
+    premi(titolo, "Avanti >", secondi=40)
+    time.sleep(1.2)
+    testo = scritto(titolo)
+    foto("i-aggiorna")
+    segna("chi aggiorna non deve riscegliere la cartella", "Metti la mia icona" in testo or "Ultima cosa" in testo, testo[:200])
+    premi(titolo, "Installa")
+    segna("quello in background gli lascia il posto da solo", aspetta(lambda: gc.processo.poll() is not None, 30))
+    segna("aggiornato", aspetta(lambda: "mi trovi nel menu Start" in scritto(titolo), 120), scritto(titolo)[:120])
+    premi(titolo, "Fine")
+    nuovo = aspetta(lambda: next((q.info["pid"] for q in psutil.process_iter(["pid", "exe"]) if q.info["exe"] and Path(q.info["exe"]) == EXE), None), 30)
+    segna("e si riapre", nuovo and nuovo != vecchio and aspetta(lambda: finestra(nuovo), 40))
+    time.sleep(4)
+
+    # Si toglie dalle Impostazioni di Windows, che lanciano questo. Anche lui si fa lasciare il posto
+    titolo = "Disinstallazione di Gaming Center"
+    togli_con = Persona([app_installata()["UninstallString"].strip('"')], gc.ambiente)
+    aspetta(lambda: finestre(titolo) or finestre("Gaming Center"), 20)
+    time.sleep(1)
+    foto("i-togli")
+    print("   chiede:", scritto(titolo)[:300])
+    premi(titolo, "Si", "Sì", "Yes")
+    chiede = aspetta(lambda: "le mie impostazioni" in scritto(titolo), 60)
+    foto("i-togli-impostazioni")
+    premi(titolo, "No")
+    fine = aspetta(lambda: "non c'è più" in scritto(titolo), 30)
+    foto("i-tolto")
+    premi(titolo, "OK")
+    aspetta(lambda: togli_con.poll() is not None, 20)
+    time.sleep(2)
+    resta = [f.name for f in CARTELLA.glob("*")] if CARTELLA.exists() else []
+    segna("disinstallato, e i file della persona restano", chiede and fine and resta == ["appunti di una persona.txt"], resta[:12])
+    segna("dal menu Start e dal desktop è sparito", aspetta(lambda: not nel_menu_start(), 20, 1) and not SCRIVANIA.exists() and not app_installata())
+    chiave = subprocess.run(["reg", "query", r"HKCU\Software\Classes\AppUserModelId\Neferion.GamingCenter"], capture_output=True)
+    segna("nel registro non resta niente", chiave.returncode != 0)
+    shutil.rmtree(CARTELLA, ignore_errors=True)
+    return gc
 
 
 def con_i_giochi(p):
@@ -737,7 +882,16 @@ def togli(gc, riga, stato):
 with sync_playwright() as p:
     disturba()
     solo = os.environ.get("GC_SOLO", "")
-    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, *(os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0").split()))) if solo in ("", n)]:
+    try:
+        installa(p)
+    except Exception as e:
+        foto("i-guaio")
+        segna("l'installazione è arrivata in fondo", False, repr(e)[:900])
+    if not EXE.exists():
+        # Il resto si può provare lo stesso
+        Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, *(os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0").split())),
+                                 ("installatore", lambda: aggiorna_e_togli(p))) if solo in ("", n)]:
         try:
             gc = prova()
             print("--- diario\n" + gc.diario())

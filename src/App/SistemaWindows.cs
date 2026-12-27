@@ -17,9 +17,24 @@ internal sealed class SistemaWindows : ISistema
     // Gli unici tipi di indirizzo che il Gaming Center ha motivo di aprire
     private static readonly HashSet<string> Leciti = ["steam", "https", "ms-windows-store", "ms-settings"];
 
-    private readonly Lazy<Pc> pc = new(LeggiPc);
+    private readonly Lock guarda = new();
+    private (Pc Pc, long Quando)? pc;
 
-    public Pc Pc => pc.Value;
+    /// <summary>Riletto ogni pochi secondi, non a ogni domanda: il driver può cambiare mentre il programma è aperto.</summary>
+    public Pc Pc
+    {
+        get
+        {
+            lock (guarda)
+            {
+                if (pc is not { } letto || Environment.TickCount64 - letto.Quando > 5000)
+                {
+                    pc = letto = (LeggiPc(), Environment.TickCount64);
+                }
+                return letto.Pc;
+            }
+        }
+    }
 
     public string? CartellaSteam
     {
@@ -98,6 +113,24 @@ internal sealed class SistemaWindows : ISistema
         Environment.ExpandEnvironmentVariables(percorso) is var intero && System.IO.File.Exists(intero) ? intero : null;
 
     public void AvviaFile(string percorso) => Parti(new ProcessStartInfo(percorso) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(percorso) });
+
+    public string? Versione(string nome)
+    {
+        const string app = @"Microsoft\Windows\CurrentVersion\Uninstall";
+        foreach (var (radice, dove) in new[] { (Registry.LocalMachine, @"SOFTWARE\" + app), (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\" + app), (Registry.CurrentUser, @"SOFTWARE\" + app) })
+        {
+            using var elenco = radice.OpenSubKey(dove);
+            foreach (var voce in elenco?.GetSubKeyNames() ?? [])
+            {
+                using var chiave = elenco!.OpenSubKey(voce);
+                if (chiave?.GetValue("DisplayName") is string suo && suo.StartsWith(nome, StringComparison.OrdinalIgnoreCase))
+                {
+                    return chiave.GetValue("DisplayVersion") as string;
+                }
+            }
+        }
+        return null;
+    }
 
     public void Apri(string indirizzo)
     {

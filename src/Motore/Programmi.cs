@@ -64,6 +64,7 @@ public sealed class Programmi : IDisposable
     private readonly CancellationTokenSource chiusura = new();
     private readonly Dictionary<string, Pacchetto> pacchetti = [];
     private IReadOnlyList<VoceMenu> menu = [];
+    private IReadOnlyList<string> tracce = [];
     private long ultimoControllo = Environment.TickCount64;
     private string? guaio;
     private bool controllato;
@@ -307,7 +308,7 @@ public sealed class Programmi : IDisposable
         {
             { DaAggiornare: true } when !programma.DaSolo => Presenza.DaAggiornare,
             not null => Presenza.Presente,
-            _ => siApre ? Presenza.Presente : Presenza.Assente,
+            _ => siApre || tracce.Contains(programma.Id) ? Presenza.Presente : Presenza.Assente,
         };
         return new StatoProgramma(programma.Id, presenza, siApre) { SiToglie = pacchetto is not null, Versione = pacchetto?.Installata, Ultima = pacchetto?.Ultima, Lavoro = lavoro };
     }
@@ -320,14 +321,15 @@ public sealed class Programmi : IDisposable
     private string? SulDisco(Programma programma) =>
         (programma.Comando is null ? null : sistema.Comando(programma.Comando, programma.Winget!)) ?? (programma.File is null ? null : sistema.File(programma.File));
 
-    /// <summary>Vero se è cambiato qualcosa.</summary>
+    /// <summary>Rilegge il menu Start, e le tracce di chi nel menu non ci sta. Vero se è cambiato qualcosa.</summary>
     private bool LeggiMenu()
     {
         var letto = sistema.MenuStart();
+        var trovate = catalogo.Tutti.Where(p => p.Traccia is not null && sistema.File(p.Traccia) is not null).Select(p => p.Id).ToList();
         lock (chiave)
         {
-            var cambiato = !letto.SequenceEqual(menu);
-            menu = letto;
+            var cambiato = !letto.SequenceEqual(menu) || !trovate.SequenceEqual(tracce);
+            (menu, tracce) = (letto, trovate);
             return cambiato;
         }
     }

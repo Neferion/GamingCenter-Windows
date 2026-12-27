@@ -12,8 +12,10 @@ namespace GamingCenter.App;
 /// </summary>
 internal sealed class Notifiche : IDisposable
 {
-    // Chi non si installa si presenta così: un nome e un'icona nel registro della persona
-    private const string Id = "Neferion.GamingCenter";
+    /// <summary>Come ci chiama Windows. È scritto anche nell'installatore.</summary>
+    public const string Id = "Neferion.GamingCenter";
+
+    // Chi parte senza passare dall'installatore si presenta così: un nome e un'icona nel registro della persona
     private const string Chiave = @"Software\Classes\AppUserModelId\" + Id;
 
     private readonly Diario diario;

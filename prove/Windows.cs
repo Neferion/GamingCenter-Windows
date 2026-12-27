@@ -10,7 +10,9 @@ internal sealed class Windows(string? steam = null) : ISistema
     public string? CartellaSteam => steam;
     public uint AccountSteam => 0;
     public int GiocoAcceso { get; set; }
-    public Pc Pc => new("", "", "", 0, "");
+    public Pc Pc { get; set; } = new("", "", "", 0, "");
+    public List<string> File { get; } = [];
+    public Dictionary<string, string> Versioni { get; } = [];
     public Cartelle Cartelle { get; set; } = new("", "", "", "", "", "");
 
     public IReadOnlyList<VoceMenu> MenuStart() => [.. Menu.Select(n => new VoceMenu(n, n))];
@@ -23,7 +25,9 @@ internal sealed class Windows(string? steam = null) : ISistema
 
     public string? Comando(string nome, string pacchetto) => null;
 
-    public string? File(string percorso) => null;
+    string? ISistema.File(string percorso) => File.Contains(percorso) ? percorso : null;
+
+    public string? Versione(string nome) => Versioni.GetValueOrDefault(nome);
 
     public void AvviaFile(string percorso)
     {

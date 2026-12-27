@@ -98,7 +98,7 @@ internal sealed class Finestra : Form
         base.OnActivated(e);
         if (pronta)
         {
-            _ = Task.Run(centro.Programmi.Riguarda);
+            _ = Task.Run(centro.Riguarda);
         }
     }
 

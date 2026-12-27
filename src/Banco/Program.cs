@@ -48,6 +48,7 @@ async Task<IResult> Figura(string dove) => await centro.Figure.Trova(dove) is { 
 app.MapPost("/finto/gioco/{id:int}", (int id) => { sistema.GiocoAcceso = id; });
 app.MapPost("/finto/steam", (string? dove) => { sistema.CartellaSteam = dove; });
 app.MapPost("/finto/winget", (string? guasto) => { winget.Guasto = guasto; });
+app.MapPost("/finto/scheda", (string nome, string driver) => { sistema.Pc = sistema.Pc with { SchedaVideo = nome, Driver = driver }; });
 app.MapGet("/finto/aperti", () => sistema.Aperti);
 ClaudeFinto.Metti(app);
 

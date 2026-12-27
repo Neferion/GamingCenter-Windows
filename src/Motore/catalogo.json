@@ -29,13 +29,49 @@
             { "id": "prism", "nome": "Prism Launcher", "testo": "Minecraft Java con mod e modpack, ognuno per conto suo.", "winget": "PrismLauncher.PrismLauncher", "avvio": ["Prism Launcher"], "cerca": "minecraft java forge fabric modpack curseforge modrinth", "sito": "https://prismlauncher.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.prismlauncher.PrismLauncher.png" },
             { "id": "roblox", "nome": "Roblox", "testo": "Si scarica dal suo sito.", "avvio": ["Roblox Player", "Roblox"], "cerca": "roblox", "sito": "https://www.roblox.com/download", "logo": "https://images.rbxcdn.com/905bd722ee0a6ceda3caacde54c0b081.png" }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "mod",
+      "titolo": "Mod e addon",
+      "testo": "Quello che si aggiunge ai giochi. Se per l'account c'è un rischio, lo trovi scritto.",
+      "gruppi": [
         {
           "titolo": "Final Fantasy XIV",
           "testo": "Square Enix vieta i programmi non suoi: può sospendere chi li usa.",
           "programmi": [
             { "id": "xivlauncher", "nome": "XIVLauncher", "testo": "Accesso rapido e plugin, con Dalamud. Non è ufficiale.", "winget": "goatcorp.XIVLauncher", "avvio": ["XIVLauncher"], "cerca": "final fantasy xiv ffxiv ff14 dalamud penumbra square enix", "sito": "https://goatcorp.github.io", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/dev.goats.xivlauncher.png" },
+            { "id": "act", "nome": "Advanced Combat Tracker (ACT)", "testo": "Misura danni e cure. FFXIV Plugin, OverlayPlugin e Cactbot si aggiungono da dentro: Plugins, Plugin Listing, Get Plugins.", "avvio": ["Advanced Combat Tracker*"], "cerca": "act ffxiv ff14 dps meter misuratore danni overlayplugin overlay cactbot parser", "sito": "https://advancedcombattracker.com/download.php", "logo": "https://advancedcombattracker.com/favicon.ico" },
+            { "id": "gshade", "nome": "GShade", "testo": "Filtri e colori per la grafica, con centinaia di preset pronti. Nasce da ReShade.", "avvio": ["GShade Control Panel"], "file": "%ProgramFiles%\\GShade\\GShade Control Panel.exe", "cerca": "ffxiv ff14 reshade shader preset filtri gpose foto grafica", "sito": "https://gshade.org/en/download", "logo": "https://gshade.org/user/themes/x-corporation/img/gsfavicon.png" },
             { "id": "textools", "nome": "TexTools", "testo": "Le mod per l'aspetto di personaggi e oggetti. Si scarica dal suo sito.", "avvio": ["FFXIV TexTools", "TexTools"], "cerca": "final fantasy xiv ffxiv ff14 mod modpack ttmp", "sito": "https://github.com/TexTools/FFXIV_TexTools_UI/releases/latest" }
+          ]
+        },
+        {
+          "titolo": "World of Warcraft",
+          "testo": "Gli addon qui sono ammessi: Blizzard ha regole apposta per chi li fa.",
+          "programmi": [
+            { "id": "curseforge", "nome": "CurseForge", "testo": "Il catalogo di addon più grande, con il suo programma. Vale anche per Minecraft.", "winget": "Overwolf.CurseForge", "avvio": ["CurseForge"], "cerca": "wow world of warcraft addon addons mod modpack minecraft overwolf", "sito": "https://www.curseforge.com/download/app", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.overwolf.curseforge.png" },
+            { "id": "wowupcf", "nome": "WowUp con CurseForge", "testo": "Gli stessi addon, in un programma a codice aperto fatto solo per WoW.", "winget": "WowUp.CF", "avvio": ["WowUp-CF"], "cerca": "wow world of warcraft addon addons curseforge", "sito": "https://wowup.io", "logo": "https://wowup.io/assets/icons/apple-touch-icon.png" },
+            { "id": "wowup", "nome": "WowUp con Wago", "testo": "Lo stesso programma, ma con gli addon di Wago, TukUI e GitHub. Fa a meno di CurseForge.", "winget": "WowUp.Wowup", "avvio": ["WowUp"], "cerca": "wow world of warcraft addon addons wago elvui tukui", "sito": "https://wowup.io", "logo": "https://wowup.io/assets/icons/apple-touch-icon.png" }
+          ]
+        },
+        {
+          "titolo": "Aion 2",
+          "testo": "NCSOFT blocca l'account a chi usa programmi non autorizzati, e nessun misuratore di danni ha il suo permesso. Se li usi, il rischio è tuo.",
+          "programmi": [
+            { "id": "purple", "nome": "PURPLE", "testo": "Il launcher di NCSOFT, per chi non gioca da Steam.", "winget": "NCSoft.Purple", "avvio": ["PURPLE"], "cerca": "aion 2 ncsoft nc plaync lineage throne and liberty launcher", "sito": "https://purple.plaync.com/download", "logo": "https://assets.playnccdn.com/purple/resources/favicon/purple-192x192.ico" },
+            { "id": "npcap", "nome": "Npcap", "testo": "Fa leggere il traffico di rete ai misuratori di danni. Installalo prima di loro, e lascia le opzioni come sono.", "traccia": "%SystemRoot%\\System32\\Npcap\\wpcap.dll", "cerca": "aion 2 dps meter misuratore danni rete driver", "sito": "https://npcap.com/#download" },
+            { "id": "loxin", "nome": "LOXIN", "testo": "Danni e cure di tutto il gruppo, con la storia dei combattimenti. È in beta, e vuole Npcap.", "avvio": ["LOXIN"], "cerca": "aion 2 dps meter misuratore danni overlay", "sito": "https://loxin.gg/download/", "logo": "https://loxin.gg/icon.png" },
+            { "id": "a2tools", "nome": "A2Tools DPS Meter", "testo": "Fa lo stesso, ma è a codice aperto e firmato. Vuole Npcap, e si apre da amministratore.", "avvio": ["A2Tools DPS Meter"], "cerca": "aion 2 dps meter misuratore danni overlay obs", "sito": "https://a2tools.app", "logo": "https://raw.githubusercontent.com/taengu/A2Tools-DPS-Meter/main/src-tauri/icons/128x128.png" },
+            { "id": "aion2hub", "nome": "AION2 Hub", "testo": "Orari degli eventi, mappe, oggetti e build. Si apre nel browser, in inglese.", "pagina": "https://aion2hub.me/en", "cerca": "aion 2 mappa build database timer fratture boss", "sito": "https://aion2hub.me/en", "logo": "https://aion2hub.me/api/og/icon.png" }
+          ]
+        },
+        {
+          "titolo": "Giochi in solitaria",
+          "testo": "Online le mod possono costare l'account: usale nei giochi da soli.",
+          "programmi": [
+            { "id": "vortex", "nome": "Vortex", "testo": "Le mod di Nexus Mods: le scarica, le mette in ordine e le toglie quando non le vuoi più.", "winget": "NexusMods.Vortex", "avvio": ["Vortex"], "cerca": "nexus mods nexusmods mod skyrim fallout witcher cyberpunk stardew baldurs gate", "sito": "https://www.nexusmods.com/about/vortex/", "logo": "https://raw.githubusercontent.com/Nexus-Mods/Vortex/master/assets/images/vortex.png" }
           ]
         }
       ]
@@ -43,7 +79,7 @@
     {
       "id": "strumenti",
       "titolo": "Strumenti",
-      "testo": "Amici, dirette, prestazioni e periferiche.",
+      "testo": "Amici, dirette, scheda video, rete e periferiche.",
       "gruppi": [
         {
           "titolo": "Con gli amici",
@@ -60,12 +96,13 @@
         },
         {
           "titolo": "Scheda video",
-          "testo": "I driver su winget non ci sono: per quelli si va da chi fa la scheda.",
+          "driver": true,
           "programmi": [
             { "id": "nvidia", "nome": "NVIDIA App", "testo": "Driver, DLSS, impostazioni dei giochi e registrazione. Si scarica dal sito di NVIDIA.", "avvio": ["NVIDIA App"], "cerca": "driver geforce experience shadowplay dlss rtx", "sito": "https://www.nvidia.com/it-it/software/nvidia-app/", "scheda": "nvidia" },
             { "id": "amd", "nome": "AMD Software", "testo": "Driver, FSR e impostazioni dei giochi. Si scarica dal sito di AMD.", "avvio": ["AMD Software*"], "cerca": "driver radeon adrenalin fsr", "sito": "https://www.amd.com/it/support/download/drivers.html", "scheda": "amd" },
             { "id": "intel", "nome": "Intel Driver e Supporto", "testo": "Trova e aggiorna i driver delle schede Intel.", "winget": "Intel.IntelDriverAndSupportAssistant", "avvio": ["Intel Driver & Support Assistant", "Intel*Driver*Support*"], "cerca": "driver arc intel", "sito": "https://www.intel.it/content/www/it/it/support/detect.html", "scheda": "intel" },
             { "id": "afterburner", "nome": "MSI Afterburner", "testo": "Ventole, frequenze e contatore degli FPS, per schede di ogni marca.", "winget": "Guru3D.Afterburner", "avvio": ["MSI Afterburner"], "cerca": "overclock undervolt ventole gpu fps contatore overlay rivatuner rtss", "sito": "https://www.msi.com/Landing/afterburner/graphics-cards" },
+            { "id": "scskiller", "nome": "SCSKiller", "testo": "Compila gli shader prima di giocare, così il gioco non si ferma a farlo. Con l'anti-cheat lascia spento il registratore.", "winget": "BlueHeisenberg.SCSKiller", "avvio": ["SCSKiller"], "cerca": "shader compilazione stutter scatti unreal engine ue4 ue5 aion 2 scs killer fluidità", "sito": "https://scskiller.com", "logo": "https://raw.githubusercontent.com/BlueHeisenberg/SCSKiller/main/.github/assets/logo.png" },
             { "id": "ddu", "nome": "Display Driver Uninstaller", "testo": "Toglie ogni traccia del driver video, quando un aggiornamento va storto.", "winget": "Wagnardsoft.DisplayDriverUninstaller", "avvio": ["Display Driver Uninstaller"], "cerca": "ddu driver pulizia nvidia amd", "sito": "https://www.wagnardsoft.com", "logo": "https://www.wagnardsoft.com/sites/default/files/untitled.ico" }
           ]
         },
@@ -74,6 +111,16 @@
           "programmi": [
             { "id": "hwinfo", "nome": "HWiNFO", "testo": "Temperature, consumi e frequenze di ogni pezzo.", "winget": "REALiX.HWiNFO", "avvio": ["HWiNFO® 64", "HWiNFO*64"], "cerca": "temperature sensori cpu gpu ram monitor", "sito": "https://www.hwinfo.com", "logo": "https://www.hwinfo.com/favicon.ico" },
             { "id": "capframex", "nome": "CapFrameX", "testo": "Misura gli FPS e la fluidità di un gioco, con i grafici.", "winget": "CXWorld.CapFrameX", "avvio": ["CapFrameX"], "cerca": "benchmark fps frametime grafici", "sito": "https://www.capframex.com", "logo": "https://www.capframex.com/assets/icons/apple-touch-icon.png" }
+          ]
+        },
+        {
+          "titolo": "VPN e rete",
+          "testo": "Una VPN protegge la connessione, ma di solito allunga la strada. Per il ping c'è ExitLag, che vuole la VPN spenta.",
+          "programmi": [
+            { "id": "protonvpn", "nome": "Proton VPN", "testo": "A codice aperto, con un piano gratuito senza limiti di traffico.", "winget": "Proton.ProtonVPN", "avvio": ["Proton VPN"], "cerca": "protonvpn vpn privacy rete", "sito": "https://protonvpn.com/it", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.protonvpn.www.png" },
+            { "id": "nordvpn", "nome": "NordVPN", "testo": "In abbonamento, con server in tutto il mondo.", "winget": "NordSecurity.NordVPN", "avvio": ["NordVPN"], "cerca": "nord vpn privacy rete", "sito": "https://nordvpn.com/it/", "logo": "https://nordvpn.com/apple-touch-icon-180x180.png" },
+            { "id": "bitdefendervpn", "nome": "Bitdefender VPN", "testo": "Gratis fino a 200 MB al giorno, poi in abbonamento. Si scarica dal suo sito.", "avvio": ["Bitdefender VPN"], "cerca": "bitdefender vpn privacy rete", "sito": "https://www.bitdefender.com/it-it/consumer/vpn", "logo": "https://www.bitdefender.com/content/dam/bitdefender/favicon/apple-icon-144x144.png" },
+            { "id": "exitlag", "nome": "ExitLag", "testo": "Cerca la strada più corta fino ai server del gioco, per abbassare il ping. In abbonamento, con una prova gratuita.", "avvio": ["ExitLag"], "cerca": "ping lag latenza rete connessione aion 2 wow ffxiv", "sito": "https://www.exitlag.com", "logo": "https://www.exitlag.com/favicon.ico" }
           ]
         },
         {
@@ -153,7 +200,8 @@
           "programmi": [
             { "id": "claude", "nome": "Claude", "testo": "L'assistente di Anthropic, con Claude Code.", "winget": "Anthropic.Claude", "avvio": ["Claude"], "cerca": "anthropic ai ia intelligenza artificiale assistente chat code", "sito": "https://claude.com/download", "logo": "https://claude.ai/apple-touch-icon.png" },
             { "id": "chatgpt", "nome": "ChatGPT", "testo": "L'assistente di OpenAI, con Codex.", "winget": "OpenAI.ChatGPT", "avvio": ["ChatGPT"], "cerca": "openai gpt codex ai ia intelligenza artificiale assistente chat", "sito": "https://chatgpt.com/download", "logo": "https://openai.com/apple-icon.png" },
-            { "id": "gemini", "nome": "Gemini", "testo": "L'assistente di Google.", "winget": "Google.GeminiDesktop", "avvio": ["Gemini", "Google Gemini"], "cerca": "google bard ai ia intelligenza artificiale assistente chat", "sito": "https://gemini.google/desktop/", "logo": "https://gemini.google/apple-touch-icon.png" }
+            { "id": "gemini", "nome": "Gemini", "testo": "L'assistente di Google.", "winget": "Google.GeminiDesktop", "avvio": ["Gemini", "Google Gemini"], "cerca": "google bard ai ia intelligenza artificiale assistente chat", "sito": "https://gemini.google/desktop/", "logo": "https://gemini.google/apple-touch-icon.png" },
+            { "id": "copilot", "nome": "Copilot", "testo": "L'assistente di Microsoft. Spesso Windows ce l'ha già.", "winget": "Microsoft.Copilot", "avvio": ["Copilot"], "cerca": "microsoft bing ai ia intelligenza artificiale assistente chat", "sito": "https://copilot.microsoft.com", "logo": "https://res.cdn.office.net/officehub/images/content/images/unauth-copilotcom/favicon-copilot-brand-refresh-23392c1f66.ico" }
           ]
         }
       ]

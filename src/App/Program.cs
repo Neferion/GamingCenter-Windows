@@ -30,6 +30,7 @@ internal static class Program
             return;
         }
 
+        _ = Win32.SetCurrentProcessExplicitAppUserModelID(Notifiche.Id);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var diario = new Diario(Path.Combine(Cartella, "diario.txt"));

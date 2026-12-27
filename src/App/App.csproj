@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>GamingCenter</AssemblyName>
     <AssemblyTitle>Gaming Center</AssemblyTitle>
-    <Version>0.2</Version>
+    <Version>0.3</Version>
     <Description>I tuoi giochi, i programmi per giocare e gli assistenti IA in una finestra sola.</Description>
     <RootNamespace>GamingCenter.App</RootNamespace>
     <ApplicationIcon>icona.ico</ApplicationIcon>
@@ -17,13 +17,13 @@
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 
-  <!-- Un file solo, con dentro tutto: su un PC appena formattato non serve installare .NET -->
+  <!--
+    Una cartella con dentro anche .NET: su un PC appena formattato non serve installare altro. Non un file solo: quello si scompatta di
+    nascosto in una cartella temporanea, che è come si comporta un virus, e i pezzi di Microsoft ci perdono la firma.
+  -->
   <PropertyGroup>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <SatelliteResourceLanguages>it</SatelliteResourceLanguages>
   </PropertyGroup>
 
@@ -47,14 +47,6 @@
     <None Include="$(Winget)/Microsoft.Management.Deployment.InProc.dll" Link="Microsoft.Management.Deployment.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Winget)/WindowsPackageManager.dll" Link="WindowsPackageManager.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-
-  <!-- Il programma si dà in giro da solo: se dalla pubblicazione esce un altro file, manca qualcosa dentro l'exe -->
-  <Target Name="UnFileSolo" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
-    <ItemGroup>
-      <Avanzo Include="$(PublishDir)**/*" Exclude="$(PublishDir)$(AssemblyName).exe" />
-    </ItemGroup>
-    <Error Condition="'@(Avanzo)' != ''" Text="Accanto all'exe è rimasto: @(Avanzo)" />
-  </Target>
 
   <!-- WebView2 si porta dietro anche il pezzo per WPF, che qui non serve -->
   <Target Name="SenzaWpf" BeforeTargets="ResolveAssemblyReferences">

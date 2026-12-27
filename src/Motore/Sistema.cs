@@ -51,6 +51,9 @@ public interface ISistema
 
     void AvviaFile(string percorso);
 
+    /// <summary>La versione di un programma, come sta scritta nelle app installate di Windows. Null se non c'è.</summary>
+    string? Versione(string nome);
+
     /// <summary>Un indirizzo: steam://, https://, ms-settings: e simili.</summary>
     void Apri(string indirizzo);
 

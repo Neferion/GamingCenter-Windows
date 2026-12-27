@@ -31,6 +31,9 @@ public sealed record Programma
     /// <summary>Dove finisce il programma, per i pochi che non si mettono né nel menu Start né fra i comandi.</summary>
     public string? File { get; init; }
 
+    /// <summary>Il file che dice che c'è, per quelli che non si aprono perché servono solo ad altri programmi.</summary>
+    public string? Traccia { get; init; }
+
     /// <summary>Dove installarlo, per i pochi che non sanno scegliere da soli.</summary>
     public string? Cartella { get; init; }
 
@@ -55,7 +58,8 @@ public sealed record Programma
     public string? Scheda { get; init; }
 }
 
-public sealed record Gruppo(string Titolo, string? Testo, Programma[] Programmi);
+/// <summary>Un gruppo di programmi. Con Driver, prima di loro c'è il driver della scheda video di questo PC.</summary>
+public sealed record Gruppo(string Titolo, string? Testo, Programma[] Programmi, bool Driver = false);
 
 public sealed record Sezione(string Id, string Titolo, string Testo, Gruppo[] Gruppi);
 
@@ -143,20 +147,13 @@ public sealed class Catalogo
 
     private static int Punti(Programma p, string parola)
     {
-        var nome = Semplice(p.Nome);
-        if (nome.StartsWith(parola, StringComparison.Ordinal))
-        {
-            return 4;
-        }
-        if ($" {nome}".Contains($" {parola}", StringComparison.Ordinal))
-        {
-            return 3;
-        }
-        if ($" {Semplice(p.Cerca)}".Contains($" {parola}", StringComparison.Ordinal))
-        {
-            return 2;
-        }
-        return parola.Length > 3 && $" {Semplice(p.Testo)}".Contains($" {parola}", StringComparison.Ordinal) ? 1 : 0;
+        // Una parola intera vale più dell'inizio di un'altra: con "wow" si cerca il gioco, non WowUp
+        var (nome, cerca) = ($" {Semplice(p.Nome)} ", $" {Semplice(p.Cerca)} ");
+        return nome.Contains($" {parola} ", StringComparison.Ordinal) ? 5
+            : cerca.Contains($" {parola} ", StringComparison.Ordinal) ? 4
+            : nome.Contains($" {parola}", StringComparison.Ordinal) ? 3
+            : cerca.Contains($" {parola}", StringComparison.Ordinal) ? 2
+            : parola.Length > 3 && $" {Semplice(p.Testo)}".Contains($" {parola}", StringComparison.Ordinal) ? 1 : 0;
     }
 
     private sealed record Contenuto(Sezione[] Sezioni);

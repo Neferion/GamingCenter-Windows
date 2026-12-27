@@ -92,6 +92,16 @@ public sealed class ProveProgrammi : IDisposable
     }
 
     [Fact]
+    public async Task Chi_serve_solo_ad_altri_si_riconosce_dalla_sua_traccia()
+    {
+        await programmi.Controlla();
+        Assert.Equal(Presenza.Assente, Stato("npcap").Presenza);
+        windows.File.Add(Catalogo.Trova("npcap")!.Traccia!);
+        await programmi.Riguarda();
+        Assert.Equal((Presenza.Presente, false), (Stato("npcap").Presenza, Stato("npcap").SiApre));
+    }
+
+    [Fact]
     public async Task Chi_si_disinstalla_per_conto_suo_risulta_tolto_solo_quando_e_vero()
     {
         winget.Installati["Valve.Steam"] = new Pacchetto("2.10", "2.10", false);

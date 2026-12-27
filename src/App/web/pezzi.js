@@ -184,11 +184,14 @@ export function quandoFu(secondi) {
     return `nel ${allora.getFullYear()}`;
 }
 
+// Il primo del mese è l'unico giorno che non si dice con il numero
+const primo = testo => testo.replace(/^1(?= )/, "1º");
+
 export function data(secondi) {
     const giorno = new Date(secondi * 1000);
-    return (giorno.getFullYear() === new Date().getFullYear() ? giornoMese : giornoMeseAnno).format(giorno);
+    return primo((giorno.getFullYear() === new Date().getFullYear() ? giornoMese : giornoMeseAnno).format(giorno));
 }
 
-export const dataIntera = secondi => giornoMeseAnno.format(new Date(secondi * 1000));
+export const dataIntera = secondi => primo(giornoMeseAnno.format(new Date(secondi * 1000)));
 
 export const maiuscola = testo => testo.charAt(0).toUpperCase() + testo.slice(1);
