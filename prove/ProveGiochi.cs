@@ -1,0 +1,87 @@
+using System.Net;
+using GamingCenter.Motore;
+
+namespace GamingCenter.Prove;
+
+/// <summary>La raccolta: quello che c'è sul disco insieme a quello che dice il negozio, anche quando la rete va e viene.</summary>
+public sealed class ProveGiochi : IDisposable
+{
+    private readonly SteamFinto steam = new();
+    private readonly string cartella = Directory.CreateTempSubdirectory("gc-giochi").FullName;
+    private readonly Rete rete = new();
+    private readonly HttpClient cliente;
+    private readonly Giochi giochi;
+
+    public ProveGiochi()
+    {
+        cliente = new HttpClient(rete);
+        giochi = new Giochi(new Windows(steam.Radice), new Negozio(cliente, cartella), new Diario(Path.Combine(cartella, "diario.txt"))) { Attesa = TimeSpan.Zero };
+    }
+
+    public void Dispose()
+    {
+        giochi.Dispose();
+        cliente.Dispose();
+        steam.Dispose();
+        Directory.Delete(cartella, true);
+    }
+
+    [Fact]
+    public async Task Senza_rete_si_vedono_i_giochi_e_quando_torna_arrivano_le_copertine()
+    {
+        rete.Staccata = true;
+        giochi.Sorveglia();
+        await Finche(() => giochi.Elenco().Completa);
+        var prima = giochi.Elenco();
+        Assert.Equal(["Counter-Strike 2", "Cyberpunk 2077", "Dota 2"], prima.Giochi.Select(g => g.Nome).Order());
+        Assert.DoesNotContain(prima.Giochi, g => g.Copertina.Any(c => c.StartsWith("https://", StringComparison.Ordinal)));
+
+        rete.Staccata = false;
+        await Finche(() => giochi.Elenco().Giochi.First(g => g.Id == 730).Copertina.Length > 0);
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/copertina.jpg", giochi.Elenco().Giochi.First(g => g.Id == 730).Copertina[0]);
+        // Quello mai installato si riconosce solo adesso che il negozio dice cos'è
+        Assert.Contains(giochi.Elenco().Giochi, g => g is { Id: 620, Stato: StatoGioco.Assente });
+        // Nel diario il guaio c'è una volta sola, non a ogni tentativo
+        Assert.Single(File.ReadAllLines(Path.Combine(cartella, "diario.txt")), r => r.Contains("Non riesco a raggiungere Steam", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task La_copertina_scelta_dalla_persona_vince_su_quella_del_negozio()
+    {
+        giochi.Sorveglia();
+        await Finche(() => giochi.Elenco().Giochi.First(g => g.Id == 1091500).Copertina.Length > 1);
+        Assert.Equal("/steam/1091500/copertina", giochi.Elenco().Giochi.First(g => g.Id == 1091500).Copertina[0]);
+    }
+
+    private static async Task Finche(Func<bool> vero)
+    {
+        for (var giro = 0; giro < 300; giro++)
+        {
+            if (vero())
+            {
+                return;
+            }
+            await Task.Delay(50);
+        }
+        Assert.Fail("Ho aspettato quindici secondi per niente.");
+    }
+
+    private sealed class Rete : HttpMessageHandler
+    {
+        public bool Staccata { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Staccata)
+            {
+                throw new HttpRequestException("La rete non c'è.");
+            }
+            var schede = new[] { 730, 1091500, 570, 620 }.Select(n =>
+                $$$"""{"id":{{{n}}},"appid":{{{n}}},"success":1,"type":0,"name":"Gioco {{{n}}}","assets":{"asset_url_format":"steam/apps/{{{n}}}/${FILENAME}","library_capsule":"copertina.jpg"}}""");
+            var testo = request.RequestUri!.AbsolutePath.Contains("GetItems", StringComparison.Ordinal)
+                ? $$$"""{"response":{"store_items":[{{{string.Join(',', schede)}}}]}}"""
+                : """{"response":{"tags":[]}}""";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(testo) });
+        }
+    }
+}

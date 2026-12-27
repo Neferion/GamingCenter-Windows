@@ -142,7 +142,7 @@ export class Palco {
         const aFuoco = this.detto.contains(document.activeElement);
         const titolo = el("h1", null, nome);
         const testa = logo.length
-            ? figura(logo, { alt: nome, subito: true, finite: img => img.replaceWith(titolo) })
+            ? figura(logo, { alt: nome, subito: true, riserva: () => titolo })
             : titolo;
         if (testa !== titolo) {
             testa.className = "logo";
@@ -166,10 +166,6 @@ export class Palco {
                 subito: true,
                 pronta: img => {
                     img.classList.add("acceso");
-                    via();
-                },
-                finite: img => {
-                    img.remove();
                     via();
                 },
             });

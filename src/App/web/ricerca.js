@@ -83,7 +83,7 @@ export function apriRicerca() {
         }, 280);
     }
 
-    const delGioco = g => esito(`gioco/${g.id}`, figura(g.copertina, { finite: img => { img.src = "icone/gioco.svg"; } }), g.nome,
+    const delGioco = g => esito(`gioco/${g.id}`, figura([...g.copertina, "icone/gioco.svg"]), g.nome,
         g.stato === "assente" ? "Non installato" : g.ultima ? `Giocato ${quandoFu(g.ultima)}` : "Installato");
 
     campo.addEventListener("input", cerca);

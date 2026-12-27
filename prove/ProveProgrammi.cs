@@ -179,25 +179,6 @@ public sealed class ProveProgrammi : IDisposable
         Assert.Fail("Ho aspettato dieci secondi per niente.");
     }
 
-    private sealed class Windows : ISistema
-    {
-        public List<string> Menu { get; } = [];
-        public string? CartellaSteam => null;
-        public uint AccountSteam => 0;
-        public int GiocoAcceso => 0;
-        public Pc Pc => new("", "", "", 0, "");
-        public IReadOnlyList<VoceMenu> MenuStart() => [.. Menu.Select(n => new VoceMenu(n, n))];
-        public void Avvia(VoceMenu voce) { }
-        public byte[]? Icona(VoceMenu voce) => null;
-        public string? Comando(string nome, string pacchetto) => null;
-        public string? File(string percorso) => null;
-        public void AvviaFile(string percorso) { }
-        public void Apri(string indirizzo) { }
-        public void ApriCartella(string cartella) { }
-        public byte[] Cifra(byte[] dati) => dati;
-        public byte[] Decifra(byte[] dati) => dati;
-    }
-
     private sealed class Winget : IWinget
     {
         public Dictionary<string, Pacchetto> Installati { get; } = [];

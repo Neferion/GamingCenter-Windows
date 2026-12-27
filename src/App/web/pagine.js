@@ -72,10 +72,9 @@ const firmaCopertina = g => [g.nome, g.stato, Math.round((g.avanzamento ?? 0) * 
 
 function copertina(gioco, { sotto, ...proprieta }) {
     const marca = segnoDi(gioco);
-    const scritta = () => el("span", { class: "scritta" }, gioco.nome);
     return el("button", { class: `copertina${gioco.stato === "assente" ? " assente" : ""}`, "aria-label": gioco.nome, title: sotto ? null : gioco.nome, ...proprieta },
         el("span", { class: "carta" },
-            figura(gioco.copertina, { finite: img => img.replaceWith(scritta()) }),
+            figura(gioco.copertina, { riprova: true, riserva: () => el("span", { class: "scritta" }, gioco.nome) }),
             marca && el("span", { class: "segno", title: marca[1] }, segno(marca[0])),
             gioco.stato === "inArrivo" && barra(gioco.avanzamento ?? null)),
         sotto && el("span", { class: "sotto" }, el("span", { class: "nome" }, gioco.nome), el("small", null, sotto)));
@@ -95,7 +94,7 @@ function prezzo(articolo) {
 }
 
 function locandina(articolo) {
-    const carta = el("span", { class: "carta" }, figura([articolo.manifesto]));
+    const carta = el("span", { class: "carta" }, figura([articolo.manifesto], { riprova: true }));
     let video = null;
     let attesa = 0;
     const comincia = () => {
@@ -550,7 +549,7 @@ export function aggiornamenti() {
 
     const metti = vivo(programmi, p => p.id, () => "", p => riga(p, p.sezione));
     const mettiGiochi = vivo(giochiVecchi, g => g.id, g => `${g.stato} ${Math.round((g.avanzamento ?? 0) * 100)}`, g => el("article", { class: "programma" },
-        figura(g.copertina, { finite: img => { img.src = "icone/gioco.svg"; } }),
+        figura([...g.copertina, "icone/gioco.svg"]),
         el("div", null, el("p", { class: "nome" }, g.nome), el("p", { class: "testo" }, g.stato === "daAggiornare" ? "Un aggiornamento è in fila." : sottotitolo(g)),
             g.stato !== "daAggiornare" && barra(g.avanzamento ?? null)),
         el("div", { class: "fare" }, bottone("Vedi in Steam", () => prova("steam.scaricamenti"), { icona: "fuori" }))));

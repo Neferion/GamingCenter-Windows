@@ -32,6 +32,8 @@ public sealed class Giochi : IDisposable
     private Steam? steam;
     private string impronta = "";
     private bool completa;
+    private bool interrotta;
+    private long riprovaAlle;
     private int acceso;
 
     public Giochi(ISistema sistema, Negozio negozio, Diario diario)
@@ -44,6 +46,9 @@ public sealed class Giochi : IDisposable
 
     /// <summary>È partito un gioco, o si è chiuso: allora il numero è 0.</summary>
     public event Action<int>? Acceso;
+
+    /// <summary>Quanto si aspetta prima di richiedere nomi e copertine, se la rete non c'era.</summary>
+    public TimeSpan Attesa { get; init; } = TimeSpan.FromMinutes(1);
 
     /// <summary>Con la finestra nascosta si guarda il disco più di rado.</summary>
     public bool Riposo { get; set; }
@@ -63,6 +68,10 @@ public sealed class Giochi : IDisposable
             {
                 await Task.Delay(Riposo ? 12000 : 2500, chiusura.Token);
                 Guarda();
+                if (interrotta && Environment.TickCount64 >= riprovaAlle)
+                {
+                    await Completa(chiusura.Token);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -209,10 +218,15 @@ public sealed class Giochi : IDisposable
                     }
                 }
             }
+            interrotta = false;
         }
         catch (Problema p)
         {
-            diario.Scrivi("negozio", p);
+            if (!interrotta)
+            {
+                diario.Scrivi("negozio", p);
+            }
+            (interrotta, riprovaAlle) = (true, Environment.TickCount64 + (long)Attesa.TotalMilliseconds);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

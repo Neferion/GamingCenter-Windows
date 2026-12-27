@@ -42,26 +42,45 @@ export function gemma(testo, fai, { icona = "avvia", ...altro } = {}) {
     return el("button", { class: "gemma", onclick: fai, ...altro }, el("span", null, segno(icona), testo));
 }
 
-/** Un'immagine con le sue riserve: se la prima non arriva prova la seconda, e alla fine fa quello che le si dice. */
-export function figura(scelte, { alt = "", pronta, finite, subito = false } = {}) {
+/**
+ * Un'immagine con le sue riserve: se la prima non arriva prova la seconda, e alla fine lascia il posto a quello che dice riserva.
+ * Con riprova la richiede ancora più tardi: se un'immagine che c'era sparisce, quasi sempre è la rete.
+ */
+export function figura(scelte, { alt = "", pronta, riserva, riprova = false, subito = false } = {}) {
     const img = el("img", { alt, draggable: "false", decoding: "async", loading: subito ? null : "lazy" });
-    const coda = scelte.filter(Boolean);
+    const buone = scelte.filter(Boolean);
+    const attese = riprova && buone.length ? [4000, 15000, 60000] : [];
+    let coda = [...buone];
+    let alSuoPosto = null;
     const prossima = () => {
         if (coda.length) {
             img.src = coda.shift();
-        } else if (finite) {
-            finite(img);
-        } else {
-            img.remove();
+            return;
+        }
+        if (!alSuoPosto) {
+            alSuoPosto = riserva?.() ?? document.createComment("");
+            img.replaceWith(alSuoPosto);
+            // Fuori dalla pagina le immagini pigre non si caricano
+            img.loading = "eager";
+        }
+        if (attese.length) {
+            setTimeout(() => {
+                if (alSuoPosto.isConnected) {
+                    coda = [...buone];
+                    prossima();
+                }
+            }, attese.shift());
         }
     };
     img.addEventListener("error", prossima);
-    if (pronta) {
-        img.addEventListener("load", () => pronta(img));
-    }
+    img.addEventListener("load", () => {
+        alSuoPosto?.replaceWith(img);
+        pronta?.(img);
+    });
     if (coda.length) {
         prossima();
     } else {
+        // Chi l'ha chiesta non l'ha ancora messa nella pagina
         queueMicrotask(prossima);
     }
     return img;

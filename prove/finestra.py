@@ -157,7 +157,7 @@ def con_i_giochi(p):
     g = gc.pagina
     segna("si apre", gc.h and g, f"{gc.avvio:.1f} secondi")
     segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() >= 8, 30), g.locator(".fila .copertina").count())
-    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") >= 6, 30))
+    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 8, 30))
     segna("parte il trailer", aspetta(lambda: g.evaluate("(() => { const v = document.querySelector('.palco video'); return v && v.currentTime > 7 && v.videoWidth; })()"), 40),
           g.evaluate("(() => { const v = document.querySelector('.palco video'); return v ? `${v.videoWidth}x${v.videoHeight}, secondo ${v.currentTime.toFixed(1)}` : 'niente video'; })()"))
     time.sleep(1)
