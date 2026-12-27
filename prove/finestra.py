@@ -1,10 +1,11 @@
-"""Prova il programma vero su un Windows vero: lo apre, gira le pagine, muove la finestra, installa e toglie un programma.
+"""Prova il programma vero su un Windows vero: lo apre, gira le pagine, muove la finestra, lo lascia in background, installa e toglie un programma.
 
     python prove/finestra.py GamingCenter.exe [CARTELLA DEI RISULTATI]
 
 Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona. L'exe sta da solo
 in una cartella vuota e si apre senza diritti di amministratore, come quando qualcuno lo scarica e ci fa doppio clic.
 """
+import base64
 import ctypes
 import json
 import os
@@ -15,10 +16,12 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
+import psutil
 from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
 
 from persona import Persona
+from steam_finto import scatta
 
 QUI = Path(__file__).parent
 CASA = Path(os.environ["TEMP"]) / f"gc-prove-{int(time.time())}"
@@ -86,6 +89,77 @@ def cima(h):
     return p.y if u32.IsZoomed(h) else p.y - riquadro(h)[1]
 
 
+class Icona(ctypes.Structure):
+    _fields_ = [("misura", wintypes.DWORD), ("di", wintypes.HWND), ("numero", wintypes.UINT), ("guid", ctypes.c_byte * 16)]
+
+
+def icona(pid):
+    """L'icona vicino all'orologio: dove sta, e la finestrella nascosta che riceve i suoi clic."""
+    trovate = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def guarda(h, _):
+        di = wintypes.DWORD()
+        u32.GetWindowThreadProcessId(h, ctypes.byref(di))
+        if di.value == pid:
+            for numero in range(1, 5):
+                r = wintypes.RECT()
+                if ctypes.windll.shell32.Shell_NotifyIconGetRect(ctypes.byref(Icona(ctypes.sizeof(Icona), h, numero)), ctypes.byref(r)) == 0:
+                    trovate.append((h, numero, (r.left, r.top, r.right, r.bottom)))
+        return True
+
+    u32.EnumWindows(guarda, 0)
+    return trovate[0] if trovate else None
+
+
+def clic_icona(pid, tasto):
+    """Lo stesso messaggio che manda Windows quando ci si clicca: l'icona vera può stare dietro la freccina."""
+    h, numero, _ = icona(pid)
+    u32.PostMessageW(h, 0x400 + 1024, numero, {"sinistro": 0x202, "destro": 0x205}[tasto])
+
+
+def menu_icona(gc):
+    """Apre il menu dell'icona, e dice dove sta sullo schermo."""
+    u32.SetCursorPos(1500, 900)
+    clic_icona(gc.processo.pid, "destro")
+    trovati = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def guarda(h, _):
+        di = wintypes.DWORD()
+        u32.GetWindowThreadProcessId(h, ctypes.byref(di))
+        if di.value == gc.processo.pid and h != gc.h and u32.IsWindowVisible(h) and riquadro(h)[3] > 60:
+            trovati.append(riquadro(h))
+        return True
+
+    def cerca():
+        trovati.clear()
+        u32.EnumWindows(guarda, 0)
+        return trovati
+
+    menu = aspetta(cerca, 5)
+    time.sleep(0.6)
+    return menu[0] if menu else None
+
+
+def famiglia(pid):
+    """Il programma e tutti i pezzi di Edge che si porta dietro."""
+    capo = psutil.Process(pid)
+    return [capo, *capo.children(recursive=True)]
+
+
+def quanto_pesa(pid):
+    return sum(p.memory_info().private for p in famiglia(pid)) / 2**20
+
+
+def quanto_lavora(pid, secondi):
+    """Quanti millisecondi di processore usa in un secondo, tutto insieme."""
+    usato = lambda: sum(sum(p.cpu_times()[:2]) for p in famiglia(pid))
+    prima = usato()
+    time.sleep(secondi)
+    return (usato() - prima) / secondi * 1000
+
+
 class Programma:
     """Il Gaming Center aperto, con la pagina a portata di mano."""
 
@@ -95,15 +169,19 @@ class Programma:
             ambiente["GC_STEAM"] = str(steam)
         self.cartella = Path(cartella)
         self.ambiente = ambiente
-        inizio = time.time()
-        self.processo = Persona([str(EXE)], ambiente)
-        self.h = aspetta(lambda: finestra(self.processo.pid), 60)
+        self.p = p
         self.errori = []
-        self.browser, self.pagina = aspetta(lambda: self.collega(p), 60, 0.5, "non mi collego alla finestra")
+        inizio = time.time()
+        self.segui(Persona([str(EXE)], ambiente))
+        self.avvio = time.time() - inizio
+
+    def segui(self, processo):
+        self.processo = processo
+        self.h = aspetta(lambda: finestra(processo.pid), 60)
+        self.browser, self.pagina = aspetta(lambda: self.collega(self.p), 60, 0.5, "non mi collego alla finestra")
         self.pagina.on("pageerror", lambda e: self.errori.append(str(e)))
         self.pagina.on("console", lambda m: self.errori.append(m.text) if m.type == "error" and "404" not in m.text else None)
         self.pagina.wait_for_selector("#voci button", timeout=30000)
-        self.avvio = time.time() - inizio
 
     @staticmethod
     def collega(p):
@@ -119,9 +197,37 @@ class Programma:
         self.pagina.evaluate("d => { location.hash = '#/' + d; }", dove)
         time.sleep(attesa)
 
+    def visibile(self):
+        return bool(u32.IsWindowVisible(self.h))
+
+    def ridotta(self):
+        return bool(u32.IsIconic(self.h))
+
+    def domanda(self):
+        return self.pagina.locator("#saluto[open]").count() == 1
+
+    def rispondi(self, strada, ricorda=False):
+        if ricorda:
+            self.pagina.check("#saluto input")
+        self.pagina.click(f"#saluto button[value={strada}]")
+
+    def riduci(self):
+        """Dalla barra delle applicazioni, cioè con quello che manda Windows."""
+        u32.PostMessageW(self.h, 0x112, 0xF020, 0)
+
+    def ripristina(self):
+        u32.ShowWindow(self.h, 9)
+        aspetta(lambda: not self.ridotta(), 5)
+        time.sleep(0.6)
+
+    def scelte(self, **nuove):
+        self.pagina.evaluate("n => import('./stato.js').then(m => m.scegli(n))", nuove)
+
     def chiudi(self):
         try:
             self.pagina.click("#finestra [data-cosa=chiudi]", timeout=5000)
+            if aspetta(self.domanda, 3):
+                self.rispondi("spegni")
         except Exception as e:
             print("   chiusura:", str(e)[:200])
         try:
@@ -170,13 +276,23 @@ def con_i_giochi(p):
 
     prima = riquadro(gc.h)
     cime = [cima(gc.h)]
-    for _ in range(2):
-        g.click("#finestra [data-cosa=riduci]")
-        ridotta = aspetta(lambda: u32.IsIconic(gc.h), 5)
-        u32.ShowWindow(gc.h, 9)
-        aspetta(lambda: not u32.IsIconic(gc.h), 5)
-        time.sleep(0.6)
-    segna("si riduce e torna della stessa misura", ridotta and riquadro(gc.h) == prima, f"{prima} {riquadro(gc.h)}")
+    g.click("#finestra [data-cosa=riduci]")
+    chiede = aspetta(gc.domanda, 5) and not gc.ridotta()
+    time.sleep(0.4)
+    foto("2-resto-in-background")
+    g.keyboard.press("Escape")
+    time.sleep(0.5)
+    segna("quando si riduce chiede, e se ci si ripensa resta dov'è", chiede and not gc.ridotta() and gc.visibile() and not gc.domanda())
+    gc.riduci()
+    chiede = aspetta(gc.domanda, 5)
+    gc.rispondi("barra", ricorda=True)
+    ridotta = aspetta(gc.ridotta, 5)
+    gc.ripristina()
+    segna("chiede anche dalla barra delle applicazioni, e riduce", chiede and ridotta and gc.visibile())
+    g.click("#finestra [data-cosa=riduci]")
+    segna("se la scelta è ricordata non chiede più", aspetta(gc.ridotta, 5) and not gc.domanda())
+    gc.ripristina()
+    segna("torna della stessa misura", riquadro(gc.h) == prima, f"{prima} {riquadro(gc.h)}")
     g.click("#finestra [data-cosa=ingrandisci]")
     segna("si ingrandisce", aspetta(lambda: u32.IsZoomed(gc.h), 5), riquadro(gc.h))
     time.sleep(1)
@@ -201,7 +317,7 @@ def con_i_giochi(p):
 
     for nome in ("giochi", "scopri", "negozi", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni"):
         gc.vai(nome)
-    segna("il PC si descrive", "GB di RAM" in g.inner_text("main"), g.inner_text(".regole .regola:nth-child(3)").replace("\n", " / "))
+    segna("il PC si descrive", "GB di RAM" in g.inner_text("main"), g.locator(".regola", has_text="Questo PC").inner_text().replace("\n", " / "))
     foto("3-impostazioni")
     gc.vai("gioco/1091500", 4)
     segna("scheda di un gioco", g.locator(".media button").count() == 9 and "CD PROJEKT" in g.inner_text(".fatti"))
@@ -243,7 +359,7 @@ def con_i_giochi(p):
     time.sleep(1)
     segna("se era a tutto schermo, dopo il gioco torna a tutto schermo", fatta and u32.IsZoomed(gc.h), riquadro(gc.h))
     g.click("#finestra [data-cosa=riduci]")
-    aspetta(lambda: u32.IsIconic(gc.h), 5)
+    aspetta(gc.ridotta, 5)
     secondo = Persona([str(EXE)], gc.ambiente)
     aspetta(lambda: not u32.IsIconic(gc.h), 15)
     time.sleep(1)
@@ -251,8 +367,9 @@ def con_i_giochi(p):
     g.mouse.click(700, 20)
     segna("con il controller il bordo si vede anche dopo il mouse", g.evaluate(
         "(() => { const b = document.querySelector('.voci button'); b.focus({ focusVisible: true }); return b.matches(':focus-visible'); })()"))
+    screenshot(gc)
+    background(gc)
     segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
-    segna("si chiude", gc.chiudi())
 
     # Riaperto, si ricorda che era a tutto schermo e quanto era grande prima
     gc = Programma(p, base / "dati", base / "steam")
@@ -262,8 +379,152 @@ def con_i_giochi(p):
     aspetta(lambda: not u32.IsZoomed(gc.h), 5)
     time.sleep(1)
     segna("riaperto, torna com'era", grande == (True, 0) and riquadro(gc.h) == dopo and cima(gc.h) == 0, f"{grande} {riquadro(gc.h)} {cima(gc.h)}, {gc.avvio:.1f} secondi")
-    segna("si richiude", gc.chiudi())
+    gc.scelte(chiudendo="normale")
+    segna("se si è scelto di chiudere, chiude senza chiedere", gc.chiudi())
     return gc
+
+
+HDR = r"""
+Add-Type -ReferencedAssemblies PresentationCore, WindowsBase, System.Xaml -TypeDefinition @'
+using System; using System.IO; using System.Windows.Media; using System.Windows.Media.Imaging;
+public static class Scatto { public static void Fai(string file, int larga, int alta) {
+    // Quattro strisce: grigio, 80 candele, il bianco di un gioco a 203, un sole a 1000
+    var luci = new float[] { 0.18f * 2.5375f, 1f, 2.5375f, 12.5f };
+    var punti = new float[larga * alta * 4];
+    for (var y = 0; y < alta; y++) for (var x = 0; x < larga; x++) { var i = (y * larga + x) * 4; punti[i] = punti[i + 1] = punti[i + 2] = luci[x * 4 / larga]; punti[i + 3] = 1f; }
+    var codice = new WmpBitmapEncoder { ImageQualityLevel = 1f };
+    codice.Frames.Add(BitmapFrame.Create(BitmapSource.Create(larga, alta, 96, 96, PixelFormats.Rgba128Float, null, punti, larga * 16)));
+    using (var f = File.Create(file)) codice.Save(f);
+} }
+'@
+[Scatto]::Fai('FILE', 3840, 2160)
+"""
+
+
+def screenshot(gc):
+    """Gli screenshot veri nelle cartelle vere: la NVIDIA App in SDR e in HDR, Xbox Game Bar, un gioco che ha la sua cartella."""
+    g = gc.pagina
+    video, documenti = Path.home() / "Videos", Path.home() / "Documents"
+    nvidia = video / "NVIDIA/Cyberpunk 2077"
+    scatta(nvidia / "Cyberpunk 2077 Screenshot 2026.12.26 - 21.00.00.00.png", 1, (60, 200, 255), 3840, 2160)
+    scatta(video / "Captures/ELDEN RING™ 2026-12-20 21-33-12.png", 7, (160, 255, 120))
+    scatta(documenti / "My Games/FINAL FANTASY XIV - A Realm Reborn/screenshots/ffxiv_01.png", 3, (150, 120, 255))
+    scatta(Path.home() / "Pictures/Vacanze/mare.png", 1, (255, 255, 255))
+    hdr = nvidia / "Cyberpunk 2077 Screenshot 2026.12.27 - 21.00.00.00.jxr"
+    fatto = subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", base64.b64encode(HDR.replace("FILE", str(hdr)).encode("utf-16-le")).decode()], capture_output=True, text=True)
+    print("   lo screenshot in HDR:", hdr.stat().st_size if hdr.exists() else fatto.stderr[-600:])
+
+    gc.vai("screenshot", 2)
+    album = lambda: [r.replace("\n", " ") for r in g.locator(".raccolta").all_inner_texts()]
+    segna("ogni gioco ha il suo album", aspetta(lambda: [a.split(" ")[0] for a in album()] == ["Cyberpunk", "FINAL", "ELDEN"], 10), album())
+    segna("si vedono tutti, anche quelli in HDR", aspetta(lambda: g.evaluate(
+        "(() => { const i = [...document.querySelectorAll('.raccolta img')]; return i.length === 6 && i.every(x => x.naturalWidth >= 600); })()"), 30),
+          g.evaluate("[...document.querySelectorAll('.raccolta img')].map(i => `${i.naturalWidth}x${i.naturalHeight}`)"))
+    foto("13-album")
+    g.click(".raccolta >> nth=0")
+    segna("in un album ci sono quelli di Steam e quelli di NVIDIA", aspetta(lambda: g.locator(".scatti button").count() == 9, 10), g.inner_text(".azioni").replace("\n", " / "))
+    time.sleep(1)
+    foto("14-un-album")
+    leggi = """async quanto => {
+        const album = await import('./ponte.js').then(m => m.chiedi('screenshot.album', { album: '1091500' }));
+        const inizio = performance.now(), img = new Image();
+        img.src = `cattura/${album.catture[0].chiave}/${quanto}`;
+        await img.decode();
+        const tela = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d');
+        tela.drawImage(img, 0, 0);
+        return { misura: `${img.naturalWidth}x${img.naturalHeight}`, ms: Math.round(performance.now() - inizio), luci: [1, 3, 5, 7].map(x => tela.getImageData(img.naturalWidth * x / 8, img.naturalHeight / 2, 1, 1).data[1]) };
+    }"""
+    for quanto, misura in (("grande", "3840x2160"), ("piccola", "640x360")):
+        esito = aspetta(lambda: g.evaluate(leggi, quanto), 20, dillo="HDR")
+        # Il grigio resta grigio, il bianco del gioco è quasi bianco, e il sole è più bianco ancora
+        attesi = [118, 169, 238, 255]
+        segna(f"lo screenshot in HDR ha le luci giuste ({quanto})", esito and esito["misura"] == misura and all(abs(a - b) <= 3 for a, b in zip(esito["luci"], attesi)), esito)
+    g.click(".scatti button >> nth=1")
+    segna("si guarda a tutta finestra", aspetta(lambda: g.evaluate("[...document.querySelectorAll('#cinema img')].at(-1)?.naturalWidth") == 3840, 15), g.inner_text("#cinema .piede").replace("\n", " / "))
+    foto("15-guarda")
+    g.locator("#cinema button", has_text="Mostra nella cartella").click()
+    aperta = aspetta(lambda: finestra_di("Cyberpunk 2077"), 15)
+    segna("si apre la sua cartella", aperta)
+    time.sleep(1.5)
+    foto("16-cartella")
+    if aperta:
+        u32.PostMessageW(aperta, 0x10, 0, 0)
+    g.keyboard.press("Escape")
+    gc.vai("gioco/1091500", 3)
+    segna("ci sono anche nella scheda del gioco", aspetta(lambda: g.locator(".scheda .scatti button").count() == 6, 10))
+    u32.SetForegroundWindow(gc.h)
+
+
+def finestra_di(titolo):
+    """Una finestra di Esplora file con questa cartella."""
+    trovate = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def guarda(h, _):
+        testo, classe = ctypes.create_unicode_buffer(200), ctypes.create_unicode_buffer(80)
+        u32.GetWindowTextW(h, testo, 200)
+        u32.GetClassNameW(h, classe, 80)
+        if classe.value == "CabinetWClass" and testo.value.startswith(titolo):
+            trovate.append(h)
+        return True
+
+    u32.EnumWindows(guarda, 0)
+    return trovate[0] if trovate else None
+
+
+def background(gc):
+    """Si chiude ma resta vicino all'orologio, non pesa, torna quando serve, e se si apre una versione più nuova le lascia il posto."""
+    g = gc.pagina
+    gc.vai("inizio", 3)
+    grande = bool(u32.IsZoomed(gc.h))
+    sveglio = quanto_pesa(gc.processo.pid)
+    u32.PostMessageW(gc.h, 0x10, 0, 0)
+    chiede = aspetta(gc.domanda, 5)
+    time.sleep(0.4)
+    foto("17-chiudo-o-resto")
+    gc.rispondi("sfondo", ricorda=True)
+    nascosta = aspetta(lambda: not gc.visibile(), 5)
+    time.sleep(2)
+    foto("18-in-background")
+    dove = icona(gc.processo.pid)
+    segna("quando si chiude chiede, e può restare in background", chiede and nascosta and gc.processo.poll() is None and dove, dove)
+    segna("nascosta, la pagina si ferma", g.evaluate("document.hidden && [...document.querySelectorAll('video')].every(v => v.paused)"))
+    time.sleep(4)
+    lavora = quanto_lavora(gc.processo.pid, 20)
+    segna("in background non dà fastidio ai giochi", lavora < 20, f"{lavora:.1f} ms di processore al secondo; memoria {sveglio:.0f} -> {quanto_pesa(gc.processo.pid):.0f} MB")
+
+    clic_icona(gc.processo.pid, "sinistro")
+    segna("un clic sull'icona e torna com'era", aspetta(gc.visibile, 5) and bool(u32.IsZoomed(gc.h)) == grande and aspetta(lambda: not g.evaluate("document.hidden"), 5),
+          "davanti a tutte" if u32.GetForegroundWindow() == gc.h else "non è davanti")
+    time.sleep(1)
+    u32.PostMessageW(gc.h, 0x10, 0, 0)
+    segna("la seconda volta non chiede", aspetta(lambda: not gc.visibile(), 5) and not gc.domanda())
+    acceso(1091500)
+    time.sleep(4)
+    acceso(0)
+    time.sleep(14)
+    segna("un gioco che si apre e si chiude non la fa ricomparire", not gc.visibile())
+    print("   il menu:", menu_icona(gc))
+    foto("19-menu")
+    topo(300, 300, "giu", "su")
+    secondo = Persona([str(EXE)], gc.ambiente)
+    segna("aprirlo di nuovo la riporta", aspetta(gc.visibile, 15) and secondo.wait(10) == 0)
+
+    # Quello in background è di una versione di prima: chi apre la nuova vede la nuova
+    u32.PostMessageW(gc.h, 0x10, 0, 0)
+    aspetta(lambda: not gc.visibile(), 5)
+    aperto = gc.cartella / "aperto.json"
+    aperto.write_text(json.dumps({"versione": "0.0.1", "processo": gc.processo.pid}))
+    nuovo = Persona([str(EXE)], gc.ambiente)
+    lasciato = aspetta(lambda: gc.processo.poll() is not None, 25)
+    gc.segui(nuovo)
+    segna("una versione più nuova prende il posto di quella in background", lasciato and gc.visibile() and nuovo.poll() is None)
+
+    # Dal menu dell'icona si chiude davvero: «Chiudi tutto» è l'ultima voce
+    x, y, larga, alta = menu_icona(gc)
+    foto("20-menu")
+    topo(x + larga / 2, y + alta - 20, "giu", "su")
+    segna("dal menu dell'icona si chiude tutto", aspetta(lambda: gc.processo.poll() is not None, 20))
 
 
 def programmi(p, quale, numero="", vecchia=""):
@@ -307,8 +568,19 @@ def programmi(p, quale, numero="", vecchia=""):
     riga.locator("button", has_text="Installa").first.click()
     visto = aspetta(lambda: "Scarico" in riga.inner_text() and "MB" in riga.inner_text(), 60, 0.1)
     segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
+    # Chi chiude a metà viene avvertito. Se resta in background l'installazione finisce, e Windows lo dice
+    g.click("#finestra [data-cosa=chiudi]")
+    avverte = aspetta(gc.domanda, 5) and g.inner_text("#saluto")
     foto("9-installa")
-    aspetta(lambda: fermo(stato), 600, 1)
+    gc.rispondi("sfondo")
+    nascosta = aspetta(lambda: not gc.visibile(), 5)
+    aspetta(lambda: fermo(stato), 600, 0.5)
+    time.sleep(2)
+    foto("9-avviso")
+    segna("chiuso a metà avverte, e in background finisce", nome in avverte and nascosta and stato()["lavoro"]["fase"] == "finito", avverte.replace("\n", " / "))
+    clic_icona(gc.processo.pid, "sinistro")
+    aspetta(gc.visibile, 5)
+    time.sleep(1)
     fatto = aspetta(lambda: (x := stato())["siToglie"] and x["presenza"] == "presente" and x, 40, 1)
     segna("installato", fatto, fatto or stato())
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)

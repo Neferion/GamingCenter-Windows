@@ -51,7 +51,7 @@ export function altreAzioni(gioco) {
     const sulDisco = gioco.stato !== "assente";
     return menu([
         ["Pagina su Steam", "fuori", () => prova("gioco.negozio", { id: gioco.id })],
-        sulDisco && ["Apri la cartella", "cartella", () => prova("gioco.cartella", { id: gioco.id })],
+        sulDisco && ["Cartella del gioco", "cartella", () => prova("gioco.cartella", { id: gioco.id })],
         sulDisco && ["Disinstalla", "togli", async () => {
             if (await chiediConferma(`Disinstallare ${gioco.nome}?`, "Se ne occupa Steam, che ti chiede conferma. Il gioco resta nella tua libreria.", "Vai a Steam")) {
                 prova("gioco.togli", { id: gioco.id });

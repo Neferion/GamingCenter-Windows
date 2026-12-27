@@ -53,19 +53,6 @@ public sealed class ProveGiochi : IDisposable
         Assert.Equal("/steam/1091500/copertina", giochi.Elenco().Giochi.First(g => g.Id == 1091500).Copertina[0]);
     }
 
-    private static async Task Finche(Func<bool> vero)
-    {
-        for (var giro = 0; giro < 300; giro++)
-        {
-            if (vero())
-            {
-                return;
-            }
-            await Task.Delay(50);
-        }
-        Assert.Fail("Ho aspettato quindici secondi per niente.");
-    }
-
     private sealed class Rete : HttpMessageHandler
     {
         public bool Staccata { get; set; }

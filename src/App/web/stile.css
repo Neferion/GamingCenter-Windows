@@ -359,6 +359,31 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 .novita small { font-size: 13px; color: var(--testo-basso); }
 .novita p { margin-top: 3px; color: var(--testo-piano); max-width: 76ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
+/* --- Screenshot ---------------------------------------------------------------------------------- */
+
+.scatti { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.scatti button { display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--piano); color: var(--testo-basso); }
+.scatti button:hover { box-shadow: 0 0 0 2px var(--oro); }
+.scatti img { width: 100%; height: 100%; object-fit: cover; }
+.scatti svg { width: 26px; height: 26px; }
+.gruppo > .scatti { margin-top: 14px; }
+.scheda .piano { color: var(--testo-piano); max-width: 68ch; }
+
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 40px 24px; padding-top: 14px; }
+.dentro:has(> .album) { max-width: none; }
+.raccolta { display: block; text-align: left; border-radius: 6px; }
+.raccolta .pila { position: relative; display: block; aspect-ratio: 16 / 9; margin-bottom: 10px; isolation: isolate; }
+.raccolta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; background: var(--piano); transform-origin: 50% 0; transition: transform .18s; }
+/* Le due prima dell'ultima spuntano da dietro, come foto una sull'altra */
+.raccolta img:nth-child(2) { z-index: -1; transform: translateY(-6px) scale(.95); filter: brightness(.6); }
+.raccolta img:nth-child(3) { z-index: -2; transform: translateY(-12px) scale(.9); filter: brightness(.4); }
+.raccolta:is(:hover, :focus-visible) img:nth-child(2) { transform: translateY(-9px) scale(.95); }
+.raccolta:is(:hover, :focus-visible) img:nth-child(3) { transform: translateY(-18px) scale(.9); }
+.raccolta:hover img:first-child { box-shadow: 0 0 0 2px var(--oro); }
+.raccolta:focus-visible { outline-offset: 6px; }
+.raccolta .nome { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raccolta small { font-size: 13px; color: var(--testo-basso); }
+
 /* --- Programmi ----------------------------------------------------------------------------------- */
 
 .gruppo + .gruppo { margin-top: 34px; }
@@ -428,7 +453,9 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 .regola { display: flex; align-items: center; gap: 24px; min-height: 68px; padding: 12px 0; border-bottom: 1px solid #222a4e; }
 .regola div { flex: 1; }
 .regola b { font-weight: 600; }
-.regola p { font-size: 13.5px; color: var(--testo-piano); }
+.regola p { font-size: 13.5px; color: var(--testo-piano); overflow-wrap: anywhere; }
+.regola .scelta { flex: none; }
+.regola .scelta button { padding: 0 12px; }
 .interruttore { position: relative; flex: none; width: 44px; height: 24px; border-radius: 12px; background: var(--piano-su); transition: background-color .15s; }
 .interruttore::after { content: ""; position: absolute; top: 6px; left: 6px; width: 12px; height: 12px; background: var(--testo-piano); transform: rotate(45deg); transition: left .15s, background-color .15s; }
 .interruttore[aria-checked="true"] { background: var(--oro); }
@@ -465,6 +492,16 @@ dialog::backdrop { background: rgb(6 9 22 / .66); }
 .domanda { width: min(440px, calc(100vw - 60px)); padding: 24px; border-radius: 14px; background: var(--piano); box-shadow: 0 24px 70px rgb(6 9 22 / .7), inset 0 0 0 1px rgb(255 255 255 / .06); }
 .domanda p { margin: 8px 0 20px; color: var(--testo-piano); }
 .domanda .azioni { justify-content: flex-end; margin: 0; }
+.saluto { width: min(500px, calc(100vw - 60px)); }
+.saluto h2 { margin-bottom: 16px; }
+.saluto .strada { display: block; width: 100%; padding: 13px 18px; margin-bottom: 8px; border-radius: 10px; background: var(--piano-su); text-align: left; }
+.saluto .strada:hover { background: #38416f; box-shadow: 0 0 0 2px var(--oro); }
+.saluto .strada b { display: block; font-size: 15px; font-weight: 600; }
+.saluto .strada span { color: var(--testo-piano); }
+.saluto .strada .male { color: var(--male); }
+.saluto .azioni { margin-top: 14px; }
+.saluto label { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--testo-piano); }
+.saluto input { width: 16px; height: 16px; margin: 0; accent-color: var(--oro); }
 
 .avvisi { position: fixed; z-index: 9; right: 24px; bottom: 24px; display: grid; gap: 10px; width: min(400px, calc(100vw - 290px)); }
 .avviso { display: flex; align-items: flex-start; gap: 12px; padding: 13px 12px 13px 16px; border-radius: 10px; background: #262e57; box-shadow: 0 12px 34px rgb(6 9 22 / .6), inset 0 0 0 1px rgb(255 255 255 / .07); }

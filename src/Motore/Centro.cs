@@ -4,6 +4,19 @@ using System.Text.Json.Nodes;
 
 namespace GamingCenter.Motore;
 
+/// <summary>Cosa fa la finestra quando la si riduce o la si chiude.</summary>
+public enum Sparendo
+{
+    /// <summary>Lo chiede ogni volta.</summary>
+    Chiedi,
+
+    /// <summary>Sparisce, e il programma resta attivo vicino all'orologio.</summary>
+    Sfondo,
+
+    /// <summary>Come le altre finestre: ridotta va nella barra, chiusa si spegne.</summary>
+    Normale,
+}
+
 /// <summary>Le scelte della persona.</summary>
 public sealed record Impostazioni
 {
@@ -13,7 +26,20 @@ public sealed record Impostazioni
     /// <summary>Quando parte un gioco la finestra si riduce a icona, e torna quando si chiude.</summary>
     public bool Riduci { get; init; } = true;
 
+    public Sparendo Riducendo { get; init; }
+
+    public Sparendo Chiudendo { get; init; }
+
+    /// <summary>Quando è in background dice cos'è finito e cosa c'è di nuovo, con le notifiche di Windows.</summary>
+    public bool Avvisi { get; init; } = true;
+
+    /// <summary>Le altre cartelle in cui la persona tiene i suoi screenshot.</summary>
+    public string[] Cartelle { get; init; } = [];
+
     public int Volume { get; init; } = 60;
+
+    /// <summary>Ha già detto dov'è che va a nascondersi.</summary>
+    public bool Presentato { get; init; }
 }
 
 /// <summary>
@@ -22,7 +48,7 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "0.1";
+    public const string Versione = "0.2";
 
     private readonly string cartella;
     private readonly ISistema sistema;
@@ -39,7 +65,9 @@ public sealed class Centro : IDisposable
         Negozio = new Negozio(this.rete, Path.Combine(cartella, "negozio"));
         Giochi = new Giochi(sistema, Negozio, Diario);
         Programmi = new Programmi(Catalogo, winget, sistema, Diario);
-        Figure = new Figure(Giochi, Programmi, Catalogo, sistema, this.rete, cartella);
+        Catture = new Catture(Giochi, Negozio, sistema);
+        Figure = new Figure(Giochi, Programmi, Catture, Catalogo, sistema, this.rete, cartella);
+        Avvisi = new Avvisi(Programmi, Catalogo, sistema) { Voluti = () => Scelte.Avvisi };
         Assistente = new Assistente(this.rete, sistema, Giochi, Programmi, Catalogo, Negozio, Diario, cartella, anthropic);
         Giochi.Cambiati += () => Avvisa("giochi");
         Giochi.Acceso += id => Avvisa("acceso", id);
@@ -52,14 +80,16 @@ public sealed class Centro : IDisposable
     /// <summary>Un messaggio per la finestra, già in JSON. Può arrivare da qualunque thread.</summary>
     public event Action<string>? Manda;
 
-    /// <summary>La finestra chiede qualcosa per sé: riduci, ingrandisci, chiudi.</summary>
+    /// <summary>La finestra chiede qualcosa per sé: riduci, ingrandisci, chiudi, e le risposte alla domanda che le due fanno.</summary>
     public event Action<string>? PerLaFinestra;
 
     public Catalogo Catalogo { get; }
     public Negozio Negozio { get; }
     public Giochi Giochi { get; }
     public Programmi Programmi { get; }
+    public Catture Catture { get; }
     public Figure Figure { get; }
+    public Avvisi Avvisi { get; }
     public Assistente Assistente { get; }
     public Diario Diario { get; }
     public Impostazioni Scelte { get; private set; }
@@ -87,7 +117,19 @@ public sealed class Centro : IDisposable
     public void Comincia()
     {
         Giochi.Sorveglia();
+        Avvisi.Comincia();
         _ = Task.Run(() => Programmi.Controlla());
+    }
+
+    /// <summary>Vero solo la prima volta: dopo, la persona sa dove ritrovarlo.</summary>
+    public bool Presentati()
+    {
+        if (Scelte.Presentato)
+        {
+            return false;
+        }
+        Tieni(Scelte with { Presentato = true });
+        return true;
     }
 
     public void Avvisa(string evento, object? dati = null) =>
@@ -118,6 +160,7 @@ public sealed class Centro : IDisposable
 
     public void Dispose()
     {
+        Avvisi.Dispose();
         Giochi.Dispose();
         Programmi.Dispose();
         rete.Dispose();
@@ -153,6 +196,24 @@ public sealed class Centro : IDisposable
         ["gioco.negozio"] = d => Fatto(() => Giochi.Negozio(Numero(d))),
         ["gioco.annuncio"] = d => Fatto(() => Annuncio(Parola(d, "indirizzo"))),
         ["steam.scaricamenti"] = _ => Fatto(Giochi.Scaricamenti),
+
+        ["screenshot"] = async _ => await Screenshot(),
+        ["screenshot.album"] = async d => await Album(Parola(d, "album")) is { } a ? new
+        {
+            a.Chiave,
+            a.Gioco,
+            a.Nome,
+            a.Catture,
+            Da = a.Catture.GroupBy(c => c.Da).Select(g => new { Nome = g.Key, Quanti = g.Count() }),
+        } : null,
+        ["screenshot.cartella"] = async d => MostraScreenshot((await Album(Parola(d, "album")))?.Catture.FirstOrDefault(c => c.Da == Parola(d, "da"))?.File),
+        ["screenshot.mostra"] = d => Subito(MostraScreenshot(Catture.File(Parola(d, "chiave")))),
+        ["screenshot.aggiungi"] = async _ => await Aggiungi() ? await Screenshot() : null,
+        ["screenshot.togli"] = async d =>
+        {
+            Tieni(Scelte with { Cartelle = [.. Scelte.Cartelle.Where(c => c != Parola(d, "cartella"))] });
+            return await Screenshot();
+        },
 
         ["scopri"] = async _ => (await Negozio.Vetrine()).Select(v => new { v.Titolo, v.Testo, Giochi = Riassunti(v.Giochi) }),
         ["scopri.cerca"] = async d => Riassunti(await Negozio.Cerca(Parola(d, "testo"))),
@@ -256,16 +317,51 @@ public sealed class Centro : IDisposable
         });
     }
 
-    private Impostazioni Scegli(JsonNode? nuove)
+    private Impostazioni Scegli(JsonNode? nuove) => Tieni(Scelte with
     {
-        Scelte = Scelte with
+        Trailer = (bool?)nuove?["trailer"] ?? Scelte.Trailer,
+        Riduci = (bool?)nuove?["riduci"] ?? Scelte.Riduci,
+        Riducendo = Enum.TryParse<Sparendo>(Parola(nuove, "riducendo"), true, out var riducendo) ? riducendo : Scelte.Riducendo,
+        Chiudendo = Enum.TryParse<Sparendo>(Parola(nuove, "chiudendo"), true, out var chiudendo) ? chiudendo : Scelte.Chiudendo,
+        Avvisi = (bool?)nuove?["avvisi"] ?? Scelte.Avvisi,
+        Volume = Math.Clamp((int?)nuove?["volume"] ?? Scelte.Volume, 0, 100),
+    });
+
+    private Impostazioni Tieni(Impostazioni nuove)
+    {
+        Scelte = nuove;
+        Dati.Scrivi(FileScelte, nuove);
+        return nuove;
+    }
+
+    // --- Gli screenshot ---
+
+    private async Task<object> Screenshot() => new
+    {
+        Album = (await Catture.Leggi(Scelte.Cartelle)).Select(a => new { a.Chiave, a.Gioco, a.Nome, Quanti = a.Catture.Count, a.Catture[0].Quando, Ultimi = a.Catture.Take(3).Select(c => c.Chiave) }),
+        Scelte.Cartelle,
+    };
+
+    private async Task<Album?> Album(string chiave) => (await Catture.Leggi(Scelte.Cartelle)).FirstOrDefault(a => a.Chiave == chiave);
+
+    private object? MostraScreenshot(string? file)
+    {
+        if (file is null || !File.Exists(file))
         {
-            Trailer = (bool?)nuove?["trailer"] ?? Scelte.Trailer,
-            Riduci = (bool?)nuove?["riduci"] ?? Scelte.Riduci,
-            Volume = Math.Clamp((int?)nuove?["volume"] ?? Scelte.Volume, 0, 100),
-        };
-        Dati.Scrivi(FileScelte, Scelte);
-        return Scelte;
+            throw new Problema("Questo screenshot non c'è più.");
+        }
+        sistema.Mostra(file);
+        return null;
+    }
+
+    private async Task<bool> Aggiungi()
+    {
+        if (await Task.Run(() => sistema.ScegliCartella("Dove tieni gli screenshot?")) is not { } cartella)
+        {
+            return false;
+        }
+        Tieni(Scelte with { Cartelle = [.. Scelte.Cartelle.Append(cartella).Distinct(StringComparer.OrdinalIgnoreCase)] });
+        return true;
     }
 
     private void Sito(string id)

@@ -35,6 +35,7 @@ public sealed class Giochi : IDisposable
     private bool interrotta;
     private long riprovaAlle;
     private int acceso;
+    private IReadOnlyList<Gioco> ultimi = [];
 
     public Giochi(ISistema sistema, Negozio negozio, Diario diario)
     {
@@ -58,6 +59,9 @@ public sealed class Giochi : IDisposable
     {
         get { lock (chiave) { return steam; } }
     }
+
+    /// <summary>I giochi installati a cui si è giocato per ultimi, com'erano l'ultima volta che li si è letti: qui il disco non si tocca.</summary>
+    public IEnumerable<Gioco> Recenti => ultimi.Where(g => g is { Ultima: > 0, Stato: StatoGioco.Pronto or StatoGioco.DaAggiornare });
 
     public void Sorveglia() => _ = Task.Run(async () =>
     {
@@ -111,7 +115,8 @@ public sealed class Giochi : IDisposable
                 giochi.Add(Unisci(scheda.Id, scheda, null, partite.GetValueOrDefault(scheda.Id), qui, chi));
             }
         }
-        return new Raccolta(true, chi?.Nome, completa, [.. giochi.OrderByDescending(g => g.Ultima).ThenBy(g => g.Nome, StringComparer.CurrentCultureIgnoreCase)]);
+        ultimi = [.. giochi.OrderByDescending(g => g.Ultima).ThenBy(g => g.Nome, StringComparer.CurrentCultureIgnoreCase)];
+        return new Raccolta(true, chi?.Nome, completa, ultimi);
     }
 
     public void Avvia(int id) => sistema.Apri($"steam://rungameid/{id}");

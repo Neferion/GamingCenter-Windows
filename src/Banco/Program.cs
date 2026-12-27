@@ -41,6 +41,7 @@ app.MapGet("/", async () => Results.Content((await File.ReadAllTextAsync(Path.Co
 
 app.MapGet("/steam/{id}/{quale}", (string id, string quale) => Figura($"/steam/{id}/{quale}"));
 app.MapGet("/programma/{id}", (string id) => Figura($"/programma/{id}"));
+app.MapGet("/cattura/{chiave}/{quanto}", (string chiave, string quanto) => Figura($"/cattura/{chiave}/{quanto}"));
 async Task<IResult> Figura(string dove) => await centro.Figure.Trova(dove) is { } figura ? Results.Bytes(figura.Dati, figura.Tipo) : Results.NotFound();
 
 // Per le prove: cambia il finto Windows da fuori
@@ -92,7 +93,15 @@ app.Map("/banco", async contesto =>
 });
 
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(pagine), OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-store" });
-centro.PerLaFinestra += cosa => Console.WriteLine($"  · finestra: {cosa}");
+centro.PerLaFinestra += cosa =>
+{
+    Console.WriteLine($"  · finestra: {cosa}");
+    // La finestra vera chiede, se la persona non ha già scelto
+    if ((cosa == "riduci" && centro.Scelte.Riducendo == Sparendo.Chiedi) || (cosa == "chiudi" && centro.Scelte.Chiudendo == Sparendo.Chiedi))
+    {
+        centro.Avvisa("domanda", new { cosa, lavori = centro.Programmi.Lavori().Where(l => l.InCorso).Select(l => l.Nome) });
+    }
+};
 centro.Comincia();
 Console.WriteLine($"Banco pronto: http://127.0.0.1:{porta}");
 app.Run();

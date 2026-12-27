@@ -23,13 +23,14 @@ export async function apriCinema(id, quale) {
         if (!pezzi.length) {
             throw new Error("Per questo gioco Steam non ha trailer né foto.");
         }
-        mostra(articolo.nome, pezzi, quale);
+        guarda(articolo.nome, pezzi, quale);
     } catch (errore) {
         avvisa(errore.message, { male: true });
     }
 }
 
-function mostra(gioco, pezzi, quale) {
+/** Pezzi: { video o foto, nome }, più piccola da far vedere mentre arriva quella grande, e mostra se il file è della persona. */
+export function guarda(gioco, pezzi, quale) {
     const schermo = el("div", { class: "schermo" });
     const nome = el("p");
     const posto = el("small");
@@ -38,6 +39,7 @@ function mostra(gioco, pezzi, quale) {
     const dopo = bottone("", () => gira(1), { tipo: "nudo", icona: "avanti", "aria-label": "Successivo", title: "Successivo" });
     prima.hidden = dopo.hidden = pezzi.length < 2;
     finestra.replaceChildren(schermo, el("div", { class: "piede" }, nome, posto, prima, dopo,
+        pezzi[quale].mostra && bottone("Mostra nella cartella", () => pezzi[quale].mostra(), { icona: "cartella" }),
         bottone("Chiudi", () => finestra.close(), { icona: "ferma" })));
 
     function metti(nuovo) {
@@ -62,7 +64,11 @@ function mostra(gioco, pezzi, quale) {
             lettore = suona(video, pezzo.video, { muto: false, guasto: () => avvisa("Questo trailer non parte. Prova con il prossimo.", { male: true }) });
             video.focus();
         } else {
-            schermo.replaceChildren(el("img", { src: pezzo.foto, alt: `${pezzo.nome} di ${gioco}` }));
+            const intera = el("img", { src: pezzo.foto, alt: `${pezzo.nome}, ${gioco}` });
+            intera.addEventListener("error", () => intera.remove());
+            schermo.replaceChildren(...[pezzo.piccola && el("img", { src: pezzo.piccola, alt: "" }), intera].filter(Boolean));
+            // La prossima si prepara, così scorrendo non si aspetta
+            new Image().src = pezzi[(quale + 1) % pezzi.length].foto ?? "";
             dopo.focus();
         }
     }

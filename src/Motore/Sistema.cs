@@ -16,6 +16,12 @@ public sealed record Pc(string Processore, string SchedaVideo, string Driver, in
     };
 }
 
+/// <summary>
+/// Le cartelle della persona in cui giochi e programmi lasciano gli screenshot. Vuote quelle che non ci sono. Catture è quella di
+/// Xbox Game Bar, Nvidia quella scelta nella NVIDIA App.
+/// </summary>
+public sealed record Cartelle(string Documenti, string Immagini, string Video, string Salvataggi, string Catture, string Nvidia);
+
 /// <summary>Quello che si può chiedere a Windows. Sta dietro un'interfaccia perché il resto si possa provare anche senza.</summary>
 public interface ISistema
 {
@@ -49,6 +55,20 @@ public interface ISistema
     void Apri(string indirizzo);
 
     void ApriCartella(string cartella);
+
+    /// <summary>Apre la cartella di un file, con il file già scelto.</summary>
+    void Mostra(string file);
+
+    /// <summary>Chiede alla persona una cartella. Null se ci ripensa.</summary>
+    string? ScegliCartella(string domanda);
+
+    Cartelle Cartelle { get; }
+
+    /// <summary>Un'immagine rimpicciolita, in JPEG. Null se Windows non la sa leggere.</summary>
+    byte[]? Miniatura(string file, int larga);
+
+    /// <summary>Un'immagine in un formato che una pagina non sa mostrare, tradotta in JPEG a grandezza piena.</summary>
+    byte[]? Traduci(string file);
 
     /// <summary>Cifra per questo utente di Windows: su un altro PC, o per un altro utente, non si legge.</summary>
     byte[] Cifra(byte[] dati);

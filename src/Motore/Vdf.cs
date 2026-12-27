@@ -31,6 +31,9 @@ public sealed class Vdf
         return qui;
     }
 
+    /// <summary>La prima voce con questo nome, a qualunque profondità: Steam ogni tanto sposta le sue scelte da un blocco all'altro.</summary>
+    public Vdf? Ovunque(string nome) => this[nome] ?? voci.Select(v => v.Ovunque(nome)).FirstOrDefault(v => v is not null);
+
     public string Testo(string nome) => this[nome]?.Valore ?? "";
 
     public long Numero(string nome) => long.TryParse(Testo(nome), out var numero) ? numero : 0;

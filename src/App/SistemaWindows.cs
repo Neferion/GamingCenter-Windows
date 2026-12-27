@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using GamingCenter.Motore;
 using Microsoft.Win32;
 
@@ -109,6 +110,25 @@ internal sealed class SistemaWindows : ISistema
 
     public void ApriCartella(string cartella) => Parti(new ProcessStartInfo("explorer.exe", $"\"{cartella}\""));
 
+    public void Mostra(string file) => Parti(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\""));
+
+    /// <summary>Le domande le può fare solo la finestra: ci pensa lei a dire come.</summary>
+    public Func<string, string?> Chiedi { get; set; } = _ => null;
+
+    public string? ScegliCartella(string domanda) => Chiedi(domanda);
+
+    public Cartelle Cartelle => new(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
+        Win32.Cartella(new Guid("4c5c32ff-bb9d-43b0-b5b4-2d72e54eaaa4")),
+        Win32.Cartella(new Guid("edc0fe71-98d8-4f4a-b920-c8dc133cb165")),
+        CartellaNvidia());
+
+    public byte[]? Miniatura(string file, int larga) => Immagini.Miniatura(file, larga);
+
+    public byte[]? Traduci(string file) => Immagini.DaHdr(file, 0);
+
     public byte[] Cifra(byte[] dati) => ProtectedData.Protect(dati, null, DataProtectionScope.CurrentUser);
 
     public byte[] Decifra(byte[] dati) => ProtectedData.Unprotect(dati, null, DataProtectionScope.CurrentUser);
@@ -123,6 +143,18 @@ internal sealed class SistemaWindows : ISistema
         {
             throw new Problema("Windows non riesce ad aprirlo. Se riguarda un gioco, controlla che Steam sia installato.", e);
         }
+    }
+
+    /// <summary>La cartella scelta nella NVIDIA App per foto e video, che la scrive nel registro lettera per lettera.</summary>
+    private static string CartellaNvidia()
+    {
+        using var chiave = Registry.CurrentUser.OpenSubKey(@"Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS");
+        return chiave?.GetValue("DefaultPathW") switch
+        {
+            byte[] lettere => Encoding.Unicode.GetString(lettere).TrimEnd('\0'),
+            string testo => testo,
+            _ => "",
+        };
     }
 
     // --- Com'è fatto il PC ---

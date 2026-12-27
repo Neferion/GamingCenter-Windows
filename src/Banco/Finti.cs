@@ -44,6 +44,18 @@ public sealed class SistemaFinto(string? steam, Catalogo catalogo) : ISistema
 
     public void ApriCartella(string cartella) => Segna($"cartella {cartella}");
 
+    public void Mostra(string file) => Segna($"mostra {file}");
+
+    public string? ScegliCartella(string domanda) => In("altre");
+
+    public Cartelle Cartelle => new(In("documenti"), In("immagini"), In("video"), "", In("video/Captures"), "");
+
+    public byte[]? Miniatura(string file, int larga) => null;
+
+    public byte[]? Traduci(string file) => null;
+
+    private string In(string dove) => CartellaSteam is null ? "" : Path.Combine(CartellaSteam, "casa", dove);
+
     public byte[] Cifra(byte[] dati) => [.. dati.Select(b => (byte)(b ^ 0x5a))];
 
     public byte[] Decifra(byte[] dati) => Cifra(dati);

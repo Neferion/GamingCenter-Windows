@@ -1,4 +1,3 @@
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using GamingCenter.Motore;
 
@@ -12,7 +11,6 @@ internal static class MenuDiAvvio
 {
     private const uint NomeSemplice = 0;
     private const uint NomePerAprire = 0x80018001;
-    private const int SoloIcona = 0x4;
     private const int Lato = 128;
 
     public static IReadOnlyList<VoceMenu> Voci()
@@ -43,27 +41,7 @@ internal static class MenuDiAvvio
         return voci;
     }
 
-    public static byte[]? Icona(string id)
-    {
-        var tipo = typeof(IShellItemImageFactory).GUID;
-        if (SHCreateItemFromParsingName($"shell:AppsFolder\\{id}", 0, ref tipo, out var voce) != 0)
-        {
-            return null;
-        }
-        var immagine = (nint)0;
-        try
-        {
-            return ((IShellItemImageFactory)voce).GetImage(new Misura { Larga = Lato, Alta = Lato }, SoloIcona, out immagine) == 0 ? Png(immagine) : null;
-        }
-        finally
-        {
-            if (immagine != 0)
-            {
-                DeleteObject(immagine);
-            }
-            Marshal.ReleaseComObject(voce);
-        }
-    }
+    public static byte[]? Icona(string id) => Immagini.Icona($"shell:AppsFolder\\{id}", Lato);
 
     private static string? Nome(IShellItem voce, uint quale)
     {
@@ -74,53 +52,6 @@ internal static class MenuDiAvvio
         var nome = Marshal.PtrToStringUni(testo);
         Marshal.FreeCoTaskMem(testo);
         return nome;
-    }
-
-    /// <summary>Copia i punti uno per uno: Image.FromHbitmap perderebbe la trasparenza.</summary>
-    private static byte[]? Png(nint immagine)
-    {
-        var testa = new TestaImmagine { Misura = Marshal.SizeOf<TestaImmagine>(), Piani = 1 };
-        var schermo = GetDC(0);
-        try
-        {
-            if (GetDIBits(schermo, immagine, 0, 0, null, ref testa, 0) == 0 || testa.Larga <= 0 || testa.Alta == 0)
-            {
-                return null;
-            }
-            var (larga, alta) = (testa.Larga, Math.Abs(testa.Alta));
-            // Altezza negativa: le righe dall'alto in basso
-            testa = new TestaImmagine { Misura = Marshal.SizeOf<TestaImmagine>(), Piani = 1, Bit = 32, Larga = larga, Alta = -alta };
-            var punti = new byte[larga * alta * 4];
-            if (GetDIBits(schermo, immagine, 0, (uint)alta, punti, ref testa, 0) == 0)
-            {
-                return null;
-            }
-            using var disegno = new Bitmap(larga, alta, PixelFormat.Format32bppPArgb);
-            var blocco = disegno.LockBits(new Rectangle(0, 0, larga, alta), ImageLockMode.WriteOnly, disegno.PixelFormat);
-            Marshal.Copy(punti, 0, blocco.Scan0, punti.Length);
-            disegno.UnlockBits(blocco);
-            using var uscita = new MemoryStream();
-            disegno.Save(uscita, ImageFormat.Png);
-            return uscita.ToArray();
-        }
-        finally
-        {
-            _ = ReleaseDC(0, schermo);
-        }
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Misura
-    {
-        public int Larga, Alta;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct TestaImmagine
-    {
-        public int Misura, Larga, Alta;
-        public short Piani, Bit;
-        public int Compressione, Peso, PuntiX, PuntiY, Colori, Importanti;
     }
 
     [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -142,24 +73,6 @@ internal static class MenuDiAvvio
         [PreserveSig] int Clone(out IEnumShellItems copia);
     }
 
-    [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IShellItemImageFactory
-    {
-        [PreserveSig] int GetImage(Misura misura, int come, out nint immagine);
-    }
-
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHCreateItemFromParsingName(string nome, nint contesto, ref Guid tipo, [MarshalAs(UnmanagedType.IUnknown)] out object voce);
-
-    [DllImport("gdi32.dll")]
-    private static extern int GetDIBits(nint schermo, nint immagine, uint da, uint quante, byte[]? punti, ref TestaImmagine testa, uint come);
-
-    [DllImport("gdi32.dll")]
-    private static extern bool DeleteObject(nint cosa);
-
-    [DllImport("user32.dll")]
-    private static extern nint GetDC(nint finestra);
-
-    [DllImport("user32.dll")]
-    private static extern int ReleaseDC(nint finestra, nint schermo);
 }

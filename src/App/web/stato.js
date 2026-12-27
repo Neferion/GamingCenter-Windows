@@ -9,7 +9,7 @@ export const stato = {
     controllato: false,
     guaio: null,
     sezioni: [],
-    scelte: { trailer: true, riduci: true, volume: 60 },
+    scelte: { trailer: true, riduci: true, riducendo: "chiedi", chiudendo: "chiedi", avvisi: true, volume: 60 },
     pc: {},
     acceso: 0,
 };
@@ -27,6 +27,18 @@ export const vociCatalogo = () => stato.sezioni.flatMap(s => s.gruppi.flatMap(g 
 export const vecchi = () => vociCatalogo().filter(p => stato.programmi.get(p.id)?.presenza === "daAggiornare");
 
 export const vai = dove => { location.hash = `#/${dove}`; };
+
+export const elenca = nomi => nomi.length < 2 ? nomi.join("") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}`;
+
+/** Cambia una scelta e la ricorda. Vero se è andata. */
+export async function scegli(nuove) {
+    const adesso = await prova("scelte", nuove);
+    if (adesso) {
+        stato.scelte = adesso;
+        document.dispatchEvent(new Event("scelte"));
+    }
+    return Boolean(adesso);
+}
 
 export const calma = matchMedia("(prefers-reduced-motion: reduce)");
 

@@ -11,5 +11,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
     <ProjectReference Include="../src/Motore/Motore.csproj" />
     <Using Include="Xunit" />
+    <Using Include="GamingCenter.Prove.Attesa" Static="true" />
   </ItemGroup>
 </Project>

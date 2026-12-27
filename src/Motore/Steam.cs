@@ -119,7 +119,7 @@ public sealed class Steam(string cartella)
         {
             return new Dictionary<int, Partite>();
         }
-        var file = Path.Combine(Cartella, "userdata", persona.Numero.ToString(CultureInfo.InvariantCulture), "config", "localconfig.vdf");
+        var file = LocalConfig(persona);
         var ritocco = Ritocco(file);
         if (partiteLette is { } gia && gia.Quando == ritocco)
         {
@@ -171,7 +171,7 @@ public sealed class Steam(string cartella)
     {
         if (persona is not null)
         {
-            var mie = Path.Combine(Cartella, "userdata", persona.Numero.ToString(CultureInfo.InvariantCulture), "config", "grid");
+            var mie = Path.Combine(DiPersona(persona), "config", "grid");
             var nome = id + quale switch { Immagine.Copertina => "p", Immagine.Sfondo => "_hero", Immagine.Logo => "_logo", _ => "" };
             foreach (var tipo in (string[])[".png", ".jpg", ".jpeg", ".webp"])
             {
@@ -208,6 +208,17 @@ public sealed class Steam(string cartella)
         }
         return nomi.Select(n => Path.Combine(CartellaImmagini, $"{id}_{n}")).FirstOrDefault(File.Exists);
     }
+
+    /// <summary>Gli screenshot fatti con F12 stanno qui, in una cartella per gioco.</summary>
+    public string Screenshot(Persona persona) => Path.Combine(DiPersona(persona), "760", "remote");
+
+    /// <summary>La cartella scelta in Steam per tenerne anche una copia a piena qualità, se c'è.</summary>
+    public string? CopiaScreenshot(Persona persona) =>
+        Vdf.DaFile(LocalConfig(persona))?.Ovunque("InGameOverlayScreenshotSaveUncompressedPath")?.Valore is { Length: > 0 } dove ? dove : null;
+
+    private string DiPersona(Persona persona) => Path.Combine(Cartella, "userdata", persona.Numero.ToString(CultureInfo.InvariantCulture));
+
+    private string LocalConfig(Persona persona) => Path.Combine(DiPersona(persona), "config", "localconfig.vdf");
 
     private string CartellaImmagini => Path.Combine(Cartella, "appcache", "librarycache");
 

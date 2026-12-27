@@ -9,6 +9,7 @@ namespace GamingCenter.App;
 /// <summary>
 /// La finestra: niente barra del titolo di Windows, e dentro il motore di Edge che mostra le pagine della cartella web.
 /// Le pagine stanno nel programma, non su un sito: gli indirizzi di Casa ricevono risposta da qui e basta.
+/// Quando si riduce o si chiude può restare in background: la finestra sparisce, e resta l'icona vicino all'orologio.
 /// </summary>
 internal sealed class Finestra : Form
 {
@@ -29,16 +30,20 @@ internal sealed class Finestra : Form
     private readonly Diario diario;
     private readonly Centro centro;
     private CoreWebView2Environment? ambiente;
+    private Vassoio? vassoio;
     private bool ridottaDaNoi;
     private bool eraGrande;
     private bool pronta;
+    // La domanda aperta nella pagina: «riduci», «chiudi», o niente
+    private string inDomanda = "";
+    private bool spegne;
 
     public Finestra(Diario diario)
     {
         this.diario = diario;
-        centro = new Centro(Program.Cartella, new SistemaWindows(), new PacchettiWinget(diario));
+        centro = new Centro(Program.Cartella, new SistemaWindows { Chiedi = ScegliCartella }, new PacchettiWinget(diario));
         Text = "Gaming Center";
-        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        Icon = Disegno(32);
         BackColor = Notte;
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.Manual;
@@ -47,17 +52,15 @@ internal sealed class Finestra : Form
         centro.Manda += messaggio => NellaFinestra(() => vista.CoreWebView2?.PostWebMessageAsJson(messaggio));
         centro.PerLaFinestra += cosa => NellaFinestra(() => Fai(cosa));
         centro.Giochi.Acceso += id => NellaFinestra(() => GiocoAcceso(id));
+        centro.Programmi.Avanza += lavoro => NellaFinestra(() => vassoio?.Racconta(lavoro));
+        centro.Avvisi.Arriva += avviso => NellaFinestra(() => vassoio?.Avvisa(avviso));
     }
 
     /// <summary>Riporta la finestra davanti alle altre. Si può chiamare da qualunque thread.</summary>
-    public void VieniAvanti() => NellaFinestra(() =>
-    {
-        if (WindowState == FormWindowState.Minimized)
-        {
-            Win32.ShowWindow(Handle, Win32.SW_RESTORE);
-        }
-        Activate();
-    });
+    public void VieniAvanti() => NellaFinestra(Avanti);
+
+    /// <summary>È stata aperta una versione più nuova: questa le lascia il posto. Se sta installando qualcosa prima lo chiede.</summary>
+    public void FaiPosto() => NellaFinestra(Spegni);
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -101,30 +104,40 @@ internal sealed class Finestra : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        if (!pronta)
-        {
-            return;
-        }
-        var ridotta = WindowState == FormWindowState.Minimized;
-        // Da ridotta non disegna, non riproduce trailer e guarda il disco più di rado: i giochi hanno bisogno del PC più di noi
-        vista.Visible = !ridotta;
-        centro.Giochi.Riposo = ridotta;
-        vista.CoreWebView2.MemoryUsageTargetLevel = ridotta ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
-        if (!ridotta)
-        {
-            ridottaDaNoi = false;
-            centro.Avvisa("finestra", new { massimizzata = WindowState == FormWindowState.Maximized });
-        }
+        Riposa();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        Riposa();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing && centro.Programmi.Lavori().Any(l => l.InCorso) &&
-            MessageBox.Show(this, "C'è un'installazione in corso. Se chiudi adesso si ferma a metà.\n\nChiudere lo stesso?", Text,
-                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        // Se Windows si sta spegnendo non si chiede niente a nessuno
+        if (e.CloseReason == CloseReason.UserClosing && pronta && !spegne)
         {
-            e.Cancel = true;
-            return;
+            var lavora = InCorso().Count > 0;
+            if (centro.Scelte.Chiudendo == Sparendo.Sfondo)
+            {
+                e.Cancel = true;
+                Sparisci();
+                return;
+            }
+            if (inDomanda != "chiudi" && (lavora || centro.Scelte.Chiudendo == Sparendo.Chiedi))
+            {
+                e.Cancel = true;
+                Domanda("chiudi");
+                return;
+            }
+            // Qui si arriva insistendo a domanda aperta: vuol dire sì, o che la pagina si è bloccata e non si vede
+            if (lavora && MessageBox.Show(this, "C'è un'installazione in corso. Se chiudi adesso si ferma a metà.\n\nChiudere lo stesso?", Text,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
         }
         Posto.Ricorda(this);
         base.OnFormClosing(e);
@@ -134,6 +147,7 @@ internal sealed class Finestra : Form
     {
         if (disposing)
         {
+            vassoio?.Dispose();
             centro.Dispose();
             vista.Dispose();
         }
@@ -156,6 +170,12 @@ internal sealed class Finestra : Form
             riquadro.Sopra = sopra + (Win32.IsZoomed(Handle) ? Win32.GetSystemMetricsForDpi(Win32.SM_CYSIZEFRAME, dpi) + Win32.GetSystemMetricsForDpi(Win32.SM_CXPADDEDBORDER, dpi) : 0);
             Marshal.StructureToPtr(riquadro, m.LParam, false);
             m.Result = 0;
+            return;
+        }
+        // Dalla barra delle applicazioni e da tastiera si riduce così, senza passare dal nostro pulsante
+        if (m.Msg == Win32.WM_SYSCOMMAND && (m.WParam & 0xFFF0) == Win32.SC_MINIMIZE && pronta)
+        {
+            Riduci();
             return;
         }
         base.WndProc(ref m);
@@ -198,6 +218,7 @@ internal sealed class Finestra : Form
         pronta = true;
         web.Navigate($"{Casa}index.html");
         centro.Comincia();
+        vassoio = new Vassoio(centro, Disegno(16), Apri, Spegni);
     }
 
     private async void Ascolta(object? chi, CoreWebView2WebMessageReceivedEventArgs e)
@@ -245,23 +266,139 @@ internal sealed class Finestra : Form
 
     private void Fai(string cosa)
     {
+        inDomanda = "";
         switch (cosa)
         {
-            case "riduci":
-                WindowState = FormWindowState.Minimized;
-                break;
             case "ingrandisci":
                 WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
                 break;
+            case "riduci":
+                Riduci();
+                break;
             case "chiudi":
+                Close();
+                break;
+            // Le risposte alla domanda. Quella che manca è «resta»: non c'è niente da fare
+            case "sfondo":
+                Sparisci();
+                break;
+            case "barra":
+                WindowState = FormWindowState.Minimized;
+                break;
+            case "spegni":
+                spegne = true;
                 Close();
                 break;
         }
     }
 
+    // --- Ridursi, sparire, tornare ---
+
+    private void Avanti()
+    {
+        if (!Visible)
+        {
+            Show();
+        }
+        if (WindowState == FormWindowState.Minimized)
+        {
+            Win32.ShowWindow(Handle, Win32.SW_RESTORE);
+        }
+        Activate();
+    }
+
+    private void Apri(string pagina)
+    {
+        Avanti();
+        if (pagina.Length > 0)
+        {
+            centro.Avvisa("vai", pagina);
+        }
+    }
+
+    private void Riduci()
+    {
+        switch (centro.Scelte.Riducendo)
+        {
+            case Sparendo.Sfondo:
+                Sparisci();
+                break;
+            case Sparendo.Normale:
+                WindowState = FormWindowState.Minimized;
+                break;
+            // Chi insiste a domanda aperta ha già risposto
+            case var _ when inDomanda == "riduci":
+                WindowState = FormWindowState.Minimized;
+                break;
+            default:
+                Domanda("riduci");
+                break;
+        }
+    }
+
+    /// <summary>La finestra va via anche dalla barra delle applicazioni, e resta l'icona vicino all'orologio. Tutto il resto continua.</summary>
+    private void Sparisci()
+    {
+        Posto.Ricorda(this);
+        ridottaDaNoi = false;
+        Hide();
+        if (centro.Presentati())
+        {
+            vassoio?.Avvisa(new Avviso("Resto qui, vicino all'orologio", "Con un clic sulla mia icona torno. Se non la vedi, sta dietro la freccina ^.", ""));
+        }
+    }
+
+    private void Spegni()
+    {
+        if (InCorso().Count > 0 && inDomanda != "chiudi")
+        {
+            Domanda("chiudi");
+            return;
+        }
+        Fai("spegni");
+    }
+
+    /// <summary>La domanda la fa la pagina, con i suoi colori e anche per chi usa il controller. La risposta arriva a Fai.</summary>
+    private void Domanda(string cosa)
+    {
+        inDomanda = cosa;
+        Avanti();
+        centro.Avvisa("domanda", new { cosa, lavori = InCorso().Select(l => l.Nome) });
+    }
+
+    private List<Lavoro> InCorso() => [.. centro.Programmi.Lavori().Where(l => l.InCorso)];
+
+    /// <summary>Nascosta o ridotta non disegna, non riproduce trailer e guarda il disco più di rado: i giochi hanno bisogno del PC più di noi.</summary>
+    private void Riposa()
+    {
+        if (!pronta || Disposing || IsDisposed)
+        {
+            return;
+        }
+        var via = !Visible || WindowState == FormWindowState.Minimized;
+        vista.Visible = !via;
+        centro.Giochi.Riposo = via;
+        centro.Avvisi.Nascosta = via;
+        vista.CoreWebView2.MemoryUsageTargetLevel = via ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+        if (!via)
+        {
+            ridottaDaNoi = false;
+            centro.Avvisa("finestra", new { massimizzata = WindowState == FormWindowState.Maximized });
+        }
+    }
+
+    private string? ScegliCartella(string domanda) => Invoke(() =>
+    {
+        using var scelta = new FolderBrowserDialog { Description = domanda, UseDescriptionForTitle = true, ShowNewFolderButton = false };
+        return scelta.ShowDialog(this) == DialogResult.OK ? scelta.SelectedPath : null;
+    });
+
+    /// <summary>L'icona del programma nella misura giusta per questo schermo: presa piccola e allargata, in 4K è sfocata.</summary>
+    private Icon Disegno(int lato) => Icon.ExtractIcon(Environment.ProcessPath!, 0, lato * DeviceDpi / 96) ?? SystemIcons.Application;
+
     private void GiocoAcceso(int id)
     {
-        if (id != 0 && centro.Scelte.Riduci && WindowState != FormWindowState.Minimized)
+        if (id != 0 && centro.Scelte.Riduci && Visible && WindowState != FormWindowState.Minimized)
         {
             Posto.Ricorda(this);
             eraGrande = WindowState == FormWindowState.Maximized;

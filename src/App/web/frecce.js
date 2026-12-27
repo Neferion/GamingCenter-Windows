@@ -3,7 +3,10 @@
 const CHI = "button:not([disabled]):not([tabindex='-1']), select, input, video[controls]";
 const VERSI = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-const dove = () => document.querySelector("dialog[open]") ?? document.body;
+/** La finestrella che sta sopra a tutte: nella pagina sono in ordine, dalla più bassa alla più alta. */
+export const sopra = () => [...document.querySelectorAll("dialog[open]")].at(-1);
+
+const dove = () => sopra() ?? document.body;
 
 let tasti = false;
 addEventListener("pointerdown", () => { tasti = false; }, true);

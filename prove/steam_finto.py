@@ -3,8 +3,11 @@
 
     python3 prove/steam_finto.py CARTELLA
 """
+import os
+import struct
 import sys
 import time
+import zlib
 from pathlib import Path
 
 ORA = int(time.time())
@@ -32,6 +35,15 @@ def scrivi(file, testo):
     file.write_text(testo, encoding="utf-8")
 
 
+def scatta(file, giorni, tinta, larga=1280, alta=720):
+    """Uno screenshot finto ma leggibile: un tramonto del colore che si vuole, fatto giorni fa."""
+    righe = b"".join(b"\0" + bytes(int(c * (1 - y / alta * .8)) for c in tinta) * larga for y in range(alta))
+    pezzo = lambda nome, dati: struct.pack(">I", len(dati)) + nome + dati + struct.pack(">I", zlib.crc32(nome + dati))
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(b"\x89PNG\r\n\x1a\n" + pezzo(b"IHDR", struct.pack(">IIBBBBB", larga, alta, 8, 2, 0, 0, 0)) + pezzo(b"IDAT", zlib.compress(righe, 6)) + pezzo(b"IEND", b""))
+    os.utime(file, (ORA - giorni * GIORNO,) * 2)
+
+
 def main(radice):
     radice = Path(radice)
     scrivi(radice / "steamapps/libraryfolders.vdf", '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' % str(radice).replace("\\", "\\\\"))
@@ -48,6 +60,9 @@ def main(radice):
             giochi += f'"{numero}" {{ "LastPlayed" "{ultima}" "Playtime" "{minuti}" }}\n'
     for numero, (minuti, giorni) in PASSATI.items():
         giochi += f'"{numero}" {{ "LastPlayed" "{ORA - giorni * GIORNO}" "Playtime" "{minuti}" }}\n'
+    for i in range(7):
+        scatta(radice / f"userdata/4/760/remote/1091500/screenshots/2026120{i + 1}200000_1.png", 2 + i * 8, (255, 90 + i * 20, 40 + i * 25))
+    scatta(radice / "userdata/4/760/remote/1245620/screenshots/20261101200000_1.png", 50, (230, 200, 90))
     scrivi(radice / "userdata/4/config/localconfig.vdf",
            '"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {\n' + giochi + "} } } } }\n")
 

@@ -95,6 +95,9 @@ public sealed class Programmi : IDisposable
         get { lock (chiave) { return controllato; } }
     }
 
+    /// <summary>Da quanto tempo non si chiede a winget.</summary>
+    public TimeSpan DallUltimoControllo => TimeSpan.FromMilliseconds(Environment.TickCount64 - ultimoControllo);
+
     public IReadOnlyList<StatoProgramma> Elenco()
     {
         lock (chiave)
@@ -169,7 +172,7 @@ public sealed class Programmi : IDisposable
     /// </summary>
     public async Task Riguarda()
     {
-        if (Environment.TickCount64 - ultimoControllo > 30 * 60 * 1000)
+        if (DallUltimoControllo > TimeSpan.FromMinutes(30))
         {
             await Controlla();
         }

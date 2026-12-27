@@ -2,8 +2,10 @@ import { chiedi, quando } from "./ponte.js";
 import { barra, bottone, el, segno } from "./pezzi.js";
 import { avvisa, mettiProgrammi, stato, vai, vecchi } from "./stato.js";
 import { aggiornamenti, comeVa, gioco, giochi, impostazioni, inizio, quanto, scopri, sezione } from "./pagine.js";
+import { screenshot } from "./screenshot.js";
+import { saluta } from "./saluto.js";
 import { apriRicerca } from "./ricerca.js";
-import { conITasti, controller, metti } from "./frecce.js";
+import { conITasti, controller, metti, sopra } from "./frecce.js";
 
 const pagina = document.getElementById("pagina");
 const voci = document.getElementById("voci");
@@ -11,7 +13,7 @@ const cima = document.getElementById("cima");
 const indietro = document.getElementById("indietro");
 
 const VOCI = [
-    ["inizio", "Inizio", "casa"], ["giochi", "I tuoi giochi", "giochi"], ["scopri", "Scopri", "guida"], null,
+    ["inizio", "Inizio", "casa"], ["giochi", "I tuoi giochi", "giochi"], ["screenshot", "Screenshot", "screenshot"], ["scopri", "Scopri", "guida"], null,
     ["negozi", "Negozi e launcher", "negozi"], ["strumenti", "Strumenti", "strumenti"], ["emulatori", "Emulatori", "emulatori"], ["cloud", "Cloud gaming", "cloud"], null,
     ["ia", "Assistenti IA", "ai"], null,
     ["aggiornamenti", "Aggiornamenti", "aggiorna"], ["impostazioni", "Impostazioni", "scelte"],
@@ -32,10 +34,10 @@ function apri() {
     }
     adesso?.chiudi?.();
     postoDi = indirizzo;
-    adesso = { inizio, giochi, scopri, aggiornamenti, impostazioni, gioco: () => gioco(dato) }[nome]?.() ?? sezione(nome);
+    adesso = { inizio, giochi, scopri, aggiornamenti, impostazioni, gioco: () => gioco(dato), screenshot: () => screenshot(dato) }[nome]?.() ?? sezione(nome);
     pagina.replaceChildren(adesso.nodo);
     pagina.scrollTop = scorrimenti.get(indirizzo) ?? 0;
-    indietro.hidden = nome !== "gioco";
+    indietro.hidden = !dato;
     // Dalla scheda di un gioco resta accesa la voce da cui si è arrivati
     if (nome !== "gioco") {
         voci.querySelectorAll("button").forEach(b => b.dataset.id === nome ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
@@ -152,6 +154,9 @@ quando("acceso", id => {
     notizia("acceso");
 });
 
+quando("domanda", saluta);
+quando("vai", vai);
+
 quando("finestra", ({ massimizzata }) => {
     const pulsante = document.querySelector("#finestra [data-cosa=ingrandisci]");
     const nome = massimizzata ? "Ripristina" : "Ingrandisci";
@@ -168,6 +173,7 @@ document.getElementById("finestra").addEventListener("click", e => {
     }
 });
 document.getElementById("cerca").addEventListener("click", apriRicerca);
+document.addEventListener("visibilitychange", () => document.hidden || notizia("tornata"));
 indietro.addEventListener("click", torna);
 pagina.addEventListener("scroll", scorri, { passive: true });
 history.replaceState({ passo: passi }, "");
@@ -181,13 +187,13 @@ addEventListener("keydown", e => {
     if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.key === "/" && !e.target.closest("input, select"))) {
         e.preventDefault();
         apriRicerca();
-    } else if (e.key === "Escape" && !document.querySelector("dialog[open]") && location.hash.startsWith("#/gioco/")) {
+    } else if (e.key === "Escape" && !sopra() && !indietro.hidden) {
         torna();
     }
 });
 controller({
     indietro: () => {
-        const aperta = document.querySelector("dialog[open]");
+        const aperta = sopra();
         aperta ? aperta.close() : torna();
     },
     cerca: apriRicerca,

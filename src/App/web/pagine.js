@@ -5,7 +5,8 @@ import { barra, bottone, conta, data, dataIntera, el, figura, maiuscola, menu, o
 import { claude } from "./claude.js";
 import { Palco } from "./palco.js";
 import { apriCinema, pellicola } from "./cinema.js";
-import { avvisa, calma, chiediConferma, prova, stato, trovaGioco, vai, vecchi, vociCatalogo } from "./stato.js";
+import { miei } from "./screenshot.js";
+import { avvisa, calma, chiediConferma, elenca, prova, scegli, stato, trovaGioco, vai, vecchi, vociCatalogo } from "./stato.js";
 
 // --- Pezzi comuni --------------------------------------------------------------------------------
 
@@ -128,8 +129,6 @@ const chiediVetrine = () => vetrine ??= chiedi("scopri").catch(errore => {
     vetrine = null;
     throw errore;
 });
-
-const elenca = nomi => nomi.length < 2 ? nomi.join("") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}`;
 
 // --- Inizio ----------------------------------------------------------------------------------------
 
@@ -311,6 +310,7 @@ export function gioco(id) {
         }
     };
     let fatti = null;
+    const scatti = miei(id);
 
     chiedi("gioco.scheda", { id }).then(arrivata => {
         scheda = arrivata;
@@ -320,7 +320,9 @@ export function gioco(id) {
         corpo.replaceChildren(el("div", null,
             scheda.guaio && nota("attenzione", scheda.guaio),
             articolo?.descrizione && el("section", null, el("p", { class: "racconto" }, articolo.descrizione)),
+            scatti.posto,
             pezzi.length > 0 && media(id, pezzi),
+            scatti.nessuno,
             novita(id)), fatti);
         aggiorna();
     }).catch(errore => {
@@ -332,7 +334,11 @@ export function gioco(id) {
     });
 
     aggiorna();
-    return { nodo, notizie: { giochi: aggiorna, acceso: aggiorna }, chiudi: () => palco.distruggi() };
+    const cambiato = () => {
+        aggiorna();
+        scatti.rileggi();
+    };
+    return { nodo, notizie: { giochi: aggiorna, acceso: cambiato, tornata: scatti.rileggi }, chiudi: () => palco.distruggi() };
 }
 
 function media(id, pezzi) {
@@ -586,14 +592,19 @@ export function aggiornamenti() {
 
 function interruttore(nome, spiega, chiave) {
     const leva = el("button", { class: "interruttore", role: "switch", "aria-checked": String(stato.scelte[chiave]), "aria-label": nome, onclick: async () => {
-        const nuove = await prova("scelte", { [chiave]: !stato.scelte[chiave] });
-        if (nuove) {
-            stato.scelte = nuove;
-            leva.setAttribute("aria-checked", String(nuove[chiave]));
-            document.dispatchEvent(new Event("scelte"));
-        }
+        await scegli({ [chiave]: !stato.scelte[chiave] });
+        leva.setAttribute("aria-checked", String(stato.scelte[chiave]));
     } });
     return el("div", { class: "regola" }, el("div", null, el("b", null, nome), el("p", null, spiega)), leva);
+}
+
+/** Come sopra, quando le possibilità sono più di due: [valore, come si chiama]. */
+function bivio(nome, spiega, chiave, strade) {
+    const segna = () => gruppo.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.valore === stato.scelte[chiave])));
+    const gruppo = el("div", { class: "scelta", role: "group", "aria-label": nome }, strade.map(([valore, testo]) =>
+        el("button", { dati: { valore }, onclick: async () => { await scegli({ [chiave]: valore }); segna(); } }, testo)));
+    segna();
+    return el("div", { class: "regola" }, el("div", null, el("b", null, nome), el("p", null, spiega)), gruppo);
 }
 
 export function impostazioni() {
@@ -603,6 +614,11 @@ export function impostazioni() {
         nodo: el("div", { class: "dentro" }, titolo("Impostazioni"), el("div", { class: "regole" },
             interruttore("Trailer in sottofondo", "Partono da soli, senza audio, dietro al gioco scelto. Consumano un po' di connessione.", "trailer"),
             interruttore("Fatti da parte quando gioco", "Quando parte un gioco la finestra si riduce a icona, e torna quando lo chiudi.", "riduci"),
+            bivio("Quando mi riduci a icona", "In background sparisco dalla barra delle applicazioni e resto vicino all'orologio.", "riducendo",
+                [["chiedi", "Chiedi"], ["sfondo", "In background"], ["normale", "Nella barra"]]),
+            bivio("Quando mi chiudi", "In background le installazioni vanno avanti, e i giochi partono anche dalla mia icona.", "chiudendo",
+                [["chiedi", "Chiedi"], ["sfondo", "In background"], ["normale", "Chiudi tutto"]]),
+            interruttore("Avvisi dal background", "Con la finestra nascosta ti dico quando finisco di installare e, ogni sei ore, se c'è una versione nuova di un programma.", "avvisi"),
             pezzi.length > 0 && el("div", { class: "regola" }, el("div", null, el("b", null, "Questo PC"), pezzi.map(p => el("p", null, p)))),
             el("div", { class: "regola" }, el("div", null, el("b", null, "Diario"), el("p", null, "Un file di testo con quello che è andato storto. Se qualcosa non funziona, dentro c'è il perché.")),
                 bottone("Apri la cartella", () => prova("diario"), { icona: "cartella" })),
