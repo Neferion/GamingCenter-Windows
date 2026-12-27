@@ -1,0 +1,47 @@
+name: Winget in condizioni diverse
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Un file solo
+        run: dotnet publish src/App -c Release -o consegna -v q --nologo
+
+      - name: Com'è questo Windows
+        shell: pwsh
+        run: |
+          Get-ChildItem consegna | Format-Table Name, Length
+          winget --version
+          Get-AppxPackage Microsoft.DesktopAppInstaller | Format-List Name, Version
+          (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA
+
+      - name: Con il winget che c'è
+        shell: pwsh
+        run: |
+          $winmd = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowspackagemanager.cominterop\*\lib\uap10.0\*.winmd" | Select-Object -Last 1
+          python prove/condizioni.py consegna $winmd.FullName
+
+      - name: Con l'ultimo winget
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $da = 'https://github.com/microsoft/winget-cli/releases/latest/download'
+          Invoke-WebRequest "$da/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -OutFile $env:TEMP\ai.msixbundle
+          Invoke-WebRequest "$da/DesktopAppInstaller_Dependencies.zip" -OutFile $env:TEMP\dip.zip
+          Expand-Archive $env:TEMP\dip.zip $env:TEMP\dip -Force
+          Add-AppxPackage -Path $env:TEMP\ai.msixbundle -DependencyPath (Get-ChildItem $env:TEMP\dip\x64\*.appx).FullName -ForceApplicationShutdown
+          Get-AppxPackage Microsoft.DesktopAppInstaller | Format-List Name, Version
+          winget --version
+          $winmd = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowspackagemanager.cominterop\*\lib\uap10.0\*.winmd" | Select-Object -Last 1
+          python prove/condizioni.py consegna $winmd.FullName
