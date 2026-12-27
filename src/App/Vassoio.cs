@@ -2,7 +2,7 @@ using GamingCenter.Motore;
 
 namespace GamingCenter.App;
 
-/// <summary>L'icona vicino all'orologio: riporta la finestra, fa partire uno degli ultimi giochi, dice cos'è successo, o spegne tutto.</summary>
+/// <summary>L'icona vicino all'orologio: riporta la finestra, fa partire uno degli ultimi giochi, o spegne tutto.</summary>
 internal sealed class Vassoio : IDisposable
 {
     private const string Nome = "Gaming Center";
@@ -13,7 +13,7 @@ internal sealed class Vassoio : IDisposable
     private readonly Action spegni;
     private readonly ContextMenuStrip menu;
     private readonly NotifyIcon icona;
-    private string pagina = "";
+    private Action alClic = () => { };
 
     /// <summary>Apri riceve la pagina da mostrare, vuota se va bene quella che c'è.</summary>
     public Vassoio(Centro centro, Icon disegno, Action<string> apri, Action spegni)
@@ -39,12 +39,13 @@ internal sealed class Vassoio : IDisposable
                 apri("");
             }
         };
-        icona.BalloonTipClicked += (_, _) => apri(pagina);
+        icona.BalloonTipClicked += (_, _) => alClic();
     }
 
-    public void Avvisa(Avviso avviso)
+    /// <summary>Un fumetto, per quando le notifiche non ci sono.</summary>
+    public void Fumetto(Avviso avviso, Action clic)
     {
-        pagina = avviso.Pagina;
+        alClic = clic;
         icona.ShowBalloonTip(5000, Corto(avviso.Titolo, 63), Corto(avviso.Testo, 255), ToolTipIcon.None);
     }
 
@@ -110,7 +111,7 @@ internal sealed class Vassoio : IDisposable
         }
         catch (Problema p)
         {
-            Avvisa(new Avviso($"{gioco.Nome} non parte", p.Message, ""));
+            Fumetto(new Avviso($"{gioco.Nome} non parte", p.Message, ""), () => apri(""));
         }
     }
 

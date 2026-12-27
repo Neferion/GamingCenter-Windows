@@ -61,6 +61,24 @@ internal static partial class Win32
         return testo ?? "";
     }
 
+    /// <summary>Apre la cartella di un file in Esplora file, con il file già scelto. Se è già aperta usa quella.</summary>
+    public static bool MostraFile(string file)
+    {
+        if (SHParseDisplayName(file, 0, out var voce, 0, out _) != 0)
+        {
+            return false;
+        }
+        var bene = SHOpenFolderAndSelectItems(voce, 0, 0, 0) >= 0;
+        Marshal.FreeCoTaskMem(voce);
+        return bene;
+    }
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHParseDisplayName(string nome, nint contesto, out nint voce, uint chiesti, out uint attributi);
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHOpenFolderAndSelectItems(nint cartella, uint quante, nint voci, uint come);
+
     [LibraryImport("shell32.dll")]
     private static partial int SHGetKnownFolderPath(in Guid quale, uint come, nint chi, out nint percorso);
 

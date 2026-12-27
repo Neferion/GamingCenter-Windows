@@ -133,6 +133,32 @@ def tasto_windows(lettera):
         u32.keybd_event(codice, 0, come, 0)
 
 
+def nel_centro(testo):
+    """Qualcosa nel centro notifiche, già aperto: il centro del pezzo che comincia così."""
+    for w in Desktop(backend="uia").windows():
+        if "otification" in w.element_info.name or w.element_info.class_name == "Windows.UI.Core.CoreWindow":
+            for e in w.descendants():
+                if e.element_info.name.startswith(testo) and e.rectangle().width() > 0:
+                    punto = e.rectangle().mid_point()
+                    return punto.x, punto.y
+    return None
+
+
+def disturba():
+    """Le macchine di GitHub nascono in «Non disturbare», un PC di casa no: lì gli avvisi si vedono arrivare."""
+    tasto_windows("N")
+    time.sleep(3)
+    print("   finestre:", [(w.element_info.name, w.element_info.class_name) for w in Desktop(backend="uia").windows()])
+    punto = aspetta(lambda: nel_centro("Do not disturb"), 5, dillo="non disturbare")
+    if punto:
+        print("   Non disturbare:", punto)
+        topo(*punto, "giu", "su")
+        time.sleep(1)
+    foto("0-centro-notifiche")
+    tasto_windows("N")
+    time.sleep(1)
+
+
 def menu_icona(gc):
     """Apre il menu dell'icona, e dice dove sta sullo schermo."""
     u32.SetCursorPos(1500, 900)
@@ -467,7 +493,8 @@ def screenshot(gc):
     g.locator("#cinema button", has_text="Mostra nella cartella").click()
     aperta = aspetta(lambda: finestra_di("Cyberpunk 2077"), 15)
     segna("si apre la sua cartella", aperta)
-    time.sleep(6)
+    scelto = aspetta(lambda: [e.element_info.name for e in Desktop(backend="uia").window(handle=aperta).descendants(control_type="ListItem") if e.is_selected()], 15, dillo="il file scelto")
+    segna("con il file già scelto", scelto and scelto[0].startswith("Cyberpunk 2077 Screenshot 2026.12.26"), scelto)
     foto("16-cartella")
     if aperta:
         u32.PostMessageW(aperta, 0x10, 0, 0)
@@ -612,16 +639,24 @@ def programmi(p, quale, numero="", vecchia=""):
     nascosta = aspetta(lambda: not gc.visibile(), 5)
     aspetta(lambda: fermo(stato), 600, 0.5)
     time.sleep(2)
-    # Qui Windows è in «Non disturbare»: gli avvisi finiscono direttamente nel centro notifiche
-    tasto_windows("N")
-    time.sleep(2.5)
     foto("9-avviso")
-    tasto_windows("N")
-    time.sleep(1)
     segna("chiuso a metà avverte, e in background finisce", nome in avverte and nascosta and stato()["lavoro"]["fase"] == "finito", avverte.replace("\n", " / "))
-    clic_icona(gc.processo.pid, "sinistro")
-    aspetta(gc.visibile, 5)
+    # L'avviso resta nel centro notifiche, e cliccandoci si torna dal programma appena installato
+    tasto_windows("N")
+    avviso = aspetta(lambda: nel_centro(f"{nome} è installato"), 8, dillo="l'avviso")
+    time.sleep(0.5)
+    foto("9-centro-notifiche")
+    segna("Windows dice che ha finito", avviso, avviso)
+    gc.vai("giochi", 0.5)
+    if avviso:
+        topo(*avviso, "giu", "su")
+        segna("cliccando l'avviso si torna dal programma", aspetta(lambda: gc.visibile() and g.evaluate("location.hash") == f"#/{casa}", 8), "davanti a tutte" if u32.GetForegroundWindow() == gc.h else "non è davanti")
+    else:
+        tasto_windows("N")
+        clic_icona(gc.processo.pid, "sinistro")
+        aspetta(gc.visibile, 5)
     time.sleep(1)
+    gc.vai(casa)
     fatto = aspetta(lambda: (x := stato())["siToglie"] and x["presenza"] == "presente" and x, 40, 1)
     segna("installato", fatto, fatto or stato())
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)
@@ -666,6 +701,7 @@ def togli(gc, riga, stato):
 
 
 with sync_playwright() as p:
+    disturba()
     solo = os.environ.get("GC_SOLO", "")
     for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, *(os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0").split()))) if solo in ("", n)]:
         try:

@@ -110,7 +110,13 @@ internal sealed class SistemaWindows : ISistema
 
     public void ApriCartella(string cartella) => Parti(new ProcessStartInfo("explorer.exe", $"\"{cartella}\""));
 
-    public void Mostra(string file) => Parti(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\""));
+    public void Mostra(string file)
+    {
+        if (!Win32.MostraFile(file))
+        {
+            throw new Problema("Windows non riesce ad aprire la cartella.");
+        }
+    }
 
     /// <summary>Le domande le può fare solo la finestra: ci pensa lei a dire come.</summary>
     public Func<string, string?> Chiedi { get; set; } = _ => null;

@@ -31,6 +31,7 @@ internal sealed class Finestra : Form
     private readonly Centro centro;
     private CoreWebView2Environment? ambiente;
     private Vassoio? vassoio;
+    private Notifiche? notifiche;
     private bool ridottaDaNoi;
     private bool eraGrande;
     private bool pronta;
@@ -53,7 +54,7 @@ internal sealed class Finestra : Form
         centro.PerLaFinestra += cosa => NellaFinestra(() => Fai(cosa));
         centro.Giochi.Acceso += id => NellaFinestra(() => GiocoAcceso(id));
         centro.Programmi.Avanza += lavoro => NellaFinestra(() => vassoio?.Racconta(lavoro));
-        centro.Avvisi.Arriva += avviso => NellaFinestra(() => vassoio?.Avvisa(avviso));
+        centro.Avvisi.Arriva += avviso => NellaFinestra(() => Avvisa(avviso));
     }
 
     /// <summary>Riporta la finestra davanti alle altre. Si può chiamare da qualunque thread.</summary>
@@ -104,13 +105,16 @@ internal sealed class Finestra : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        Riposa();
+        Riposa(WindowState == FormWindowState.Minimized);
     }
 
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        Riposa();
+        if (Visible)
+        {
+            Riposa(WindowState == FormWindowState.Minimized);
+        }
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -148,6 +152,7 @@ internal sealed class Finestra : Form
     {
         if (disposing)
         {
+            notifiche?.Dispose();
             vassoio?.Dispose();
             centro.Dispose();
             vista.Dispose();
@@ -220,6 +225,7 @@ internal sealed class Finestra : Form
         web.Navigate($"{Casa}index.html");
         centro.Comincia();
         vassoio = new Vassoio(centro, Disegno(16), Apri, Spegni);
+        notifiche = new Notifiche(Text, Disegno(64), diario);
     }
 
     private async void Ascolta(object? chi, CoreWebView2WebMessageReceivedEventArgs e)
@@ -306,6 +312,12 @@ internal sealed class Finestra : Form
             Win32.ShowWindow(Handle, Win32.SW_RESTORE);
         }
         Activate();
+        if (ActiveForm != this)
+        {
+            // Windows non sempre lascia prendere il posto a chi è davanti, ma farsi vedere sì
+            TopMost = true;
+            TopMost = false;
+        }
     }
 
     private void Apri(string pagina)
@@ -342,10 +354,21 @@ internal sealed class Finestra : Form
     {
         Posto.Ricorda(this);
         ridottaDaNoi = false;
+        // Prima la pagina e poi la finestra: a finestra già nascosta Edge non se ne accorge, e continua a far girare il trailer
+        Riposa(true);
         Hide();
         if (centro.Presentati())
         {
-            vassoio?.Avvisa(new Avviso("Resto qui, vicino all'orologio", "Con un clic sulla mia icona torno. Se non la vedi, sta dietro la freccina ^.", ""));
+            Avvisa(new Avviso("Resto qui, vicino all'orologio", "Con un clic sulla mia icona torno. Se non la vedi, sta dietro la freccina ^.", ""));
+        }
+    }
+
+    private void Avvisa(Avviso avviso)
+    {
+        void Clic() => NellaFinestra(() => Apri(avviso.Pagina));
+        if (notifiche?.Manda(avviso, Clic) != true)
+        {
+            vassoio?.Fumetto(avviso, Clic);
         }
     }
 
@@ -370,13 +393,12 @@ internal sealed class Finestra : Form
     private List<Lavoro> InCorso() => [.. centro.Programmi.Lavori().Where(l => l.InCorso)];
 
     /// <summary>Nascosta o ridotta non disegna, non riproduce trailer e guarda il disco più di rado: i giochi hanno bisogno del PC più di noi.</summary>
-    private void Riposa()
+    private void Riposa(bool via)
     {
         if (!pronta || Disposing || IsDisposed)
         {
             return;
         }
-        var via = !Visible || WindowState == FormWindowState.Minimized;
         vista.Visible = !via;
         centro.Giochi.Riposo = via;
         centro.Avvisi.Nascosta = via;
