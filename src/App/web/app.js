@@ -115,17 +115,23 @@ function conCalma(fai) {
     };
 }
 
-quando("giochi", conCalma(async () => {
-    stato.giochi = await chiedi("giochi");
-    notizia("giochi");
-}));
+const rileggi = {
+    giochi: conCalma(async () => {
+        stato.giochi = await chiedi("giochi");
+        notizia("giochi");
+    }),
+    programmi: conCalma(async () => {
+        mettiProgrammi(await chiedi("programmi"));
+        contaAggiornamenti();
+        disegnaLavori();
+        notizia("programmi");
+    }),
+};
 
-quando("programmi", conCalma(async () => {
-    mettiProgrammi(await chiedi("programmi"));
-    contaAggiornamenti();
-    disegnaLavori();
-    notizia("programmi");
-}));
+// Quello che cambia mentre la pagina si carica si rilegge dopo: altrimenti la prima risposta, già vecchia, coprirebbe quella nuova
+let caricata = false;
+const persi = new Set();
+Object.keys(rileggi).forEach(nome => quando(nome, () => caricata ? rileggi[nome]() : persi.add(nome)));
 
 quando("lavoro", lavoro => {
     const programma = stato.programmi.get(lavoro.id);
@@ -212,6 +218,8 @@ try {
     contaAggiornamenti();
     disegnaLavori();
     apri();
+    caricata = true;
+    persi.forEach(nome => rileggi[nome]());
 } catch (errore) {
     pagina.replaceChildren(el("div", { class: "dentro vuoto-pagina" }, el("h1", null, "Il motore non risponde"), el("p", null, errore.message),
         bottone("Riprova", () => location.reload(), { icona: "aggiorna" })));

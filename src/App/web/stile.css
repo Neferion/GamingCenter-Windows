@@ -373,6 +373,7 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 
 .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 40px 24px; padding-top: 14px; }
 .dentro:has(> .album) { max-width: none; }
+.album ~ .gruppo { margin-top: 48px; }
 .raccolta { display: block; text-align: left; border-radius: 6px; }
 .raccolta .pila { position: relative; display: block; aspect-ratio: 16 / 9; margin-bottom: 10px; isolation: isolate; }
 .raccolta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; background: var(--piano); transform-origin: 50% 0; transition: transform .18s; }

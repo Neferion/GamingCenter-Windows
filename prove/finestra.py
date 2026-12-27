@@ -158,8 +158,8 @@ def disturba():
 
 
 def menu_icona(gc):
-    """Apre il menu dell'icona, e dice dove sta sullo schermo."""
-    u32.SetCursorPos(1500, 900)
+    """Apre il menu dell'icona, e dice dove sta sullo schermo. Lontano dall'angolo, dove le notifiche lo coprirebbero."""
+    u32.SetCursorPos(1000, 700)
     clic_icona(gc.processo.pid, "destro")
     trovati = []
 
