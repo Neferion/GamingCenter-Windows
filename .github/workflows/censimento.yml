@@ -1,0 +1,30 @@
+name: Censimento dei programmi
+
+on:
+  workflow_dispatch:
+    inputs:
+      solo:
+        description: "Solo questi, separati da virgole. Vuoto = tutti"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  censimento:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installa e guarda il menu Start
+        shell: pwsh
+        run: ./prove/censimento.ps1 -Parte ${{ matrix.parte }} -Parti 3 -Solo "${{ inputs.solo }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: censimento-${{ matrix.parte }}
+          path: risultati/

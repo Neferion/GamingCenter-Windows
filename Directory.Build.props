@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NeutralLanguage>it-IT</NeutralLanguage>
+    <Version>0.1.0</Version>
+    <Product>Gaming Center</Product>
+    <Company>Neferion &amp; Claude AI</Company>
+    <Copyright>Fatto da Neferion &amp; Claude AI</Copyright>
+  </PropertyGroup>
+</Project>

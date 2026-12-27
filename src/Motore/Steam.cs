@@ -1,0 +1,277 @@
+using System.Globalization;
+
+namespace GamingCenter.Motore;
+
+public enum StatoGioco
+{
+    /// <summary>Nella libreria, ma non su questo PC.</summary>
+    Assente,
+    Pronto,
+    DaAggiornare,
+    InArrivo,
+    InPausa,
+}
+
+/// <summary>Un gioco che Steam ha su questo PC, letto dal suo appmanifest.</summary>
+public sealed record Installato(int Id, string Nome, StatoGioco Stato, double? Avanzamento, long Spazio, string Cartella, long Ultima);
+
+/// <summary>Quanto e quando si è giocato: minuti in tutto, minuti nelle ultime due settimane, ultima volta (secondi dal 1970).</summary>
+public sealed record Partite(int Minuti, int Recenti, long Ultima);
+
+/// <summary>Chi usa Steam su questo PC. Numero è la cartella in userdata.</summary>
+public sealed record Persona(uint Numero, string Nome);
+
+public enum Immagine
+{
+    Copertina,
+    Sfondo,
+    Logo,
+    Testata,
+}
+
+/// <summary>Quello che Steam scrive sul disco: librerie, giochi, partite e immagini. Si legge e basta.</summary>
+public sealed class Steam(string cartella)
+{
+    // Pezzi che Steam installa per conto suo, e che non sono giochi
+    private static readonly HashSet<int> NonGiochi = [228980, 250820, 1070560, 1391110, 1628350];
+
+    private const long ZeroDegliAccount = 76561197960265728;
+
+    private (long Quando, IReadOnlyDictionary<int, Partite> Cosa)? partiteLette;
+
+    public string Cartella { get; } = cartella;
+
+    public static bool CiSta(string? cartella) =>
+        !string.IsNullOrEmpty(cartella) && Directory.Exists(Path.Combine(cartella, "steamapps"));
+
+    /// <summary>Le cartelle steamapps, anche sugli altri dischi.</summary>
+    public IReadOnlyList<string> Librerie()
+    {
+        var trovate = new List<string> { Cartella };
+        var elenco = Vdf.DaFile(Path.Combine(Cartella, "steamapps", "libraryfolders.vdf"))?["libraryfolders"];
+        foreach (var voce in elenco?.Voci ?? [])
+        {
+            // Nelle versioni vecchie di Steam il percorso era direttamente il valore
+            if (int.TryParse(voce.Nome, out _) && (voce.Valore ?? voce.Testo("path")) is { Length: > 0 } percorso)
+            {
+                trovate.Add(percorso);
+            }
+        }
+        var confronto = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        return [.. trovate.Select(p => Path.Combine(Path.GetFullPath(p), "steamapps")).Distinct(confronto).Where(Directory.Exists)];
+    }
+
+    public IReadOnlyList<Installato> Installati()
+    {
+        var giochi = new Dictionary<int, Installato>();
+        foreach (var file in Manifesti())
+        {
+            if (LeggiManifesto(file) is { } gioco)
+            {
+                giochi[gioco.Id] = gioco;
+            }
+        }
+        return [.. giochi.Values];
+    }
+
+    /// <summary>Cambia quando cambia qualcosa nei giochi installati. Costa poco, si può chiedere spesso.</summary>
+    public string Impronta()
+    {
+        var somma = new HashCode();
+        foreach (var file in Manifesti())
+        {
+            somma.Add(file);
+            somma.Add(Ritocco(file));
+        }
+        return somma.ToHashCode().ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Chi sta usando Steam. Con Steam aperto si sa per certo, altrimenti è l'ultimo che è entrato.
+    /// </summary>
+    public Persona? Chi(uint adesso = 0)
+    {
+        var utenti = Vdf.DaFile(Path.Combine(Cartella, "config", "loginusers.vdf"))?["users"]?.Voci ?? [];
+        Vdf? scelto = null;
+        foreach (var utente in utenti)
+        {
+            if (adesso != 0 && NumeroDi(utente) == adesso)
+            {
+                scelto = utente;
+                break;
+            }
+            if (scelto is null || utente.Testo("MostRecent") == "1" ||
+                (scelto.Testo("MostRecent") != "1" && utente.Numero("Timestamp") > scelto.Numero("Timestamp")))
+            {
+                scelto = utente;
+            }
+        }
+        if (scelto is null)
+        {
+            return adesso == 0 ? null : new Persona(adesso, "");
+        }
+        return new Persona(NumeroDi(scelto), scelto.Testo("PersonaName"));
+    }
+
+    public IReadOnlyDictionary<int, Partite> Partite(Persona? persona)
+    {
+        if (persona is null)
+        {
+            return new Dictionary<int, Partite>();
+        }
+        var file = Path.Combine(Cartella, "userdata", persona.Numero.ToString(CultureInfo.InvariantCulture), "config", "localconfig.vdf");
+        var ritocco = Ritocco(file);
+        if (partiteLette is { } gia && gia.Quando == ritocco)
+        {
+            return gia.Cosa;
+        }
+        var partite = new Dictionary<int, Partite>();
+        var giochi = Vdf.DaFile(file)?.Scendi("UserLocalConfigStore", "Software", "Valve", "Steam", "apps");
+        foreach (var gioco in giochi?.Voci ?? [])
+        {
+            if (int.TryParse(gioco.Nome, out var id) && gioco.Valore is null)
+            {
+                partite[id] = new Partite((int)gioco.Numero("Playtime"), (int)gioco.Numero("Playtime2wks"), gioco.Numero("LastPlayed"));
+            }
+        }
+        if (partite.Count > 0)
+        {
+            partiteLette = (ritocco, partite);
+        }
+        return partite;
+    }
+
+    /// <summary>
+    /// I giochi della libreria che si riconoscono dal disco: quelli a cui si è giocato, e quelli di cui Steam
+    /// tiene già la copertina. Un elenco completo Steam lo dà solo con una chiave personale.
+    /// </summary>
+    public IReadOnlySet<int> InLibreria(Persona? persona)
+    {
+        var trovati = Partite(persona).Where(p => p.Value.Minuti > 0).Select(p => p.Key).ToHashSet();
+        try
+        {
+            foreach (var voce in Directory.EnumerateFileSystemEntries(CartellaImmagini))
+            {
+                // Una cartella per gioco, o nelle versioni vecchie un file che comincia con il numero
+                if (int.TryParse(Path.GetFileName(voce).Split('_')[0], out var id))
+                {
+                    trovati.Add(id);
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+        trovati.ExceptWith(NonGiochi);
+        return trovati;
+    }
+
+    /// <summary>L'immagine di un gioco che c'è già sul disco: prima quella scelta dalla persona, poi quella di Steam.</summary>
+    public string? Trova(Immagine quale, int id, Persona? persona, bool soloMia = false)
+    {
+        if (persona is not null)
+        {
+            var mie = Path.Combine(Cartella, "userdata", persona.Numero.ToString(CultureInfo.InvariantCulture), "config", "grid");
+            var nome = id + quale switch { Immagine.Copertina => "p", Immagine.Sfondo => "_hero", Immagine.Logo => "_logo", _ => "" };
+            foreach (var tipo in (string[])[".png", ".jpg", ".jpeg", ".webp"])
+            {
+                if (File.Exists(Path.Combine(mie, nome + tipo)))
+                {
+                    return Path.Combine(mie, nome + tipo);
+                }
+            }
+        }
+        if (soloMia)
+        {
+            return null;
+        }
+        string[] nomi = quale switch
+        {
+            Immagine.Copertina => ["library_600x900.jpg", "library_capsule.jpg"],
+            Immagine.Sfondo => ["library_hero.jpg"],
+            Immagine.Logo => ["logo.png", "library_logo.png"],
+            _ => ["library_header.jpg", "header.jpg"],
+        };
+        var sua = Path.Combine(CartellaImmagini, id.ToString(CultureInfo.InvariantCulture));
+        try
+        {
+            if (Directory.Exists(sua))
+            {
+                var file = Directory.EnumerateFiles(sua, "*", SearchOption.AllDirectories).ToList();
+                return nomi.Select(n => file.Find(f => Path.GetFileName(f).Equals(n, StringComparison.OrdinalIgnoreCase)))
+                    .FirstOrDefault(f => f is not null);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        return nomi.Select(n => Path.Combine(CartellaImmagini, $"{id}_{n}")).FirstOrDefault(File.Exists);
+    }
+
+    private string CartellaImmagini => Path.Combine(Cartella, "appcache", "librarycache");
+
+    private IEnumerable<string> Manifesti()
+    {
+        foreach (var libreria in Librerie())
+        {
+            string[] file;
+            try
+            {
+                file = Directory.GetFiles(libreria, "appmanifest_*.acf");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+            foreach (var f in file.Order(StringComparer.Ordinal))
+            {
+                yield return f;
+            }
+        }
+    }
+
+    private static Installato? LeggiManifesto(string file)
+    {
+        var campi = Vdf.DaFile(file)?["AppState"];
+        var id = (int)(campi?.Numero("appid") ?? 0);
+        if (campi is null || id <= 0 || NonGiochi.Contains(id))
+        {
+            return null;
+        }
+        var stato = Stato(campi.Numero("StateFlags"));
+        double? avanzamento = null;
+        if (stato is StatoGioco.InArrivo or StatoGioco.InPausa && campi.Numero("BytesToDownload") is > 0 and var tutti)
+        {
+            avanzamento = Math.Clamp((double)campi.Numero("BytesDownloaded") / tutti, 0, 1);
+        }
+        var nome = campi.Testo("name") is { Length: > 0 } scritto ? scritto : $"Gioco {id}";
+        var dove = Path.Combine(Path.GetDirectoryName(file)!, "common", campi.Testo("installdir"));
+        return new Installato(id, nome, stato, avanzamento, campi.Numero("SizeOnDisk"), dove, campi.Numero("LastPlayed"));
+    }
+
+    /// <summary>StateFlags è una somma: 2 serve un aggiornamento, 4 installato, 512 in pausa, 1024 lavoro in corso.</summary>
+    public static StatoGioco Stato(long somma) => somma switch
+    {
+        _ when (somma & 512) != 0 => StatoGioco.InPausa,
+        _ when (somma & 1024) != 0 => StatoGioco.InArrivo,
+        _ when (somma & 6) == 6 => StatoGioco.DaAggiornare,
+        _ when (somma & 4) != 0 => StatoGioco.Pronto,
+        _ => StatoGioco.InArrivo,
+    };
+
+    private static uint NumeroDi(Vdf utente) =>
+        long.TryParse(utente.Nome, out var lungo) && lungo > ZeroDegliAccount ? (uint)(lungo - ZeroDegliAccount) : 0;
+
+    private static long Ritocco(string file)
+    {
+        try
+        {
+            return File.GetLastWriteTimeUtc(file).Ticks;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+}
