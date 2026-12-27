@@ -133,11 +133,11 @@ def tasto_windows(lettera):
         u32.keybd_event(codice, 0, come, 0)
 
 
-def nel_centro(testo, **quali):
+def nel_centro(testo):
     """Qualcosa nel centro notifiche, già aperto: il centro del pezzo che comincia così."""
     for w in Desktop(backend="uia").windows():
         if w.element_info.name == "Notification Center":
-            for e in w.descendants(**quali):
+            for e in w.descendants():
                 if e.element_info.name.startswith(testo) and e.rectangle().width() > 0:
                     punto = e.rectangle().mid_point()
                     return punto.x, punto.y
@@ -148,10 +148,10 @@ def disturba():
     """Le macchine di GitHub nascono in «Non disturbare», un PC di casa no: lì gli avvisi si vedono arrivare."""
     tasto_windows("N")
     time.sleep(3)
-    punto = aspetta(lambda: nel_centro("Do not disturb", control_type="Button"), 5, dillo="non disturbare")
-    if punto:
-        topo(*punto, "giu", "su")
-        time.sleep(1)
+    # Il centro notifiche si apre con il fuoco già su quel pulsante
+    for come in (0, 2):
+        u32.keybd_event(0x20, 0, come, 0)
+    time.sleep(1)
     foto("0-centro-notifiche")
     tasto_windows("N")
     time.sleep(1)
@@ -642,7 +642,18 @@ def programmi(p, quale, numero="", vecchia=""):
         gc.vai("aggiornamenti")
         foto("8-da-aggiornare")
         riga.locator("button", has_text="Aggiorna").first.click()
-        time.sleep(1)
+        aspetta(lambda: not fermo(stato), 10, 0.1)
+        # Anche dal menu dell'icona: se sta lavorando torna e lo dice, invece di fermarsi a metà
+        g.click("#finestra [data-cosa=chiudi]")
+        aspetta(gc.domanda, 5)
+        gc.rispondi("sfondo")
+        aspetta(lambda: not gc.visibile(), 5)
+        x, y, larga, alta = menu_icona(gc)
+        foto("8-menu")
+        topo(x + larga / 2, y + alta - 20, "giu", "su")
+        avverte = aspetta(gc.domanda, 5) and g.inner_text("#saluto")
+        segna("dal menu dell'icona non si ferma un'installazione senza dirlo", avverte and nome in avverte and gc.visibile())
+        gc.rispondi("resta")
         aspetta(lambda: fermo(stato), 420, 1)
         fatto = aspetta(lambda: (x := stato())["presenza"] == "presente" and x.get("versione") != s["versione"] and x, 40, 1)
         segna("aggiornato", fatto, fatto or stato())
