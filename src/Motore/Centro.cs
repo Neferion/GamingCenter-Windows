@@ -29,7 +29,7 @@ public sealed class Centro : IDisposable
     private readonly HttpClient rete;
     private readonly Dictionary<string, Func<JsonNode?, Task<object?>>> comandi;
 
-    public Centro(string cartella, ISistema sistema, IWinget winget, HttpClient? rete = null)
+    public Centro(string cartella, ISistema sistema, IWinget winget, HttpClient? rete = null, string anthropic = Assistente.Anthropic)
     {
         (this.cartella, this.sistema) = (cartella, sistema);
         this.rete = rete ?? CreaRete();
@@ -40,10 +40,12 @@ public sealed class Centro : IDisposable
         Giochi = new Giochi(sistema, Negozio, Diario);
         Programmi = new Programmi(Catalogo, winget, sistema, Diario);
         Figure = new Figure(Giochi, Programmi, Catalogo, sistema, this.rete, cartella);
+        Assistente = new Assistente(this.rete, sistema, Giochi, Programmi, Catalogo, Negozio, Diario, cartella, anthropic);
         Giochi.Cambiati += () => Avvisa("giochi");
         Giochi.Acceso += id => Avvisa("acceso", id);
         Programmi.Cambiati += () => Avvisa("programmi");
         Programmi.Avanza += lavoro => Avvisa("lavoro", lavoro);
+        Assistente.Dice += cosa => Avvisa("ia", cosa);
         comandi = Comandi();
     }
 
@@ -58,6 +60,7 @@ public sealed class Centro : IDisposable
     public Giochi Giochi { get; }
     public Programmi Programmi { get; }
     public Figure Figure { get; }
+    public Assistente Assistente { get; }
     public Diario Diario { get; }
     public Impostazioni Scelte { get; private set; }
 
@@ -163,6 +166,23 @@ public sealed class Centro : IDisposable
         ["programma.apri"] = d => Fatto(() => Programmi.Apri(Parola(d, "id"))),
         ["programma.sito"] = d => Fatto(() => Sito(Parola(d, "id"))),
         ["programmi.aggiorna"] = _ => Subito(Programmi.AggiornaTutti()),
+
+        ["ia"] = _ => Subito(new { chiave = Assistente.HaChiave }),
+        ["ia.chiave"] = async d =>
+        {
+            await Assistente.Ricorda(Parola(d, "chiave"));
+            return null;
+        },
+        ["ia.scorda"] = _ => Fatto(Assistente.Scorda),
+        ["ia.chiedi"] = d =>
+        {
+            var testo = Parola(d, "testo").Trim();
+            _ = testo.Length is > 0 and <= 4000 ? Task.Run(() => Assistente.Chiedi(testo)) : throw new Problema("La domanda è vuota, o troppo lunga.");
+            return Subito(null);
+        },
+        ["ia.ferma"] = _ => Fatto(Assistente.Ferma),
+        ["ia.ricomincia"] = _ => Fatto(Assistente.Ricomincia),
+        ["ia.console"] = _ => Fatto(() => sistema.Apri("https://platform.claude.com/settings/keys")),
 
         ["scelte"] = d => Subito(Scegli(d)),
         ["diario"] = _ => Fatto(() => sistema.ApriCartella(cartella)),

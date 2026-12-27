@@ -12,7 +12,8 @@ var pagine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.
 var catalogo = Catalogo.Carica();
 var sistema = new SistemaFinto(steam, catalogo);
 var winget = new WingetFinto(sistema, catalogo);
-using var centro = new Centro(Environment.GetEnvironmentVariable("GC_CARTELLA") ?? Path.Combine(Path.GetTempPath(), "gc-banco"), sistema, winget);
+using var centro = new Centro(Environment.GetEnvironmentVariable("GC_CARTELLA") ?? Path.Combine(Path.GetTempPath(), "gc-banco"), sistema, winget,
+    anthropic: Environment.GetEnvironmentVariable("GC_ANTHROPIC") ?? $"http://127.0.0.1:{porta}/finto");
 
 var fili = WebApplication.CreateBuilder();
 fili.Logging.ClearProviders();
@@ -47,6 +48,7 @@ app.MapPost("/finto/gioco/{id:int}", (int id) => { sistema.GiocoAcceso = id; });
 app.MapPost("/finto/steam", (string? dove) => { sistema.CartellaSteam = dove; });
 app.MapPost("/finto/winget", (string? guasto) => { winget.Guasto = guasto; });
 app.MapGet("/finto/aperti", () => sistema.Aperti);
+ClaudeFinto.Metti(app);
 
 app.Map("/banco", async contesto =>
 {

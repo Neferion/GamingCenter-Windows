@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using GamingCenter.Motore;
 using Microsoft.Win32;
 
@@ -107,6 +108,10 @@ internal sealed class SistemaWindows : ISistema
     }
 
     public void ApriCartella(string cartella) => Parti(new ProcessStartInfo("explorer.exe", $"\"{cartella}\""));
+
+    public byte[] Cifra(byte[] dati) => ProtectedData.Protect(dati, null, DataProtectionScope.CurrentUser);
+
+    public byte[] Decifra(byte[] dati) => ProtectedData.Unprotect(dati, null, DataProtectionScope.CurrentUser);
 
     private static void Parti(ProcessStartInfo cosa)
     {

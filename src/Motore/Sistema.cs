@@ -49,6 +49,11 @@ public interface ISistema
     void Apri(string indirizzo);
 
     void ApriCartella(string cartella);
+
+    /// <summary>Cifra per questo utente di Windows: su un altro PC, o per un altro utente, non si legge.</summary>
+    byte[] Cifra(byte[] dati);
+
+    byte[] Decifra(byte[] dati);
 }
 
 public enum Fase

@@ -145,10 +145,11 @@
     {
       "id": "ia",
       "titolo": "Assistenti IA",
-      "testo": "Le app ufficiali, ognuna con il suo account. Quello che scrivi va sui server di chi le fa.",
+      "testo": "Claude qui dentro, che conosce i tuoi giochi, e le app ufficiali.",
       "gruppi": [
         {
-          "titolo": "Le app",
+          "titolo": "Le app ufficiali",
+          "testo": "Ognuna con il suo account. Quello che scrivi va sui server di chi le fa.",
           "programmi": [
             { "id": "claude", "nome": "Claude", "testo": "L'assistente di Anthropic, con Claude Code.", "winget": "Anthropic.Claude", "avvio": ["Claude"], "cerca": "anthropic ai ia intelligenza artificiale assistente chat code", "sito": "https://claude.com/download", "logo": "https://claude.ai/apple-touch-icon.png" },
             { "id": "chatgpt", "nome": "ChatGPT", "testo": "L'assistente di OpenAI, con Codex.", "winget": "OpenAI.ChatGPT", "avvio": ["ChatGPT"], "cerca": "openai gpt codex ai ia intelligenza artificiale assistente chat", "sito": "https://chatgpt.com/download", "logo": "https://openai.com/apple-icon.png" },

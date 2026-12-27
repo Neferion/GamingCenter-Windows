@@ -44,6 +44,10 @@ public sealed class SistemaFinto(string? steam, Catalogo catalogo) : ISistema
 
     public void ApriCartella(string cartella) => Segna($"cartella {cartella}");
 
+    public byte[] Cifra(byte[] dati) => [.. dati.Select(b => (byte)(b ^ 0x5a))];
+
+    public byte[] Decifra(byte[] dati) => Cifra(dati);
+
     private void Segna(string cosa)
     {
         Aperti.Add(cosa);

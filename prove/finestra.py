@@ -78,8 +78,7 @@ class Programma:
     """Il Gaming Center aperto, con la pagina a portata di mano."""
 
     def __init__(self, p, cartella, steam=None):
-        ambiente = dict(os.environ, GC_CARTELLA=str(cartella),
-                        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={PORTA} --autoplay-policy=no-user-gesture-required")
+        ambiente = dict(os.environ, GC_CARTELLA=str(cartella), GC_EDGE=f"--remote-debugging-port={PORTA}")
         if steam:
             ambiente["GC_STEAM"] = str(steam)
         self.cartella = Path(cartella)

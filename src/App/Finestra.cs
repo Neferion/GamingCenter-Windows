@@ -159,7 +159,8 @@ internal sealed class Finestra : Form
 
     private async Task Prepara()
     {
-        var opzioni = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required", "it-IT");
+        // GC_EDGE serve alle prove, per collegarsi alla pagina da fuori
+        var opzioni = new CoreWebView2EnvironmentOptions($"--autoplay-policy=no-user-gesture-required {Environment.GetEnvironmentVariable("GC_EDGE")}".Trim(), "it-IT");
         ambiente = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Cartella, "edge"), opzioni);
         await vista.EnsureCoreWebView2Async(ambiente);
         var web = vista.CoreWebView2;

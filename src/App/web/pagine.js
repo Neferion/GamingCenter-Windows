@@ -2,6 +2,7 @@
 
 import { chiedi } from "./ponte.js";
 import { barra, bottone, conta, data, dataIntera, el, figura, maiuscola, menu, ore, quandoFu, segno, spazio } from "./pezzi.js";
+import { claude } from "./claude.js";
 import { Palco } from "./palco.js";
 import { apriCinema, pellicola } from "./cinema.js";
 import { avvisa, calma, chiediConferma, prova, stato, trovaGioco, vai, vecchi } from "./stato.js";
@@ -523,7 +524,7 @@ export function sezione(id) {
         righe(corpo);
     };
     aggiorna();
-    return { nodo: el("div", { class: "dentro" }, titolo(nome, testo), guaio, corpo), notizie: { programmi: aggiorna, lavoro: () => righe(corpo) } };
+    return { nodo: el("div", { class: "dentro" }, titolo(nome, testo), id === "ia" && claude(), guaio, corpo), notizie: { programmi: aggiorna, lavoro: () => righe(corpo) } };
 }
 
 // --- Aggiornamenti ------------------------------------------------------------------------------------------------
