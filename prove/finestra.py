@@ -2,7 +2,8 @@
 
     python prove/finestra.py GamingCenter.exe [CARTELLA DEI RISULTATI]
 
-Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona.
+Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona. L'exe sta da solo
+in una cartella vuota e si apre senza diritti di amministratore, come quando qualcuno lo scarica e ci fa doppio clic.
 """
 import ctypes
 import json
@@ -17,8 +18,12 @@ from pathlib import Path
 from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
 
+from persona import Persona
+
 QUI = Path(__file__).parent
-EXE = Path(sys.argv[1]).resolve()
+CASA = Path(os.environ["TEMP"]) / f"gc-prove-{int(time.time())}"
+(CASA / "Download").mkdir(parents=True)
+EXE = Path(shutil.copy(sys.argv[1], CASA / "Download"))
 USCITA = Path(sys.argv[2] if len(sys.argv) > 2 else "risultati").resolve()
 USCITA.mkdir(parents=True, exist_ok=True)
 PORTA = 9333
@@ -91,7 +96,7 @@ class Programma:
         self.cartella = Path(cartella)
         self.ambiente = ambiente
         inizio = time.time()
-        self.processo = subprocess.Popen([str(EXE)], env=ambiente)
+        self.processo = Persona([str(EXE)], ambiente)
         self.h = aspetta(lambda: finestra(self.processo.pid), 60)
         self.errori = []
         self.browser, self.pagina = aspetta(lambda: self.collega(p), 60, 0.5, "non mi collego alla finestra")
@@ -122,7 +127,7 @@ class Programma:
         try:
             self.processo.wait(20)
             uscito = True
-        except subprocess.TimeoutExpired:
+        except TimeoutError:
             self.processo.kill()
             uscito = False
         try:
@@ -239,7 +244,7 @@ def con_i_giochi(p):
     segna("se era a tutto schermo, dopo il gioco torna a tutto schermo", fatta and u32.IsZoomed(gc.h), riquadro(gc.h))
     g.click("#finestra [data-cosa=riduci]")
     aspetta(lambda: u32.IsIconic(gc.h), 5)
-    secondo = subprocess.Popen([str(EXE)], env=gc.ambiente)
+    secondo = Persona([str(EXE)], gc.ambiente)
     aspetta(lambda: not u32.IsIconic(gc.h), 15)
     time.sleep(1)
     segna("aprirlo due volte riporta avanti la prima finestra", secondo.poll() == 0 and u32.IsZoomed(gc.h) and u32.GetForegroundWindow() == gc.h)
@@ -263,7 +268,7 @@ def con_i_giochi(p):
 
 def programmi(p, quale, numero="", vecchia=""):
     print(f"\n== Un PC senza Steam, e winget al lavoro su «{quale}»")
-    base = Path(os.environ.get("RUNNER_TEMP", os.environ["TEMP"])) / "gc-nuovo"
+    base = CASA / "gc-nuovo"
     shutil.rmtree(base, ignore_errors=True)
     subprocess.run(["reg", "delete", r"HKCU\Software\Valve", "/f"], capture_output=True)
     if vecchia:

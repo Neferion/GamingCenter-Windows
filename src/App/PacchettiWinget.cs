@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using GamingCenter.Motore;
 using Microsoft.Management.Deployment;
 using Windows.Foundation;
@@ -7,13 +6,16 @@ namespace GamingCenter.App;
 
 /// <summary>
 /// Winget, usato dalla sua interfaccia per i programmi e non dal prompt: niente testo da interpretare, quindi funziona
-/// uguale con Windows in qualunque lingua, e dice a che punto è mentre scarica.
+/// uguale con Windows in qualunque lingua, e dice a che punto è mentre scarica. Il motore è quello di Microsoft ma sta
+/// dentro questo programma (vedi App.csproj), quindi non importa se su Windows winget c'è, è vecchio o è rotto.
 /// </summary>
 internal sealed class PacchettiWinget(Diario diario) : IWinget
 {
     // Mentre installa si può leggere: chi aspetta un download non deve fermare il resto
     private readonly SemaphoreSlim letture = new(1, 1);
     private readonly SemaphoreSlim lavori = new(1, 1);
+    private readonly Lock presentato = new();
+    private bool fatto;
     private PackageManager? gestore;
 
     public async Task<IReadOnlyDictionary<string, Pacchetto>> Stato(IReadOnlyCollection<string> numeri, CancellationToken stop) =>
@@ -84,8 +86,22 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
 
     // --- Dentro ---
 
-    /// <summary>Se il processo di winget si è chiuso, quello vecchio non vale più: dopo un errore se ne fa uno nuovo.</summary>
-    private PackageManager Gestore() => gestore ??= new PackageManager();
+    /// <summary>Dopo un errore se ne fa uno nuovo.</summary>
+    private PackageManager Gestore()
+    {
+        lock (presentato)
+        {
+            if (gestore is null && !fatto)
+            {
+                // Si dice una volta sola, prima di tutto il resto: chi siamo, e che il nostro catalogo sta in una cartella nostra
+                var modi = new PackageManagerSettings();
+                modi.SetCallerIdentifier("GamingCenter");
+                modi.SetStateIdentifier("GamingCenter");
+                fatto = true;
+            }
+            return gestore ??= new PackageManager();
+        }
+    }
 
     private async Task<CatalogPackage> Uno(PackageManager gestore, string numero, CancellationToken stop) =>
         (await Cerca(gestore, [numero], stop)).FirstOrDefault() ?? throw new Problema("Winget non trova più questo programma. Prendilo dal suo sito.");
@@ -128,7 +144,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         return await lavoro.AsTask(stop);
     }
 
-    /// <summary>Winget sta in un processo a parte, che può mancare, essere vecchio o chiudersi: qui gli errori diventano parole.</summary>
+    /// <summary>Quello che va storto diventa una frase. La causa, con il suo codice, resta nel diario.</summary>
     private async Task<T> Proteggi<T>(SemaphoreSlim turno, Func<Task<T>> cosa)
     {
         await turno.WaitAsync();
@@ -136,12 +152,12 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         {
             return await cosa();
         }
-        catch (Exception e) when (e is COMException or InvalidCastException or TypeInitializationException or FileNotFoundException or NotImplementedException)
+        catch (Exception e) when (e is not (Problema or OperationCanceledException))
         {
             gestore = null;
-            throw new Problema((uint)e.HResult is 0x80040154 or 0x80070002 or 0x8007007E
-                ? "Su questo PC manca winget. Arriva con «Programma di installazione app», gratis nel Microsoft Store: installalo e riprova."
-                : $"Winget non risponde (0x{e.HResult:X8}). Aggiorna «Programma di installazione app» dal Microsoft Store e riprova.", e);
+            throw new Problema((uint)e.HResult is 0x8A15003A
+                ? "Le regole di chi gestisce questo PC non permettono di usare winget."
+                : $"Winget si è fermato con l'errore 0x{e.HResult:X8}. Riprova. Se succede ancora, i dettagli sono nel diario: lo apri da Impostazioni.", e);
         }
         finally
         {

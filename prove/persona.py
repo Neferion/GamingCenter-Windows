@@ -1,6 +1,7 @@
-"""Apre un programma come lo apre una persona: senza i diritti di amministratore.
+"""Apre un programma come lo apre una persona: con un doppio clic, senza i diritti di amministratore.
 
-Sulle macchine di GitHub tutto gira da amministratore, e certe cose lì funzionano e su un PC di casa no.
+Sulle macchine di GitHub tutto gira da amministratore, e certe cose lì funzionano e su un PC di casa no. Il desktop però è di una
+persona normale, quindi si prende in prestito il gettone di explorer.
 """
 import ctypes
 import os
@@ -8,11 +9,8 @@ from ctypes import wintypes
 
 a = ctypes.WinDLL("advapi32", use_last_error=True)
 k = ctypes.WinDLL("kernel32", use_last_error=True)
+u = ctypes.WinDLL("user32", use_last_error=True)
 P, D, H, B = ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE, wintypes.BOOL
-
-
-class Sid(ctypes.Structure):
-    _fields_ = [("sid", P), ("attributi", D)]
 
 
 class Avvio(ctypes.Structure):
@@ -24,49 +22,38 @@ class Nato(ctypes.Structure):
     _fields_ = [("processo", H), ("filo", H), ("pid", D), ("tid", D)]
 
 
-for libreria, nome, *tipi in (
-    (k, "GetCurrentProcess"), (k, "WaitForSingleObject", H, D), (k, "GetExitCodeProcess", H, P), (k, "TerminateProcess", H, D), (k, "CloseHandle", H),
-    (a, "OpenProcessToken", H, D, P), (a, "CreateRestrictedToken", H, D, D, P, D, P, D, P, P), (a, "GetTokenInformation", H, D, P, D, P),
-    (a, "SetTokenInformation", H, D, P, D), (a, "ConvertStringSidToSidW", wintypes.LPCWSTR, P), (a, "ConvertSidToStringSidW", P, P), (a, "GetLengthSid", P),
-    (a, "ConvertStringSecurityDescriptorToSecurityDescriptorW", wintypes.LPCWSTR, D, P, P), (a, "GetSecurityDescriptorDacl", P, P, P, P),
-    (a, "CreateProcessAsUserW", H, wintypes.LPCWSTR, wintypes.LPWSTR, P, P, B, D, P, wintypes.LPCWSTR, P, P),
+for libreria, nome, torna, *tipi in (
+    (u, "GetShellWindow", H), (u, "GetWindowThreadProcessId", D, H, P),
+    (k, "OpenProcess", H, D, B, D), (k, "WaitForSingleObject", D, H, D), (k, "GetExitCodeProcess", B, H, P), (k, "TerminateProcess", B, H, D), (k, "CloseHandle", B, H),
+    (a, "OpenProcessToken", B, H, D, P), (a, "DuplicateTokenEx", B, H, D, P, D, D, P),
+    (a, "CreateProcessWithTokenW", B, H, D, wintypes.LPCWSTR, wintypes.LPWSTR, D, P, wintypes.LPCWSTR, P, P),
 ):
-    getattr(libreria, nome).argtypes = tipi
-    getattr(libreria, nome).restype = H if nome == "GetCurrentProcess" else D if nome in ("WaitForSingleObject", "GetLengthSid") else B
+    getattr(libreria, nome).argtypes, getattr(libreria, nome).restype = tipi, torna
 
 
 def bene(esito):
     if not esito:
         raise ctypes.WinError(ctypes.get_last_error())
+    return esito
 
 
 class Persona:
     """Quel poco di subprocess.Popen che serve qui."""
 
     def __init__(self, comando, ambiente=None, cartella=None):
-        mio, suo, sid, chi = H(), H(), P(), ctypes.create_string_buffer(256)
-        bene(a.OpenProcessToken(k.GetCurrentProcess(), 0x2 | 0x1 | 0x8 | 0x80 | 0x100, ctypes.byref(mio)))
-        # 4 è LUA_TOKEN: lo stesso gettone ridotto che Windows dà a chi apre un programma senza «Esegui come amministratore»
-        bene(a.CreateRestrictedToken(mio, 4, 0, None, 0, None, 0, None, ctypes.byref(suo)))
-        bene(a.ConvertStringSidToSidW("S-1-16-8192", ctypes.byref(sid)))
-        bene(a.SetTokenInformation(suo, 25, ctypes.byref(Sid(sid, 0x20)), ctypes.sizeof(Sid) + a.GetLengthSid(sid)))
-        # Quello che crea dev'essere suo, non degli amministratori, altrimenti non lo può riaprire
-        bene(a.GetTokenInformation(suo, 1, chi, 256, ctypes.byref(D())))
-        utente, testo = Sid.from_buffer(chi).sid, wintypes.LPWSTR()
-        bene(a.SetTokenInformation(suo, 4, ctypes.byref(P(utente)), ctypes.sizeof(P)))
-        bene(a.ConvertSidToStringSidW(utente, ctypes.byref(testo)))
-        descrizione, elenco = P(), P()
-        bene(a.ConvertStringSecurityDescriptorToSecurityDescriptorW(f"D:(A;;GA;;;SY)(A;;GA;;;{testo.value})", 1, ctypes.byref(descrizione), None))
-        bene(a.GetSecurityDescriptorDacl(descrizione, ctypes.byref(B()), ctypes.byref(elenco), ctypes.byref(B())))
-        bene(a.SetTokenInformation(suo, 6, ctypes.byref(P(elenco.value)), ctypes.sizeof(P)))
-
+        pid, suo, copia = D(), H(), H()
+        u.GetWindowThreadProcessId(bene(u.GetShellWindow()), ctypes.byref(pid))
+        explorer = bene(k.OpenProcess(0x1000, False, pid.value))
+        bene(a.OpenProcessToken(explorer, 0x2 | 0x8, ctypes.byref(suo)))
+        bene(a.DuplicateTokenEx(suo, 0x1 | 0x2 | 0x8 | 0x80 | 0x100, None, 2, 1, ctypes.byref(copia)))
         blocco = "".join(f"{n}={v}\0" for n, v in sorted((ambiente or os.environ).items(), key=lambda x: x[0].upper())) + "\0"
         avvio, nato = Avvio(cb=ctypes.sizeof(Avvio), desktop="winsta0\\default"), Nato()
         riga = ctypes.create_unicode_buffer(" ".join(f'"{c}"' for c in comando))
-        bene(a.CreateProcessAsUserW(suo, None, riga, None, None, False, 0x400, ctypes.create_unicode_buffer(blocco), str(cartella) if cartella else None,
-                                    ctypes.byref(avvio), ctypes.byref(nato)))
+        bene(a.CreateProcessWithTokenW(copia, 0, None, riga, 0x400, ctypes.create_unicode_buffer(blocco), str(cartella) if cartella else None,
+                                       ctypes.byref(avvio), ctypes.byref(nato)))
         self.pid, self.processo = nato.pid, nato.processo
-        k.CloseHandle(nato.filo)
+        for h in (nato.filo, copia, suo, explorer):
+            k.CloseHandle(h)
 
     def poll(self):
         codice = D()

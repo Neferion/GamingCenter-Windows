@@ -29,8 +29,31 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <PackageReference Include="Microsoft.WindowsPackageManager.ComInterop" Version="1.29.380" />
+    <PackageReference Include="Microsoft.WindowsPackageManager.InProcCom" Version="1.29.380" GeneratePathProperty="true" IncludeAssets="none" NoWarn="NU1701" />
     <ProjectReference Include="../Motore/Motore.csproj" />
   </ItemGroup>
+
+  <!--
+    Il motore di winget viaggia qui dentro, quello ufficiale di Microsoft. Quello di Windows risponde solo a chi ha un file .winmd accanto
+    all'exe, altrimenti dà 0x80073D54, e su un PC appena formattato spesso non c'è ancora. La prima libreria è la porta, la seconda il motore.
+  -->
+  <PropertyGroup>
+    <MicrosoftManagementDeployment-FactoryLinkage>none</MicrosoftManagementDeployment-FactoryLinkage>
+    <MicrosoftManagementDeployment-OutputWinMD>false</MicrosoftManagementDeployment-OutputWinMD>
+    <Winget>$(PkgMicrosoft_WindowsPackageManager_InProcCom)/runtimes/$(RuntimeIdentifier)/native</Winget>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(Winget)/Microsoft.Management.Deployment.InProc.dll" Link="Microsoft.Management.Deployment.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Winget)/WindowsPackageManager.dll" Link="WindowsPackageManager.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Il programma si dà in giro da solo: se dalla pubblicazione esce un altro file, manca qualcosa dentro l'exe -->
+  <Target Name="UnFileSolo" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <Avanzo Include="$(PublishDir)**/*" Exclude="$(PublishDir)$(AssemblyName).exe" />
+    </ItemGroup>
+    <Error Condition="'@(Avanzo)' != ''" Text="Accanto all'exe è rimasto: @(Avanzo)" />
+  </Target>
 
   <!-- WebView2 si porta dietro anche il pezzo per WPF, che qui non serve -->
   <Target Name="SenzaWpf" BeforeTargets="ResolveAssemblyReferences">

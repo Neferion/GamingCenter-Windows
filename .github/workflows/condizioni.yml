@@ -1,7 +1,11 @@
-name: Winget in condizioni diverse
+name: Su un PC senza winget
 
 on:
   workflow_dispatch:
+    inputs:
+      programma:
+        description: Il programma del catalogo da installare e togliere
+        default: moonlight
 
 permissions:
   contents: read
@@ -9,7 +13,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
     steps:
@@ -18,30 +22,25 @@ jobs:
       - name: Un file solo
         run: dotnet publish src/App -c Release -o consegna -v q --nologo
 
-      - name: Com'è questo Windows
+      - name: Toglie winget, come su certi PC appena formattati
         shell: pwsh
         run: |
-          Get-ChildItem consegna | Format-Table Name, Length
-          winget --version
-          Get-AppxPackage Microsoft.DesktopAppInstaller | Format-List Name, Version
-          (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA
+          Get-AppxPackage Microsoft.DesktopAppInstaller | Remove-AppxPackage
+          if (Get-AppxPackage Microsoft.DesktopAppInstaller) { throw 'C''è ancora' }
+          if (Get-Command winget -ErrorAction SilentlyContinue) { 'Resta un comando winget: ' + (Get-Command winget).Source } else { 'Il comando winget non c''è più' }
 
-      - name: Con il winget che c'è
+      - name: Il programma vero installa lo stesso
         shell: pwsh
+        env:
+          GC_PROGRAMMA: ${{ inputs.programma }}
+          GC_SOLO: programmi
         run: |
-          $winmd = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowspackagemanager.cominterop\*\lib\uap10.0\*.winmd" | Select-Object -Last 1
-          python prove/condizioni.py consegna $winmd.FullName
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Lo schermo resta com'è: $_" }
+          pip install --quiet playwright pillow
+          python prove/finestra.py consegna/GamingCenter.exe risultati
 
-      - name: Con l'ultimo winget
-        shell: pwsh
-        run: |
-          $ProgressPreference = 'SilentlyContinue'
-          $da = 'https://github.com/microsoft/winget-cli/releases/latest/download'
-          Invoke-WebRequest "$da/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -OutFile $env:TEMP\ai.msixbundle
-          Invoke-WebRequest "$da/DesktopAppInstaller_Dependencies.zip" -OutFile $env:TEMP\dip.zip
-          Expand-Archive $env:TEMP\dip.zip $env:TEMP\dip -Force
-          Add-AppxPackage -Path $env:TEMP\ai.msixbundle -DependencyPath (Get-ChildItem $env:TEMP\dip\x64\*.appx).FullName -ForceApplicationShutdown
-          Get-AppxPackage Microsoft.DesktopAppInstaller | Format-List Name, Version
-          winget --version
-          $winmd = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windowspackagemanager.cominterop\*\lib\uap10.0\*.winmd" | Select-Object -Last 1
-          python prove/condizioni.py consegna $winmd.FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: risultati
+          path: risultati/
