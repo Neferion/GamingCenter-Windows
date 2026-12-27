@@ -35,6 +35,9 @@ public sealed record Lavoro(string Id, string Nome, Cosa Cosa, Fase Fase)
 
 public sealed record StatoProgramma(string Id, Presenza Presenza, bool SiApre)
 {
+    /// <summary>Winget lo conosce, quindi sa anche disinstallarlo.</summary>
+    public bool SiToglie { get; init; }
+
     public string? Versione { get; init; }
     public string? Ultima { get; init; }
     public Lavoro? Lavoro { get; init; }
@@ -46,6 +49,9 @@ public sealed record StatoProgramma(string Id, Presenza Presenza, bool SiApre)
 /// </summary>
 public sealed class Programmi : IDisposable
 {
+    /// <summary>Quanto si aspetta un programma di installazione che finisce per conto suo.</summary>
+    private static readonly TimeSpan Pazienza = TimeSpan.FromMinutes(1);
+
     private readonly Catalogo catalogo;
     private readonly IWinget winget;
     private readonly ISistema sistema;
@@ -56,7 +62,7 @@ public sealed class Programmi : IDisposable
     private readonly Dictionary<string, CancellationTokenSource> freni = [];
     private readonly Channel<string> fila = Channel.CreateUnbounded<string>();
     private readonly CancellationTokenSource chiusura = new();
-    private IReadOnlyDictionary<string, Pacchetto> pacchetti = new Dictionary<string, Pacchetto>();
+    private readonly Dictionary<string, Pacchetto> pacchetti = [];
     private IReadOnlyList<VoceMenu> menu = [];
     private string? guaio;
     private bool controllato;
@@ -110,7 +116,10 @@ public sealed class Programmi : IDisposable
         }
     }
 
-    /// <summary>Rilegge il menu Start, che è veloce, e poi chiede a winget versioni e aggiornamenti.</summary>
+    /// <summary>
+    /// Rilegge il menu Start, che è veloce, e poi chiede a winget versioni e aggiornamenti. Winget ci mette qualche secondo:
+    /// comincia dai programmi che si vedono, che sono pochi, e poi cerca gli altri.
+    /// </summary>
     public async Task Controlla(CancellationToken stop = default)
     {
         await unoAllaVolta.WaitAsync(stop);
@@ -118,14 +127,21 @@ public sealed class Programmi : IDisposable
         {
             LeggiMenu();
             Cambiati?.Invoke();
-            var numeri = catalogo.Tutti.Select(p => p.Winget).OfType<string>().ToList();
             var inizio = Stopwatch.StartNew();
-            var letti = await winget.Stato(numeri, stop);
+            var (visti, altri) = Dividi();
+            if (visti.Count > 0)
+            {
+                await Rileggi(visti, stop);
+                Cambiati?.Invoke();
+            }
+            var primi = inizio.Elapsed;
+            await Rileggi(altri, stop);
             lock (chiave)
             {
-                (pacchetti, guaio, controllato) = (letti, null, true);
+                (guaio, controllato) = (null, true);
+                diario.Scrivi("programmi", $"{pacchetti.Count} installati secondo winget, {pacchetti.Values.Count(p => p.DaAggiornare)} da aggiornare. "
+                    + $"{visti.Count} si vedevano già, letti in {primi.TotalSeconds:0.0} secondi; tutti in {inizio.Elapsed.TotalSeconds:0.0}");
             }
-            diario.Scrivi("programmi", $"{letti.Count} installati secondo winget, {letti.Values.Count(p => p.DaAggiornare)} da aggiornare, {menu.Count} voci nel menu Start. Winget ci ha messo {inizio.Elapsed.TotalSeconds:0.0} secondi");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -224,6 +240,35 @@ public sealed class Programmi : IDisposable
 
     // --- Dentro ---
 
+    private (List<string> Visti, List<string> Altri) Dividi()
+    {
+        lock (chiave)
+        {
+            var gruppi = catalogo.Tutti.Where(p => p.Winget is not null).ToLookup(p => pacchetti.ContainsKey(p.Winget!) || SiApre(p), p => p.Winget!);
+            return ([.. gruppi[true]], [.. gruppi[false]]);
+        }
+    }
+
+    /// <summary>Chiede a winget di questi programmi, e lascia com'è quello che si sa degli altri.</summary>
+    private async Task Rileggi(IReadOnlyCollection<string> numeri, CancellationToken stop)
+    {
+        var letti = await winget.Stato(numeri, stop);
+        lock (chiave)
+        {
+            foreach (var numero in numeri)
+            {
+                if (letti.TryGetValue(numero, out var pacchetto))
+                {
+                    pacchetti[numero] = pacchetto;
+                }
+                else
+                {
+                    pacchetti.Remove(numero);
+                }
+            }
+        }
+    }
+
     private StatoProgramma Stato(Programma programma)
     {
         var lavoro = lavori.GetValueOrDefault(programma.Id);
@@ -231,7 +276,7 @@ public sealed class Programmi : IDisposable
         {
             return new StatoProgramma(programma.Id, Presenza.Pagina, true) { Lavoro = lavoro };
         }
-        var siApre = Cerca(programma) is not null || SulDisco(programma) is not null;
+        var siApre = SiApre(programma);
         var pacchetto = programma.Winget is null ? null : pacchetti.GetValueOrDefault(programma.Winget);
         // Winget riconosce anche chi l'ha installato per conto suo; se non lo conosce resta il menu Start
         var presenza = pacchetto switch
@@ -240,8 +285,10 @@ public sealed class Programmi : IDisposable
             not null => Presenza.Presente,
             _ => siApre ? Presenza.Presente : Presenza.Assente,
         };
-        return new StatoProgramma(programma.Id, presenza, siApre) { Versione = pacchetto?.Installata, Ultima = pacchetto?.Ultima, Lavoro = lavoro };
+        return new StatoProgramma(programma.Id, presenza, siApre) { SiToglie = pacchetto is not null, Versione = pacchetto?.Installata, Ultima = pacchetto?.Ultima, Lavoro = lavoro };
     }
+
+    private bool SiApre(Programma programma) => Cerca(programma) is not null || SulDisco(programma) is not null;
 
     private VoceMenu? Cerca(Programma programma) =>
         programma.Avvio.Select(modello => menu.FirstOrDefault(v => Catalogo.Corrisponde(modello, v.Nome))).FirstOrDefault(v => v is not null);
@@ -270,7 +317,7 @@ public sealed class Programmi : IDisposable
             }
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(freno.Token, chiusura.Token);
             var fine = await Fai(lavoro, stop.Token);
-            await Aggiorna(fine);
+            Chiudi(fine);
         }
     }
 
@@ -302,7 +349,17 @@ public sealed class Programmi : IDisposable
             var riavvio = lavoro.Cosa == Cosa.Togli
                 ? await winget.Togli(numero, passi, stop)
                 : await winget.Metti(numero, lavoro.Cosa == Cosa.Aggiorna, programma.Cartella, passi, stop);
-            return lavoro with { Fase = Fase.Finito, Messaggio = riavvio ? "Per finire va riavviato il PC." : null };
+            var fatto = await Assesta(programma, lavoro.Cosa, stop);
+            return lavoro with
+            {
+                Fase = Fase.Finito,
+                Messaggio = riavvio ? "Per finire va riavviato il PC." : fatto ? null : lavoro.Cosa switch
+                {
+                    Cosa.Togli => "Il suo programma di disinstallazione non ha ancora finito. Se ti chiede qualcosa, rispondi nella sua finestra.",
+                    Cosa.Installa => "Il suo programma di installazione non ha ancora finito. Se ti chiede qualcosa, rispondi nella sua finestra.",
+                    _ => "Aggiornato, ma Windows segna ancora la versione di prima. Di solito si sistema quando lo riapri.",
+                },
+            };
         }
         catch (OperationCanceledException)
         {
@@ -320,36 +377,70 @@ public sealed class Programmi : IDisposable
         }
     }
 
-    private async Task Aggiorna(Lavoro fine)
+    private void Chiudi(Lavoro fine)
     {
         lock (chiave)
         {
             lavori[fine.Id] = fine;
         }
         Avanza?.Invoke(fine);
+        Cambiati?.Invoke();
         if (fine.Fase == Fase.Finito)
         {
-            await Controlla();
             _ = Task.Run(() => AspettaIlMenu(fine));
         }
     }
 
     /// <summary>
-    /// Windows si accorge di una voce nuova nel menu Start, o di una tolta, qualche secondo dopo la fine del lavoro.
-    /// Intanto la fila va avanti.
+    /// Tanti programmi di installazione, e quasi tutti quelli di disinstallazione, tornano subito e finiscono per conto loro.
+    /// Prima di dire che è fatta si guarda che sia vero. Falso se dopo un minuto non lo è ancora.
     /// </summary>
+    private async Task<bool> Assesta(Programma programma, Cosa cosa, CancellationToken stop)
+    {
+        var inizio = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                await Rileggi([programma.Winget!], stop);
+            }
+            catch (Problema)
+            {
+                // Il lavoro è riuscito: se poi winget non risponde, lo dirà il prossimo controllo
+                return true;
+            }
+            LeggiMenu();
+            bool fatto;
+            lock (chiave)
+            {
+                var pacchetto = pacchetti.GetValueOrDefault(programma.Winget!);
+                fatto = cosa switch
+                {
+                    Cosa.Togli => pacchetto is null,
+                    Cosa.Installa => pacchetto is not null || SiApre(programma),
+                    _ => pacchetto is not { DaAggiornare: true },
+                };
+            }
+            if (fatto || inizio.Elapsed > Pazienza)
+            {
+                return fatto;
+            }
+            await Task.Delay(1500, stop);
+        }
+    }
+
+    /// <summary>Windows si accorge di una voce nuova nel menu Start, o di una tolta, qualche secondo dopo. Intanto la fila va avanti.</summary>
     private async Task AspettaIlMenu(Lavoro fine)
     {
-        var programma = catalogo.Trova(fine.Id)!;
         for (var giro = 0; giro < 12 && !chiusura.IsCancellationRequested; giro++)
         {
-            if (Elenco().First(s => s.Id == programma.Id).SiApre != (fine.Cosa == Cosa.Togli))
+            LeggiMenu();
+            Cambiati?.Invoke();
+            if (Elenco().First(s => s.Id == fine.Id).SiApre != (fine.Cosa == Cosa.Togli))
             {
                 return;
             }
             await Task.Delay(1500);
-            LeggiMenu();
-            Cambiati?.Invoke();
         }
     }
 

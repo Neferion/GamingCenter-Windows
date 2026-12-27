@@ -82,6 +82,7 @@ class Programma:
         if steam:
             ambiente["GC_STEAM"] = str(steam)
         self.cartella = Path(cartella)
+        self.ambiente = ambiente
         inizio = time.time()
         self.processo = subprocess.Popen([str(EXE)], env=ambiente)
         self.h = aspetta(lambda: finestra(self.processo.pid), 60)
@@ -133,6 +134,11 @@ def topo(x, y, *fasi):
     for fase in fasi:
         u32.mouse_event({"giu": 2, "su": 4}[fase], 0, 0, 0, 0)
         time.sleep(0.08)
+
+
+def acceso(gioco):
+    """Steam scrive nel registro quale gioco è aperto."""
+    subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", str(gioco), "/f"], check=True, capture_output=True)
 
 
 def con_i_giochi(p):
@@ -189,10 +195,29 @@ def con_i_giochi(p):
     g.keyboard.press("Escape")
 
     # Un gioco che parte: la finestra si fa da parte, e poi torna
-    subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", "1091500", "/f"], check=True, capture_output=True)
+    acceso(1091500)
     fatta = aspetta(lambda: u32.IsIconic(gc.h), 12)
-    subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", "0", "/f"], check=True, capture_output=True)
+    acceso(0)
     segna("si fa da parte quando parte un gioco, e poi torna", fatta and aspetta(lambda: not u32.IsIconic(gc.h), 25))
+
+    # A tutto schermo: torna grande dopo un gioco, e anche quando si apre il programma una seconda volta
+    g.click("#finestra [data-cosa=ingrandisci]")
+    aspetta(lambda: u32.IsZoomed(gc.h), 5)
+    acceso(1091500)
+    fatta = aspetta(lambda: u32.IsIconic(gc.h), 12)
+    acceso(0)
+    aspetta(lambda: not u32.IsIconic(gc.h), 25)
+    time.sleep(1)
+    segna("se era a tutto schermo, dopo il gioco torna a tutto schermo", fatta and u32.IsZoomed(gc.h), riquadro(gc.h))
+    g.click("#finestra [data-cosa=riduci]")
+    aspetta(lambda: u32.IsIconic(gc.h), 5)
+    secondo = subprocess.Popen([str(EXE)], env=gc.ambiente)
+    aspetta(lambda: not u32.IsIconic(gc.h), 15)
+    time.sleep(1)
+    segna("aprirlo due volte riporta avanti la prima finestra", secondo.poll() == 0 and u32.IsZoomed(gc.h) and u32.GetForegroundWindow() == gc.h)
+    g.mouse.click(700, 20)
+    segna("con il controller il bordo si vede anche dopo il mouse", g.evaluate(
+        "(() => { const b = document.querySelector('.voci button'); b.focus({ focusVisible: true }); return b.matches(':focus-visible'); })()"))
     segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
     segna("si chiude", gc.chiudi())
     return gc
@@ -215,7 +240,6 @@ def programmi(p, quale, numero="", vecchia=""):
     casa = next(z for z in ("negozi", "strumenti", "emulatori", "cloud", "ia") if g.evaluate(
         "([z, id]) => import('./stato.js').then(m => m.vociCatalogo().some(p => p.id === id && p.sezione === z))", [z, quale]))
     riga = g.locator(".programma", has=g.locator(".nome", has_text=nome)).first
-    fermo = lambda: (stato().get("lavoro") or {}).get("fase") not in ("attesa", "scarico", "installo", "tolgo")
 
     segna("accoglie chi non ha Steam", aspetta(lambda: "Cosa giochi oggi?" in g.inner_text(".palco"), 15))
     time.sleep(3)
@@ -229,7 +253,7 @@ def programmi(p, quale, numero="", vecchia=""):
         foto("7-da-aggiornare")
         riga.locator("button", has_text="Aggiorna").first.click()
         time.sleep(1)
-        aspetta(fermo, 420, 1)
+        aspetta(lambda: fermo(stato), 420, 1)
         fatto = aspetta(lambda: (x := stato())["presenza"] == "presente" and x.get("versione") != s["versione"] and x, 40, 1)
         segna("aggiornato", fatto, fatto or stato())
         gc.vai(casa)
@@ -241,7 +265,7 @@ def programmi(p, quale, numero="", vecchia=""):
     visto = aspetta(lambda: "Scarico" in riga.inner_text() and "MB" in riga.inner_text(), 60, 0.1)
     segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
     foto("8-installa")
-    aspetta(fermo, 600, 1)
+    aspetta(lambda: fermo(stato), 600, 1)
     fatto = aspetta(lambda: (x := stato())["presenza"] != "assente" and x.get("versione") and x, 40, 1)
     segna("installato", fatto, fatto or stato())
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)
@@ -271,12 +295,17 @@ def processi():
     return {r.split('","')[0].strip('"') for r in righe} - {"tasklist.exe", "conhost.exe", "svchost.exe", "msedgewebview2.exe", "dllhost.exe", "WmiPrvSE.exe"}
 
 
+def fermo(stato):
+    return (stato().get("lavoro") or {}).get("fase") not in ("attesa", "scarico", "installo", "tolgo")
+
+
 def togli(gc, riga, stato):
     riga.scroll_into_view_if_needed()
     riga.locator(".menu > button").click()
     riga.locator("[role=menuitem]", has_text="Disinstalla").click()
     gc.pagina.click("#domanda button[value=si]")
-    segna("disinstallato", aspetta(lambda: stato()["presenza"] == "assente", 240, 1), stato())
+    segna("disinstallato", aspetta(lambda: stato()["presenza"] == "assente" and fermo(stato), 150, 1), stato())
+    foto("11-disinstallato")
 
 
 with sync_playwright() as p:

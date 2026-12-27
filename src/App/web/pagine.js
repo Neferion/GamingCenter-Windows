@@ -496,7 +496,7 @@ function riga(programma, sezione) {
         return [
             s.presenza === "daAggiornare" && bottone("Aggiorna", fai("programma.aggiorna"), { tipo: "oro" }),
             s.siApre && bottone("Apri", fai("programma.apri")),
-            menu([sito, s.versione && programma.installabile && ["Disinstalla", "togli", togli]]),
+            menu([sito, s.siToglie && ["Disinstalla", "togli", togli]]),
         ];
     }
 

@@ -11,28 +11,35 @@ namespace GamingCenter.App;
 /// </summary>
 internal sealed class PacchettiWinget(Diario diario) : IWinget
 {
-    private readonly SemaphoreSlim unoAllaVolta = new(1, 1);
+    // Mentre installa si può leggere: chi aspetta un download non deve fermare il resto
+    private readonly SemaphoreSlim letture = new(1, 1);
+    private readonly SemaphoreSlim lavori = new(1, 1);
     private PackageManager? gestore;
 
     public async Task<IReadOnlyDictionary<string, Pacchetto>> Stato(IReadOnlyCollection<string> numeri, CancellationToken stop) =>
-        await Proteggi(async () =>
+        await Proteggi(letture, async () =>
         {
-            var trovati = await Cerca(numeri, stop);
-            var stati = new Dictionary<string, Pacchetto>();
+            var trovati = await Cerca(Gestore(), numeri, stop);
+            var inizio = System.Diagnostics.Stopwatch.StartNew();
+            var stati = new Dictionary<string, Pacchetto>(StringComparer.OrdinalIgnoreCase);
             foreach (var pacchetto in trovati)
             {
                 if (pacchetto.InstalledVersion is { } installata)
                 {
-                    stati[pacchetto.Id] = new Pacchetto(Versione(installata.Version), pacchetto.DefaultInstallVersion?.Version, pacchetto.IsUpdateAvailable);
+                    // Di una versione sconosciuta winget dice sempre che è da aggiornare: anche il suo «upgrade» le lascia fuori
+                    var versione = Versione(installata.Version);
+                    stati[pacchetto.Id] = new Pacchetto(versione, pacchetto.DefaultInstallVersion?.Version, versione is not null && pacchetto.IsUpdateAvailable);
                 }
             }
+            diario.Scrivi("winget", $"MISURA lettura di {numeri.Count}: {inizio.Elapsed.TotalSeconds:0.00}");
             return (IReadOnlyDictionary<string, Pacchetto>)stati;
         });
 
     public async Task<bool> Metti(string numero, bool aggiorna, string? cartella, IProgress<Passo> passi, CancellationToken stop) =>
-        await Proteggi(async () =>
+        await Proteggi(lavori, async () =>
         {
-            var pacchetto = await Uno(numero, stop);
+            var gestore = Gestore();
+            var pacchetto = await Uno(gestore, numero, stop);
             var scelte = new InstallOptions
             {
                 PackageInstallMode = PackageInstallMode.Silent,
@@ -42,7 +49,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             {
                 scelte.PreferredInstallLocation = Environment.ExpandEnvironmentVariables(cartella);
             }
-            var lavoro = aggiorna ? gestore!.UpgradePackageAsync(pacchetto, scelte) : gestore!.InstallPackageAsync(pacchetto, scelte);
+            var lavoro = aggiorna ? gestore.UpgradePackageAsync(pacchetto, scelte) : gestore.InstallPackageAsync(pacchetto, scelte);
             var esito = await Segui(lavoro, p => passi.Report(p.State switch
             {
                 PackageInstallProgressState.Queued => new Passo(Fase.Attesa),
@@ -60,11 +67,12 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         });
 
     public async Task<bool> Togli(string numero, IProgress<Passo> passi, CancellationToken stop) =>
-        await Proteggi(async () =>
+        await Proteggi(lavori, async () =>
         {
-            var pacchetto = await Uno(numero, stop);
+            var gestore = Gestore();
+            var pacchetto = await Uno(gestore, numero, stop);
             passi.Report(new Passo(Fase.Tolgo));
-            var esito = await Segui(gestore!.UninstallPackageAsync(pacchetto, new UninstallOptions { PackageUninstallMode = PackageUninstallMode.Silent }), _ => { }, stop);
+            var esito = await Segui(gestore.UninstallPackageAsync(pacchetto, new UninstallOptions { PackageUninstallMode = PackageUninstallMode.Silent }), _ => { }, stop);
             if (esito.Status == UninstallResultStatus.Ok)
             {
                 return esito.RebootRequired;
@@ -78,12 +86,15 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
 
     // --- Dentro ---
 
-    private async Task<CatalogPackage> Uno(string numero, CancellationToken stop) =>
-        (await Cerca([numero], stop)).FirstOrDefault() ?? throw new Problema("Winget non trova più questo programma. Prendilo dal suo sito.");
+    /// <summary>Se il processo di winget si è chiuso, quello vecchio non vale più: dopo un errore se ne fa uno nuovo.</summary>
+    private PackageManager Gestore() => gestore ??= new PackageManager();
 
-    private async Task<List<CatalogPackage>> Cerca(IReadOnlyCollection<string> numeri, CancellationToken stop)
+    private async Task<CatalogPackage> Uno(PackageManager gestore, string numero, CancellationToken stop) =>
+        (await Cerca(gestore, [numero], stop)).FirstOrDefault() ?? throw new Problema("Winget non trova più questo programma. Prendilo dal suo sito.");
+
+    private async Task<List<CatalogPackage>> Cerca(PackageManager gestore, IReadOnlyCollection<string> numeri, CancellationToken stop)
     {
-        gestore ??= new PackageManager();
+        var inizio = System.Diagnostics.Stopwatch.StartNew();
         // Il catalogo di Microsoft insieme a quello che c'è su questo PC, così ogni programma sa se è già installato
         var remoto = gestore.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog);
         remoto.AcceptSourceAgreements = true;
@@ -95,6 +106,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             diario.Scrivi("winget", $"Collegamento: {collegamento.Status}, 0x{collegamento.ExtendedErrorCode?.HResult ?? 0:X8}");
             throw new Problema("Winget non riesce ad aprire il catalogo dei programmi. Controlla la connessione e riprova.");
         }
+        var collegato = inizio.Elapsed;
         var domanda = new FindPackagesOptions();
         foreach (var numero in numeri)
         {
@@ -106,6 +118,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             diario.Scrivi("winget", $"Ricerca: {risposta.Status}");
             throw new Problema("Winget non riesce a leggere il catalogo dei programmi. Riprova fra poco.");
         }
+        diario.Scrivi("winget", $"MISURA collegamento {collegato.TotalSeconds:0.00}, ricerca di {numeri.Count} {(inizio.Elapsed - collegato).TotalSeconds:0.00}");
         var trovati = new List<CatalogPackage>();
         for (var i = 0; i < risposta.Matches.Count; i++)
         {
@@ -121,9 +134,9 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
     }
 
     /// <summary>Winget sta in un processo a parte, che può mancare, essere vecchio o chiudersi: qui gli errori diventano parole.</summary>
-    private async Task<T> Proteggi<T>(Func<Task<T>> cosa)
+    private async Task<T> Proteggi<T>(SemaphoreSlim turno, Func<Task<T>> cosa)
     {
-        await unoAllaVolta.WaitAsync();
+        await turno.WaitAsync();
         try
         {
             return await cosa();
@@ -137,7 +150,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         }
         finally
         {
-            unoAllaVolta.Release();
+            turno.Release();
         }
     }
 

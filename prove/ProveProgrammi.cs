@@ -79,6 +79,22 @@ public sealed class ProveProgrammi : IDisposable
     }
 
     [Fact]
+    public async Task Chi_si_disinstalla_per_conto_suo_risulta_tolto_solo_quando_e_vero()
+    {
+        winget.Installati["Valve.Steam"] = new Pacchetto("2.10", "2.10", false);
+        winget.Lento = true;
+        await programmi.Controlla();
+        Assert.True(Stato("steam").SiToglie);
+        programmi.Metti("steam", Cosa.Togli);
+        await Finche(() => winget.Fatti.Count == 1);
+        await Task.Delay(300);
+        Assert.True(Stato("steam").Lavoro is { InCorso: true });
+        winget.Installati.Remove("Valve.Steam");
+        await Finche(() => Stato("steam").Lavoro is { Fase: Fase.Finito, Messaggio: null });
+        Assert.Equal(Presenza.Assente, Stato("steam").Presenza);
+    }
+
+    [Fact]
     public async Task Uno_alla_volta_e_chi_e_in_fila_si_puo_annullare()
     {
         winget.Freno = new TaskCompletionSource();
@@ -163,6 +179,9 @@ public sealed class ProveProgrammi : IDisposable
         public string? Guasto { get; set; }
         public string? Muto { get; set; }
 
+        /// <summary>Il programma di disinstallazione torna subito, e finisce dopo.</summary>
+        public bool Lento { get; set; }
+
         public Task<IReadOnlyDictionary<string, Pacchetto>> Stato(IReadOnlyCollection<string> numeri, CancellationToken stop) =>
             Muto is null ? Task.FromResult<IReadOnlyDictionary<string, Pacchetto>>(new Dictionary<string, Pacchetto>(Installati)) : throw new Problema(Muto);
 
@@ -182,7 +201,10 @@ public sealed class ProveProgrammi : IDisposable
         public Task<bool> Togli(string numero, IProgress<Passo> passi, CancellationToken stop)
         {
             Fatti.Add($"togli {numero}");
-            Installati.Remove(numero);
+            if (!Lento)
+            {
+                Installati.Remove(numero);
+            }
             return Task.FromResult(false);
         }
     }

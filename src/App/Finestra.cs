@@ -30,6 +30,7 @@ internal sealed class Finestra : Form
     private readonly Centro centro;
     private CoreWebView2Environment? ambiente;
     private bool ridottaDaNoi;
+    private bool eraGrande;
     private bool pronta;
 
     public Finestra(Diario diario)
@@ -53,7 +54,7 @@ internal sealed class Finestra : Form
     {
         if (WindowState == FormWindowState.Minimized)
         {
-            WindowState = Posto.Leggi().Massimizzata ? FormWindowState.Maximized : FormWindowState.Normal;
+            Win32.ShowWindow(Handle, Win32.SW_RESTORE);
         }
         Activate();
     });
@@ -260,13 +261,14 @@ internal sealed class Finestra : Form
         if (id != 0 && centro.Scelte.Riduci && WindowState != FormWindowState.Minimized)
         {
             Posto.Ricorda(this);
+            eraGrande = WindowState == FormWindowState.Maximized;
             WindowState = FormWindowState.Minimized;
             ridottaDaNoi = true;
         }
         else if (id == 0 && ridottaDaNoi)
         {
-            // Torna senza rubare il posto a chi è davanti
-            Win32.ShowWindow(Handle, Win32.SW_SHOWNOACTIVATE);
+            // Torna senza rubare il posto a chi è davanti. Se era a tutto schermo non si può: così tornerebbe piccola
+            Win32.ShowWindow(Handle, eraGrande ? Win32.SW_RESTORE : Win32.SW_SHOWNOACTIVATE);
         }
     }
 
@@ -330,6 +332,8 @@ internal sealed class Finestra : Form
             // Se lo schermo di allora non c'è più, o è la prima volta, si comincia al centro
             if (Larga > 0 && Screen.AllScreens.Any(s => Rectangle.Intersect(s.WorkingArea, qui) is { Width: > 200, Height: > 100 }))
             {
+                finestra.Bounds = qui;
+                // Se quello schermo ha un altro ingrandimento, Windows l'ha appena ridimensionata: si rimette com'era
                 finestra.Bounds = qui;
             }
             else

@@ -10,6 +10,7 @@ internal static partial class Win32
     public const int SM_CYSIZEFRAME = 33;
     public const int SM_CXPADDEDBORDER = 92;
     public const int SW_SHOWNOACTIVATE = 4;
+    public const int SW_RESTORE = 9;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     public const int DWMWA_BORDER_COLOR = 34;
     public const int DWMWA_CAPTION_COLOR = 35;

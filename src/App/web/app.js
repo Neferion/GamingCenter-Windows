@@ -139,7 +139,7 @@ quando("lavoro", lavoro => {
     }
     const fatto = { installa: "è installato", aggiorna: "è aggiornato", togli: "non c'è più" }[lavoro.cosa];
     if (lavoro.fase === "finito") {
-        avvisa(`${lavoro.nome} ${fatto}.${lavoro.messaggio ? ` ${lavoro.messaggio}` : ""}`);
+        avvisa(lavoro.messaggio ? `${lavoro.nome}: ${lavoro.messaggio}` : `${lavoro.nome} ${fatto}.`);
     } else if (lavoro.fase === "fallito") {
         avvisa(`${lavoro.nome}: ${lavoro.messaggio}`, { male: true });
     }
