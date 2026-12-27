@@ -28,7 +28,6 @@
   <symbol id="scelte" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.9 1.2H9.1L9.5 3A5.2 5.2 0 0 1 11 3.9L12.8 3.3 13.9 5.2 12.5 6.4A5.2 5.2 0 0 1 12.5 9.6L13.9 10.8 12.8 12.7 11 12.1A5.2 5.2 0 0 1 9.5 13L9.1 14.8H6.9L6.5 13A5.2 5.2 0 0 1 5 12.1L3.2 12.7 2.1 10.8 3.5 9.6A5.2 5.2 0 0 1 3.5 6.4L2.1 5.2 3.2 3.3 5 3.9A5.2 5.2 0 0 1 6.5 3ZM8 5.4 5.4 8 8 10.6 10.6 8Z"/></symbol>
   <symbol id="pausa" viewBox="0 0 16 16"><path d="M3.6 2.4H6.8V13.6H3.6ZM9.2 2.4H12.4V13.6H9.2Z"/></symbol>
   <symbol id="manda" viewBox="0 0 16 16"><path d="M8 1.6 14 7.8 12.7 9.1 8.9 5.3V14.2H7.1V5.3L3.3 9.1 2 7.8Z"/></symbol>
-  <symbol id="tempo" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1.2A6.8 6.8 0 1 0 8 14.8 6.8 6.8 0 0 0 8 1.2ZM7.1 3.8H8.9V7.5L11.4 9.4 10.3 10.8 7.1 8.4Z"/></symbol>
   <symbol id="rombo-pieno" viewBox="0 0 16 16"><path d="M8 1 15 8 8 15 1 8Z"/></symbol>
   <symbol id="rombo-mezzo" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1 15 8 8 15 1 8ZM8 3.4 3.4 8H12.6Z"/></symbol>
   <symbol id="rombo-vuoto" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1 15 8 8 15 1 8ZM8 3.4 3.4 8 8 12.6 12.6 8Z"/></symbol>

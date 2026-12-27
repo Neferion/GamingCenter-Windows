@@ -3,7 +3,7 @@ import { barra, bottone, el, segno } from "./pezzi.js";
 import { avvisa, mettiProgrammi, stato, vai, vecchi } from "./stato.js";
 import { aggiornamenti, comeVa, gioco, giochi, impostazioni, inizio, quanto, scopri, sezione } from "./pagine.js";
 import { apriRicerca } from "./ricerca.js";
-import { controller } from "./frecce.js";
+import { conITasti, controller, metti } from "./frecce.js";
 
 const pagina = document.getElementById("pagina");
 const voci = document.getElementById("voci");
@@ -21,7 +21,7 @@ const VOCI = [
 
 let adesso = null;
 let postoDi = "";
-let passi = 0;
+let passi = history.state?.passo ?? 0;
 const scorrimenti = new Map();
 
 function apri() {
@@ -41,9 +41,13 @@ function apri() {
         voci.querySelectorAll("button").forEach(b => b.dataset.id === nome ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
     }
     scorri();
+    // Con i tasti o il controller si è già sul pulsante principale. Dalla barra a sinistra invece non ci si sposta
+    if (conITasti() && !voci.contains(document.activeElement)) {
+        metti([".gemma", ".griglia button", ".locandina", ".programma button", "button"].map(s => pagina.querySelector(s)).find(Boolean));
+    }
 }
 
-const torna = () => passi > 0 ? history.back() : vai("inizio");
+const torna = () => passi > 0 ? history.back() : postoDi !== "inizio" && vai("inizio");
 
 function scorri() {
     cima.classList.toggle("scorsa", pagina.scrollTop > 24);
@@ -166,8 +170,11 @@ document.getElementById("finestra").addEventListener("click", e => {
 document.getElementById("cerca").addEventListener("click", apriRicerca);
 indietro.addEventListener("click", torna);
 pagina.addEventListener("scroll", scorri, { passive: true });
-addEventListener("hashchange", e => {
-    passi += e.newURL === e.oldURL ? 0 : 1;
+history.replaceState({ passo: passi }, "");
+addEventListener("hashchange", () => {
+    // Una pagina già vista ha il suo numero: così si sa sempre se dietro ce n'è un'altra
+    passi = history.state?.passo ?? passi + 1;
+    history.replaceState({ passo: passi }, "");
     apri();
 });
 addEventListener("keydown", e => {

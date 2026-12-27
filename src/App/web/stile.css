@@ -90,6 +90,7 @@ button { border: 0; background: none; padding: 0; cursor: default; }
     border-radius: 8px;
     color: var(--testo-piano);
     text-align: left;
+    white-space: nowrap;
 }
 .voci button:hover { background: #151b36; color: var(--testo); }
 .voci button[aria-current] { background: var(--piano); color: var(--testo); font-weight: 600; }
@@ -308,6 +309,7 @@ main { grid-column: 2; min-width: 0; height: 100vh; overflow: hidden auto; scrol
 .segno svg { width: 13px; height: 13px; }
 
 .griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 24px 18px; }
+.dentro:has(> .griglia) { max-width: none; }
 
 .strumenti { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 22px; }
 .scelta { display: flex; padding: 3px; border-radius: 9px; background: var(--piano); }
@@ -331,8 +333,6 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 .prezzo { white-space: nowrap; color: var(--testo-piano); }
 .prezzo s { margin-right: 6px; color: var(--testo-basso); }
 .prezzo b { color: var(--testo); font-weight: 600; }
-.griglia.larga { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-.griglia.larga .locandina { width: 100%; }
 
 /* --- Scheda di un gioco ------------------------------------------------------------------------ */
 
@@ -478,6 +478,7 @@ dialog::backdrop { background: rgb(6 9 22 / .66); }
     :root { --margine: 26px; }
     body { grid-template-columns: 200px 1fr; }
     .cima { left: 200px; }
+    .voci button { padding-right: 6px; }
     .scheda { grid-template-columns: 1fr; }
     .fatti { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
     .righe { grid-template-columns: 1fr; }

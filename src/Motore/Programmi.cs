@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 
 namespace GamingCenter.Motore;
@@ -118,12 +119,13 @@ public sealed class Programmi : IDisposable
             LeggiMenu();
             Cambiati?.Invoke();
             var numeri = catalogo.Tutti.Select(p => p.Winget).OfType<string>().ToList();
+            var inizio = Stopwatch.StartNew();
             var letti = await winget.Stato(numeri, stop);
             lock (chiave)
             {
                 (pacchetti, guaio, controllato) = (letti, null, true);
             }
-            diario.Scrivi("programmi", $"{letti.Count} installati secondo winget, {letti.Values.Count(p => p.DaAggiornare)} da aggiornare, {menu.Count} voci nel menu Start");
+            diario.Scrivi("programmi", $"{letti.Count} installati secondo winget, {letti.Values.Count(p => p.DaAggiornare)} da aggiornare, {menu.Count} voci nel menu Start. Winget ci ha messo {inizio.Elapsed.TotalSeconds:0.0} secondi");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

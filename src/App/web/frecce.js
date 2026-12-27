@@ -5,13 +5,23 @@ const VERSI = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRi
 
 const dove = () => document.querySelector("dialog[open]") ?? document.body;
 
+let tasti = false;
+addEventListener("pointerdown", () => { tasti = false; }, true);
+addEventListener("keydown", () => { tasti = true; }, true);
+
+/** Vero se l'ultima cosa toccata è la tastiera o il controller, falso se è il mouse. */
+export const conITasti = () => tasti;
+
+/** Il bordo si deve vedere anche dopo aver usato il mouse: a muoversi è chi ha in mano il controller. */
+export const metti = nodo => nodo?.focus({ focusVisible: true, preventScroll: true });
+
 /** Porta il fuoco sul pulsante più vicino in quella direzione. Falso se da quella parte non c'è niente. */
 function muovi([x, y]) {
     const qui = document.activeElement;
     const tutti = [...dove().querySelectorAll(CHI)].filter(n => n.checkVisibility({ visibilityProperty: true }));
     if (!qui || qui === document.body || !dove().contains(qui) || !tutti.includes(qui)) {
         const primo = tutti.find(n => n.closest("main")) ?? tutti[0];
-        primo?.focus();
+        metti(primo);
         return Boolean(primo);
     }
     const da = qui.getBoundingClientRect();
@@ -36,7 +46,7 @@ function muovi([x, y]) {
             meglio = nodo;
         }
     }
-    meglio?.focus();
+    metti(meglio);
     meglio?.scrollIntoView({ block: "nearest", inline: "nearest" });
     return Boolean(meglio);
 }
@@ -71,7 +81,7 @@ export function controller({ indietro, sezione, cerca }) {
             const giu = pad.buttons[n]?.pressed;
             if (giu && !premuti.has(n)) {
                 premuti.add(n);
-                document.body.classList.add("controller");
+                tasti = true;
                 fai();
             } else if (!giu) {
                 premuti.delete(n);

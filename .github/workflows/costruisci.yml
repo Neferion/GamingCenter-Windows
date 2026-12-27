@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: costruisci
+  group: costruisci-${{ inputs.programma }}
   cancel-in-progress: true
 
 jobs:
