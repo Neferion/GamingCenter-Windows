@@ -40,6 +40,9 @@ public sealed record Programma
     /// </summary>
     public bool DaSolo { get; init; }
 
+    /// <summary>Cosa si perde a disinstallarlo, quando non è solo lui.</summary>
+    public string? Perdi { get; init; }
+
     /// <summary>Giochi e parole che portano qui, nella ricerca.</summary>
     public string Cerca { get; init; } = "";
 

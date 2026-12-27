@@ -20,7 +20,6 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         await Proteggi(letture, async () =>
         {
             var trovati = await Cerca(Gestore(), numeri, stop);
-            var inizio = System.Diagnostics.Stopwatch.StartNew();
             var stati = new Dictionary<string, Pacchetto>(StringComparer.OrdinalIgnoreCase);
             foreach (var pacchetto in trovati)
             {
@@ -31,7 +30,6 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
                     stati[pacchetto.Id] = new Pacchetto(versione, pacchetto.DefaultInstallVersion?.Version, versione is not null && pacchetto.IsUpdateAvailable);
                 }
             }
-            diario.Scrivi("winget", $"MISURA lettura di {numeri.Count}: {inizio.Elapsed.TotalSeconds:0.00}");
             return (IReadOnlyDictionary<string, Pacchetto>)stati;
         });
 
@@ -94,7 +92,6 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
 
     private async Task<List<CatalogPackage>> Cerca(PackageManager gestore, IReadOnlyCollection<string> numeri, CancellationToken stop)
     {
-        var inizio = System.Diagnostics.Stopwatch.StartNew();
         // Il catalogo di Microsoft insieme a quello che c'è su questo PC, così ogni programma sa se è già installato
         var remoto = gestore.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog);
         remoto.AcceptSourceAgreements = true;
@@ -106,7 +103,6 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             diario.Scrivi("winget", $"Collegamento: {collegamento.Status}, 0x{collegamento.ExtendedErrorCode?.HResult ?? 0:X8}");
             throw new Problema("Winget non riesce ad aprire il catalogo dei programmi. Controlla la connessione e riprova.");
         }
-        var collegato = inizio.Elapsed;
         var domanda = new FindPackagesOptions();
         foreach (var numero in numeri)
         {
@@ -118,7 +114,6 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             diario.Scrivi("winget", $"Ricerca: {risposta.Status}");
             throw new Problema("Winget non riesce a leggere il catalogo dei programmi. Riprova fra poco.");
         }
-        diario.Scrivi("winget", $"MISURA collegamento {collegato.TotalSeconds:0.00}, ricerca di {numeri.Count} {(inizio.Elapsed - collegato).TotalSeconds:0.00}");
         var trovati = new List<CatalogPackage>();
         for (var i = 0; i < risposta.Matches.Count; i++)
         {

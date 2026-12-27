@@ -95,6 +95,20 @@ public sealed class ProveProgrammi : IDisposable
     }
 
     [Fact]
+    public async Task Chi_apre_una_finestra_sua_resta_in_sospeso_finche_non_finisce()
+    {
+        using var svelti = new Programmi(Catalogo, winget, windows, new Diario(Path.Combine(cartella, "diario.txt"))) { Pazienza = TimeSpan.Zero };
+        StatoProgramma Steam() => svelti.Elenco().First(s => s.Id == "steam");
+        winget.Installati["Valve.Steam"] = new Pacchetto("2.10", "2.10", false);
+        winget.Lento = true;
+        svelti.Metti("steam", Cosa.Togli);
+        await Finche(() => Steam().Lavoro is { Fase: Fase.Finito, InSospeso: true, Messaggio: not null });
+        Assert.Equal(Presenza.Presente, Steam().Presenza);
+        winget.Installati.Remove("Valve.Steam");
+        await Finche(() => Steam() is { Presenza: Presenza.Assente, Lavoro: { InSospeso: false, Messaggio: null } });
+    }
+
+    [Fact]
     public async Task Uno_alla_volta_e_chi_e_in_fila_si_puo_annullare()
     {
         winget.Freno = new TaskCompletionSource();

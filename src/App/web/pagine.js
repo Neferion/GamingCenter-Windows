@@ -443,7 +443,7 @@ function riga(programma, sezione) {
             avanza.metti(quanto(lavoro));
         }
         testo.classList.toggle("male", lavoro?.fase === "fallito");
-        testo.textContent = lavora ? comeVa(lavoro)
+        testo.textContent = lavora ? comeVa(lavoro) + (lavoro.fase === "tolgo" ? ". Se si apre una finestra, finisci da lì." : "")
             : lavoro?.fase === "fallito" ? lavoro.messaggio
                 : lavoro?.fase === "finito" && lavoro.messaggio ? lavoro.messaggio
                     : s.presenza === "daAggiornare" ? `Hai la ${s.versione}, è uscita la ${s.ultima}.` : programma.testo;
@@ -491,7 +491,7 @@ function riga(programma, sezione) {
             return programma.installabile ? [bottone("Installa", fai("programma.installa")), menu([sito])]
                 : [bottone(programma.negozio ? "Apri lo Store" : "Vai al sito", fai("programma.sito"), { icona: "fuori" })];
         }
-        const togli = async () => await chiediConferma(`Disinstallare ${programma.nome}?`, "Le sue impostazioni di solito restano. I giochi installati con lui potrebbero non partire più.", "Disinstalla")
+        const togli = async () => await chiediConferma(`Disinstallare ${programma.nome}?`, programma.perdi ?? "Le sue impostazioni di solito restano. I giochi installati con lui potrebbero non partire più.", "Disinstalla")
             && prova("programma.togli", { id: programma.id });
         return [
             s.presenza === "daAggiornare" && bottone("Aggiorna", fai("programma.aggiorna"), { tipo: "oro" }),

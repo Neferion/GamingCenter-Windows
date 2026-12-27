@@ -30,6 +30,9 @@ public sealed record Lavoro(string Id, string Nome, Cosa Cosa, Fase Fase)
     /// <summary>Cosa è andato storto, o cosa resta da fare.</summary>
     public string? Messaggio { get; init; }
 
+    /// <summary>Winget ha finito, ma il programma di installazione sta ancora lavorando per conto suo.</summary>
+    public bool InSospeso { get; init; }
+
     public bool InCorso => Fase is not (Fase.Finito or Fase.Fallito or Fase.Annullato);
 }
 
@@ -49,9 +52,6 @@ public sealed record StatoProgramma(string Id, Presenza Presenza, bool SiApre)
 /// </summary>
 public sealed class Programmi : IDisposable
 {
-    /// <summary>Quanto si aspetta un programma di installazione che finisce per conto suo.</summary>
-    private static readonly TimeSpan Pazienza = TimeSpan.FromMinutes(1);
-
     private readonly Catalogo catalogo;
     private readonly IWinget winget;
     private readonly ISistema sistema;
@@ -72,6 +72,9 @@ public sealed class Programmi : IDisposable
         (this.catalogo, this.winget, this.sistema, this.diario) = (catalogo, winget, sistema, diario);
         _ = Task.Run(Lavora);
     }
+
+    /// <summary>Quanto si tiene ferma la fila per un programma di installazione che finisce per conto suo.</summary>
+    public TimeSpan Pazienza { get; init; } = TimeSpan.FromSeconds(20);
 
     /// <summary>È cambiato l'elenco: va riletto.</summary>
     public event Action? Cambiati;
@@ -317,7 +320,7 @@ public sealed class Programmi : IDisposable
             }
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(freno.Token, chiusura.Token);
             var fine = await Fai(lavoro, stop.Token);
-            Chiudi(fine);
+            Chiudi(fine, !fine.InSospeso);
         }
     }
 
@@ -353,10 +356,11 @@ public sealed class Programmi : IDisposable
             return lavoro with
             {
                 Fase = Fase.Finito,
+                InSospeso = !fatto,
                 Messaggio = riavvio ? "Per finire va riavviato il PC." : fatto ? null : lavoro.Cosa switch
                 {
-                    Cosa.Togli => "Il suo programma di disinstallazione non ha ancora finito. Se ti chiede qualcosa, rispondi nella sua finestra.",
-                    Cosa.Installa => "Il suo programma di installazione non ha ancora finito. Se ti chiede qualcosa, rispondi nella sua finestra.",
+                    Cosa.Togli => "Per finire rispondi nella finestra del suo programma di disinstallazione.",
+                    Cosa.Installa => "Per finire rispondi nella finestra del suo programma di installazione.",
                     _ => "Aggiornato, ma Windows segna ancora la versione di prima. Di solito si sistema quando lo riapri.",
                 },
             };
@@ -377,7 +381,7 @@ public sealed class Programmi : IDisposable
         }
     }
 
-    private void Chiudi(Lavoro fine)
+    private void Chiudi(Lavoro fine, bool fatto)
     {
         lock (chiave)
         {
@@ -387,60 +391,94 @@ public sealed class Programmi : IDisposable
         Cambiati?.Invoke();
         if (fine.Fase == Fase.Finito)
         {
-            _ = Task.Run(() => AspettaIlMenu(fine));
+            _ = Task.Run(() => Sorveglia(fine, fatto));
         }
     }
 
     /// <summary>
-    /// Tanti programmi di installazione, e quasi tutti quelli di disinstallazione, tornano subito e finiscono per conto loro.
-    /// Prima di dire che è fatta si guarda che sia vero. Falso se dopo un minuto non lo è ancora.
+    /// Tanti programmi di installazione, e quasi tutti quelli di disinstallazione, tornano subito e finiscono per conto loro:
+    /// prima di dire che è fatta si guarda che sia vero.
     /// </summary>
     private async Task<bool> Assesta(Programma programma, Cosa cosa, CancellationToken stop)
     {
         var inizio = Stopwatch.StartNew();
-        while (true)
+        while (!await Riuscito(programma, cosa, stop))
         {
-            try
+            if (inizio.Elapsed > Pazienza)
             {
-                await Rileggi([programma.Winget!], stop);
-            }
-            catch (Problema)
-            {
-                // Il lavoro è riuscito: se poi winget non risponde, lo dirà il prossimo controllo
-                return true;
-            }
-            LeggiMenu();
-            bool fatto;
-            lock (chiave)
-            {
-                var pacchetto = pacchetti.GetValueOrDefault(programma.Winget!);
-                fatto = cosa switch
-                {
-                    Cosa.Togli => pacchetto is null,
-                    Cosa.Installa => pacchetto is not null || SiApre(programma),
-                    _ => pacchetto is not { DaAggiornare: true },
-                };
-            }
-            if (fatto || inizio.Elapsed > Pazienza)
-            {
-                return fatto;
+                return false;
             }
             await Task.Delay(1500, stop);
         }
+        return true;
     }
 
-    /// <summary>Windows si accorge di una voce nuova nel menu Start, o di una tolta, qualche secondo dopo. Intanto la fila va avanti.</summary>
-    private async Task AspettaIlMenu(Lavoro fine)
+    private async Task<bool> Riuscito(Programma programma, Cosa cosa, CancellationToken stop)
     {
-        for (var giro = 0; giro < 12 && !chiusura.IsCancellationRequested; giro++)
+        try
         {
-            LeggiMenu();
-            Cambiati?.Invoke();
-            if (Elenco().First(s => s.Id == fine.Id).SiApre != (fine.Cosa == Cosa.Togli))
+            await Rileggi([programma.Winget!], stop);
+        }
+        catch (Problema)
+        {
+            // Il lavoro è andato: se adesso winget non risponde lo dirà il prossimo controllo
+            return true;
+        }
+        LeggiMenu();
+        lock (chiave)
+        {
+            var pacchetto = pacchetti.GetValueOrDefault(programma.Winget!);
+            return cosa switch
+            {
+                Cosa.Togli => pacchetto is null,
+                Cosa.Installa => pacchetto is not null || SiApre(programma),
+                _ => pacchetto is not { DaAggiornare: true },
+            };
+        }
+    }
+
+    /// <summary>
+    /// Continua a guardare mentre la fila va avanti. Chi apre una finestra sua aspetta la persona, anche per dieci minuti;
+    /// e Windows si accorge di una voce nuova nel menu Start, o di una tolta, solo qualche secondo dopo.
+    /// </summary>
+    private async Task Sorveglia(Lavoro fine, bool fatto)
+    {
+        var programma = catalogo.Trova(fine.Id)!;
+        for (var giro = 0; giro < (fatto ? 12 : 150); giro++)
+        {
+            try
+            {
+                if (fatto)
+                {
+                    LeggiMenu();
+                }
+                else if (fatto = await Riuscito(programma, fine.Cosa, chiusura.Token))
+                {
+                    giro = 0;
+                }
+                lock (chiave)
+                {
+                    if (lavori.GetValueOrDefault(fine.Id) != fine)
+                    {
+                        // Nel frattempo su questo programma è partito altro
+                        return;
+                    }
+                    if (fatto && fine.InSospeso)
+                    {
+                        fine = lavori[fine.Id] = fine with { InSospeso = false, Messaggio = null };
+                    }
+                }
+                Cambiati?.Invoke();
+                if (fatto && Elenco().First(s => s.Id == fine.Id).SiApre != (fine.Cosa == Cosa.Togli))
+                {
+                    return;
+                }
+                await Task.Delay(fatto ? 1500 : 4000, chiusura.Token);
+            }
+            catch (OperationCanceledException)
             {
                 return;
             }
-            await Task.Delay(1500);
         }
     }
 

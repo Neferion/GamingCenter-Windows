@@ -266,7 +266,7 @@ def programmi(p, quale, numero="", vecchia=""):
     segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
     foto("8-installa")
     aspetta(lambda: fermo(stato), 600, 1)
-    fatto = aspetta(lambda: (x := stato())["presenza"] != "assente" and x.get("versione") and x, 40, 1)
+    fatto = aspetta(lambda: (x := stato())["siToglie"] and x["presenza"] == "presente" and x, 40, 1)
     segna("installato", fatto, fatto or stato())
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)
           and aspetta(lambda: riga.locator("img").first.evaluate("i => i.naturalWidth") == 128, 10))

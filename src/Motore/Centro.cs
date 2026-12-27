@@ -207,7 +207,7 @@ public sealed class Centro : IDisposable
             g.Testo,
             Programmi = g.Programmi.Where(DaMostrare).Select(p => new
             {
-                p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, p.DaSolo, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null,
+                p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, p.DaSolo, p.Perdi, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null,
             }),
         }),
     });
