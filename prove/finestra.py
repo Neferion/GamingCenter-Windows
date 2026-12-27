@@ -86,15 +86,21 @@ class Programma:
         self.processo = subprocess.Popen([str(EXE)], env=ambiente)
         self.h = aspetta(lambda: finestra(self.processo.pid), 60)
         self.errori = []
-        self.browser = aspetta(lambda: p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}"), 40, 0.5, "non mi collego alla finestra")
-        if not self.browser:
-            subprocess.run(f'netstat -ano | findstr {PORTA}', shell=True)
-            subprocess.run(["powershell", "-c", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine"])
-        self.pagina = aspetta(lambda: next(g for g in self.browser.contexts[0].pages if "gamingcenter" in g.url), 30)
+        self.browser, self.pagina = aspetta(lambda: self.collega(p), 60, 0.5, "non mi collego alla finestra")
         self.pagina.on("pageerror", lambda e: self.errori.append(str(e)))
         self.pagina.on("console", lambda m: self.errori.append(m.text) if m.type == "error" and "404" not in m.text else None)
         self.pagina.wait_for_selector("#voci button", timeout=30000)
         self.avvio = time.time() - inizio
+
+    @staticmethod
+    def collega(p):
+        """Se ci si collega prima che la pagina sia partita Playwright non la vede: allora si stacca e riprova."""
+        browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}")
+        for pagina in browser.contexts[0].pages:
+            if "gamingcenter" in pagina.url:
+                return browser, pagina
+        browser.close()
+        return None
 
     def vai(self, dove, attesa=1.5):
         self.pagina.evaluate("d => { location.hash = '#/' + d; }", dove)
@@ -214,8 +220,12 @@ def programmi(p, quale):
     visto = aspetta(lambda: "Scarico" in riga.inner_text() and "MB" in riga.inner_text(), 60, 0.1)
     segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
     foto("7-installa")
-    fatto = aspetta(lambda: (x := g.evaluate(stato, quale))["presenza"] != "assente" and x.get("versione") and not x.get("lavoro", {}).get("fase") in ("scarico", "installo") and x, 420, 1)
+    aspetta(lambda: (g.evaluate(stato, quale).get("lavoro") or {}).get("fase") not in ("attesa", "scarico", "installo"), 420, 1)
+    fatto = aspetta(lambda: (x := g.evaluate(stato, quale))["presenza"] != "assente" and x.get("versione") and x, 40, 1)
     segna("installato", fatto, fatto or g.evaluate(stato, quale))
+    if not fatto:
+        subprocess.run(["winget", "list", "--id", g.evaluate("id => id", quale), "--accept-source-agreements"])
+        subprocess.run(["powershell", "-c", f"Get-StartApps | Where-Object Name -like '*{nome}*' | Format-List"])
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 20)
           and aspetta(lambda: riga.locator("img").first.evaluate("i => i.naturalWidth") == 128, 10))
     foto("8-installato")
@@ -230,7 +240,8 @@ def programmi(p, quale):
 
 
 with sync_playwright() as p:
-    for prova in (lambda: con_i_giochi(p), lambda: programmi(p, os.environ.get("GC_PROGRAMMA", "moonlight"))):
+    solo = os.environ.get("GC_SOLO", "")
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, os.environ.get("GC_PROGRAMMA", "moonlight")))) if solo in ("", n)]:
         try:
             gc = prova()
             print("--- diario\n" + gc.diario())

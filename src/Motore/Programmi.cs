@@ -123,6 +123,7 @@ public sealed class Programmi : IDisposable
             {
                 (pacchetti, guaio, controllato) = (letti, null, true);
             }
+            diario.Scrivi("programmi", $"{letti.Count} installati secondo winget, {letti.Values.Count(p => p.DaAggiornare)} da aggiornare, {menu.Count} voci nel menu Start");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

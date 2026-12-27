@@ -13,7 +13,8 @@ web.addEventListener("message", ({ data }) => {
     const attesa = attese.get(data.n);
     attese.delete(data.n);
     if (data.ok) {
-        attesa?.bene(data.d);
+        // Anche quando non c'è niente da dire si risponde null: undefined vuol dire che è andata male
+        attesa?.bene(data.d ?? null);
     } else {
         attesa?.male(new Error(data.e));
     }
