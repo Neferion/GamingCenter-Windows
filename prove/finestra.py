@@ -155,7 +155,7 @@ def acceso(gioco):
 
 def con_i_giochi(p):
     print("\n== Con una libreria di Steam (finta, ma con giochi veri)")
-    base = Path(os.environ["RUNNER_TEMP"] if "RUNNER_TEMP" in os.environ else os.environ["TEMP"]) / "gc"
+    base = CASA / "gc"
     shutil.rmtree(base, ignore_errors=True)
     subprocess.run([sys.executable, str(QUI / "steam_finto.py"), str(base / "steam")], check=True)
     gc = Programma(p, base / "dati", base / "steam")
@@ -361,7 +361,7 @@ with sync_playwright() as p:
             foto("guaio")
             segna("la prova è arrivata in fondo", False, repr(e)[:900])
             subprocess.run(["taskkill", "/IM", "GamingCenter.exe", "/F"], capture_output=True)
-            for f in Path(os.environ.get("RUNNER_TEMP", os.environ["TEMP"])).glob("gc*/**/diario.txt"):
+            for f in CASA.glob("gc*/**/diario.txt"):
                 print("--- diario\n" + f.read_text(encoding="utf-8"))
 
 (USCITA / "esiti.json").write_text(json.dumps(esiti, ensure_ascii=False, indent=1), encoding="utf-8")
