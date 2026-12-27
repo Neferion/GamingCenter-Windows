@@ -194,6 +194,22 @@ def con_i_giochi(p):
     foto("5-cinema")
     g.keyboard.press("Escape")
 
+    # Claude: con una chiave inventata, ma con il server vero e la cifratura vera di Windows
+    finta = "sk-ant-prova-non-valida"
+    gc.vai("ia")
+    g.fill(".claude input", finta)
+    g.click(".claude button.oro")
+    segna("Anthropic risponde, e non accetta una chiave inventata", aspetta(lambda: "non riconosce questa chiave" in g.inner_text("#avvisi"), 20), g.inner_text("#avvisi").replace("\n", " "))
+    subprocess.run(["powershell", "-c", "Add-Type -AssemblyName System.Security; [IO.File]::WriteAllBytes('" + str(gc.cartella / "chiave.bin")
+                    + "', [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('" + finta + "'), $null, 'CurrentUser'))"], check=True)
+    gc.vai("impostazioni")
+    gc.vai("ia")
+    g.fill(".claude textarea", "Ciao")
+    g.press(".claude textarea", "Enter")
+    segna("legge la chiave cifrata da Windows e la usa", aspetta(lambda: "non riconosce questa chiave" in g.inner_text(".claude"), 20), g.inner_text(".claude").replace("\n", " ")[:200])
+    foto("6-claude")
+    (gc.cartella / "chiave.bin").unlink()
+
     # Un gioco che parte: la finestra si fa da parte, e poi torna
     acceso(1091500)
     fatta = aspetta(lambda: u32.IsIconic(gc.h), 12)
@@ -243,14 +259,14 @@ def programmi(p, quale, numero="", vecchia=""):
 
     segna("accoglie chi non ha Steam", aspetta(lambda: "Cosa giochi oggi?" in g.inner_text(".palco"), 15))
     time.sleep(3)
-    foto("6-senza-steam")
+    foto("7-senza-steam")
     s = aspetta(lambda: (x := stato())["controllato"] and x, 180, 0.5)
     segna("winget risponde", s and not s["guaio"], s)
 
     if vecchia:
         segna("vede la versione vecchia", s and s["presenza"] == "daAggiornare" and s["versione"].startswith(vecchia[:3]), f"{s.get('versione')} -> {s.get('ultima')}")
         gc.vai("aggiornamenti")
-        foto("7-da-aggiornare")
+        foto("8-da-aggiornare")
         riga.locator("button", has_text="Aggiorna").first.click()
         time.sleep(1)
         aspetta(lambda: fermo(stato), 420, 1)
@@ -264,13 +280,13 @@ def programmi(p, quale, numero="", vecchia=""):
     riga.locator("button", has_text="Installa").first.click()
     visto = aspetta(lambda: "Scarico" in riga.inner_text() and "MB" in riga.inner_text(), 60, 0.1)
     segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
-    foto("8-installa")
+    foto("9-installa")
     aspetta(lambda: fermo(stato), 600, 1)
     fatto = aspetta(lambda: (x := stato())["siToglie"] and x["presenza"] == "presente" and x, 40, 1)
     segna("installato", fatto, fatto or stato())
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)
           and aspetta(lambda: riga.locator("img").first.evaluate("i => i.naturalWidth") == 128, 10))
-    foto("9-installato")
+    foto("10-installato")
     if not fatto:
         subprocess.run(["winget", "list", nome, "--accept-source-agreements"])
         subprocess.run(["powershell", "-c", f"Get-StartApps | Where-Object Name -like '*{nome}*' | Format-List"])
@@ -279,7 +295,7 @@ def programmi(p, quale, numero="", vecchia=""):
     nuovi = aspetta(lambda: processi() - prima, 25, 1)
     segna("si apre dal suo pulsante", nuovi, sorted(nuovi or []))
     time.sleep(3)
-    foto("10-aperto")
+    foto("11-aperto")
     for processo in nuovi or []:
         subprocess.run(["taskkill", "/IM", processo, "/F"], capture_output=True)
     u32.SetForegroundWindow(gc.h)
@@ -305,7 +321,7 @@ def togli(gc, riga, stato):
     riga.locator("[role=menuitem]", has_text="Disinstalla").click()
     gc.pagina.click("#domanda button[value=si]")
     segna("disinstallato", aspetta(lambda: stato()["presenza"] == "assente" and fermo(stato), 150, 1), stato())
-    foto("11-disinstallato")
+    foto("12-disinstallato")
 
 
 with sync_playwright() as p:
