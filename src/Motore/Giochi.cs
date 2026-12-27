@@ -64,10 +64,14 @@ public sealed class Giochi : IDisposable
         try
         {
             await Completa(chiusura.Token);
-            while (!chiusura.IsCancellationRequested)
+            for (var giro = 1; ; giro++)
             {
-                await Task.Delay(Riposo ? 12000 : 2500, chiusura.Token);
-                Guarda();
+                await Task.Delay(2500, chiusura.Token);
+                // Sapere se un gioco si è chiuso non costa niente, e la finestra deve tornare subito
+                if (!Riposo || giro % 5 == 0 || sistema.GiocoAcceso != acceso)
+                {
+                    Guarda();
+                }
                 if (interrotta && Environment.TickCount64 >= riprovaAlle)
                 {
                     await Completa(chiusura.Token);
