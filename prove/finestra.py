@@ -133,11 +133,11 @@ def tasto_windows(lettera):
         u32.keybd_event(codice, 0, come, 0)
 
 
-def nel_centro(testo):
+def nel_centro(testo, **quali):
     """Qualcosa nel centro notifiche, già aperto: il centro del pezzo che comincia così."""
     for w in Desktop(backend="uia").windows():
-        if "otification" in w.element_info.name or w.element_info.class_name == "Windows.UI.Core.CoreWindow":
-            for e in w.descendants():
+        if w.element_info.name == "Notification Center":
+            for e in w.descendants(**quali):
                 if e.element_info.name.startswith(testo) and e.rectangle().width() > 0:
                     punto = e.rectangle().mid_point()
                     return punto.x, punto.y
@@ -148,10 +148,8 @@ def disturba():
     """Le macchine di GitHub nascono in «Non disturbare», un PC di casa no: lì gli avvisi si vedono arrivare."""
     tasto_windows("N")
     time.sleep(3)
-    print("   finestre:", [(w.element_info.name, w.element_info.class_name) for w in Desktop(backend="uia").windows()])
-    punto = aspetta(lambda: nel_centro("Do not disturb"), 5, dillo="non disturbare")
+    punto = aspetta(lambda: nel_centro("Do not disturb", control_type="Button"), 5, dillo="non disturbare")
     if punto:
-        print("   Non disturbare:", punto)
         topo(*punto, "giu", "su")
         time.sleep(1)
     foto("0-centro-notifiche")
@@ -219,6 +217,9 @@ class Programma:
     def segui(self, processo):
         self.processo = processo
         self.h = aspetta(lambda: finestra(processo.pid), 60)
+        self.attacca()
+
+    def attacca(self):
         self.browser, self.pagina = aspetta(lambda: self.collega(self.p), 60, 0.5, "non mi collego alla finestra")
         self.pagina.on("pageerror", lambda e: self.errori.append(str(e)))
         self.pagina.on("console", lambda m: self.errori.append(m.text) if m.type == "error" and "404" not in m.text else None)
@@ -233,6 +234,10 @@ class Programma:
                 return browser, pagina
         browser.close()
         return None
+
+    def stacca(self):
+        """Finché Playwright è collegato la pagina si crede sempre in vista, anche a finestra nascosta."""
+        self.browser.close()
 
     def vai(self, dove, attesa=1.5):
         self.pagina.evaluate("d => { location.hash = '#/' + d; }", dove)
@@ -493,9 +498,17 @@ def screenshot(gc):
     g.locator("#cinema button", has_text="Mostra nella cartella").click()
     aperta = aspetta(lambda: finestra_di("Cyberpunk 2077"), 15)
     segna("si apre la sua cartella", aperta)
-    scelto = aspetta(lambda: [e.element_info.name for e in Desktop(backend="uia").window(handle=aperta).descendants(control_type="ListItem") if e.is_selected()], 15, dillo="il file scelto")
-    segna("con il file già scelto", scelto and scelto[0].startswith("Cyberpunk 2077 Screenshot 2026.12.26"), scelto)
+    scelti = lambda: [e.element_info.name for e in Desktop(backend="uia").window(handle=aperta).descendants(control_type="ListItem") if e.is_selected()]
+    scelto = aspetta(scelti, 8, dillo="il file scelto")
     foto("16-cartella")
+    if not scelto:
+        # La prima finestra di Esplora file qui ci mette un'eternità ad aprirsi, e intanto si scorda cosa scegliere
+        print("   al primo colpo non sceglie il file: riprovo")
+        u32.SetForegroundWindow(gc.h)
+        g.locator("#cinema button", has_text="Mostra nella cartella").click()
+        scelto = aspetta(scelti, 8, dillo="il file scelto")
+        foto("16-cartella-2")
+    segna("con il file già scelto", scelto and scelto[0].startswith("Cyberpunk 2077 Screenshot 2026.12.26"), scelto)
     if aperta:
         u32.PostMessageW(aperta, 0x10, 0, 0)
     g.keyboard.press("Escape")
@@ -526,7 +539,12 @@ def background(gc):
     g = gc.pagina
     gc.vai("inizio", 3)
     grande = bool(u32.IsZoomed(gc.h))
-    sveglio = quanto_pesa(gc.processo.pid)
+    aspetta(lambda: g.evaluate("(() => { const v = document.querySelector('.palco video'); return v && !v.paused; })()"), 30, dillo="il trailer")
+    g.evaluate("""() => {
+        window.viste = [];
+        document.addEventListener('visibilitychange', () => window.viste.push(document.hidden ? [...document.querySelectorAll('video')].filter(v => !v.paused).length : 'torna'));
+    }""")
+    sveglio = quanto_pesa(gc.processo.pid), quanto_lavora(gc.processo.pid, 5)
     gc.via()
     chiede = aspetta(gc.domanda, 5)
     time.sleep(0.4)
@@ -537,12 +555,17 @@ def background(gc):
     foto("18-in-background")
     dove = icona(gc.processo.pid)
     segna("quando si chiude chiede, e può restare in background", chiede and nascosta and gc.processo.poll() is None and dove, dove)
-    segna("nascosta, la pagina si ferma", g.evaluate("document.hidden && [...document.querySelectorAll('video')].every(v => v.paused)"))
-    time.sleep(4)
+    gc.stacca()
+    time.sleep(5)
     lavora = quanto_lavora(gc.processo.pid, 20)
-    segna("in background non dà fastidio ai giochi", lavora < 20, f"{lavora:.1f} ms di processore al secondo; memoria {sveglio:.0f} -> {quanto_pesa(gc.processo.pid):.0f} MB")
-
+    segna("in background non dà fastidio ai giochi", lavora < 20,
+          f"processore {sveglio[1]:.0f} -> {lavora:.1f} ms al secondo; memoria {sveglio[0]:.0f} -> {quanto_pesa(gc.processo.pid):.0f} MB")
     clic_icona(gc.processo.pid, "sinistro")
+    aspetta(gc.visibile, 5)
+    time.sleep(1)
+    gc.attacca()
+    g = gc.pagina
+    segna("nascosta, la pagina si ferma, e poi riprende", g.evaluate("window.viste") == [0, "torna"], g.evaluate("window.viste"))
     segna("un clic sull'icona e torna com'era", aspetta(gc.visibile, 5) and bool(u32.IsZoomed(gc.h)) == grande and aspetta(lambda: not g.evaluate("document.hidden"), 5),
           "davanti a tutte" if u32.GetForegroundWindow() == gc.h else "non è davanti")
     time.sleep(1)
