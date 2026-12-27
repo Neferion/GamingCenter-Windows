@@ -10,7 +10,7 @@
           "programmi": [
             { "id": "steam", "nome": "Steam", "testo": "Il negozio più grande. I tuoi giochi di Steam li trovi già nel Gaming Center.", "winget": "Valve.Steam", "avvio": ["Steam"], "cerca": "valve counter strike dota", "sito": "https://store.steampowered.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.valvesoftware.Steam.png" },
             { "id": "epic", "nome": "Epic Games", "testo": "Fortnite, Rocket League, e ogni settimana un gioco in regalo.", "winget": "EpicGames.EpicGamesLauncher", "avvio": ["Epic Games Launcher"], "cerca": "fortnite rocket league fall guys epic launcher gratis", "sito": "https://store.epicgames.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.epicgames.launcher.png" },
-            { "id": "gog", "nome": "GOG Galaxy", "testo": "Giochi senza protezioni, anche i classici di una volta.", "winget": "GOG.Galaxy", "avvio": ["GOG GALAXY", "GOG Galaxy*"], "cerca": "gog witcher cyberpunk drm classici", "sito": "https://www.gog.com", "logo": "https://store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-180x180.png" },
+            { "id": "gog", "nome": "GOG Galaxy", "testo": "Giochi senza protezioni, anche i classici di una volta.", "winget": "GOG.Galaxy", "avvio": ["GOG GALAXY"], "cerca": "gog witcher cyberpunk drm classici", "sito": "https://www.gog.com", "logo": "https://store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-180x180.png" },
             { "id": "battlenet", "nome": "Battle.net", "testo": "World of Warcraft, Diablo, Overwatch, Hearthstone.", "winget": "Blizzard.BattleNet", "cartella": "%ProgramFiles(x86)%\\Battle.net", "avvio": ["Battle.net"], "cerca": "blizzard wow world of warcraft diablo overwatch starcraft hearthstone", "sito": "https://www.battle.net" },
             { "id": "ea", "nome": "EA app", "testo": "The Sims, Mass Effect, EA SPORTS FC, It Takes Two.", "winget": "ElectronicArts.EADesktop", "avvio": ["EA", "EA app"], "cerca": "origin electronic arts sims mass effect dragon age need for speed battlefield it takes two fifa", "sito": "https://www.ea.com/ea-app" },
             { "id": "ubisoft", "nome": "Ubisoft Connect", "testo": "Assassin's Creed, Far Cry, Anno, Rainbow Six.", "winget": "Ubisoft.Connect", "avvio": ["Ubisoft Connect"], "cerca": "uplay assassin creed far cry anno the division rainbow six siege", "sito": "https://www.ubisoft.com", "logo": "https://www.ubisoft.com/favicon.ico" },
@@ -55,7 +55,7 @@
         {
           "titolo": "Registrare e trasmettere",
           "programmi": [
-            { "id": "obs", "nome": "OBS Studio", "testo": "Dirette su Twitch e YouTube, e registrazioni.", "winget": "OBSProject.OBSStudio", "avvio": ["OBS Studio*"], "cerca": "streaming twitch youtube diretta registra", "sito": "https://obsproject.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.obsproject.Studio.png" }
+            { "id": "obs", "nome": "OBS Studio", "testo": "Dirette su Twitch e YouTube, e registrazioni.", "winget": "OBSProject.OBSStudio", "avvio": ["OBS Studio", "OBS Studio (64bit)"], "cerca": "streaming twitch youtube diretta registra", "sito": "https://obsproject.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.obsproject.Studio.png" }
           ]
         },
         {
@@ -96,7 +96,7 @@
         {
           "titolo": "Tutto in uno",
           "programmi": [
-            { "id": "retroarch", "nome": "RetroArch", "testo": "Decine di console in un programma. Più libertà, più impostazioni.", "winget": "Libretro.RetroArch", "avvio": ["RetroArch*"], "cerca": "emulatore nes snes megadrive gameboy retro", "sito": "https://www.retroarch.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.libretro.RetroArch.png" },
+            { "id": "retroarch", "nome": "RetroArch", "testo": "Decine di console in un programma. Più libertà, più impostazioni.", "winget": "Libretro.RetroArch", "avvio": ["RetroArch"], "cerca": "emulatore nes snes megadrive gameboy retro", "sito": "https://www.retroarch.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.libretro.RetroArch.png" },
             { "id": "esde", "nome": "ES-DE", "testo": "La vetrina per i tuoi giochi emulati, da sfogliare con il controller. Si scarica dal suo sito.", "avvio": ["ES-DE"], "cerca": "emulationstation frontend copertine", "sito": "https://es-de.org" }
           ]
         },
@@ -104,7 +104,7 @@
           "titolo": "Una console alla volta",
           "programmi": [
             { "id": "duckstation", "nome": "DuckStation", "testo": "PlayStation.", "winget": "Stenzek.DuckStation", "avvio": ["DuckStation*"], "comando": "duckstation", "cerca": "ps1 psx emulatore", "sito": "https://www.duckstation.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.duckstation.DuckStation.png" },
-            { "id": "pcsx2", "nome": "PCSX2", "testo": "PlayStation 2.", "winget": "PCSX2Team.PCSX2", "avvio": ["PCSX2*"], "cerca": "ps2 emulatore", "sito": "https://pcsx2.net", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/net.pcsx2.PCSX2.png" },
+            { "id": "pcsx2", "nome": "PCSX2", "testo": "PlayStation 2.", "winget": "PCSX2Team.PCSX2", "avvio": ["PCSX2", "PCSX2*"], "cerca": "ps2 emulatore", "sito": "https://pcsx2.net", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/net.pcsx2.PCSX2.png" },
             { "id": "rpcs3", "nome": "RPCS3", "testo": "PlayStation 3. Si scarica dal suo sito.", "avvio": ["RPCS3"], "cerca": "ps3 emulatore", "sito": "https://rpcs3.net/download", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/net.rpcs3.RPCS3.png" },
             { "id": "ppsspp", "nome": "PPSSPP", "testo": "PSP.", "winget": "PPSSPPTeam.PPSSPP", "avvio": ["PPSSPP*"], "file": "%ProgramFiles%\\PPSSPP\\PPSSPPWindows64.exe", "cerca": "psp emulatore", "sito": "https://www.ppsspp.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.ppsspp.PPSSPP.png" },
             { "id": "dolphin", "nome": "Dolphin", "testo": "GameCube e Wii. Su winget c'è una versione vecchia: meglio il suo sito.", "avvio": ["Dolphin*"], "cerca": "gamecube wii emulatore", "sito": "https://dolphin-emu.org/download/", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.DolphinEmu.dolphin-emu.png" },
@@ -127,14 +127,14 @@
             { "id": "xcloud", "nome": "Xbox Cloud Gaming", "testo": "Il catalogo di Game Pass, senza scaricare niente. Si apre nel browser.", "pagina": "https://www.xbox.com/it-IT/play", "cerca": "game pass xcloud microsoft", "sito": "https://www.xbox.com/it-IT/cloud-gaming", "logo": "https://cms-assets.xboxservices.com/assets/73/60/73601350-03f6-4fe5-a213-bce56aefff33.png" },
             { "id": "luna", "nome": "Amazon Luna", "testo": "Una scelta di giochi compresa in Prime. Si apre nel browser.", "pagina": "https://luna.amazon.it/", "cerca": "amazon prime gaming", "sito": "https://luna.amazon.it", "logo": "https://m.media-amazon.com/images/G/01/T/TC05316420/A07531864/brand/Round_Icon_128x128.png" },
             { "id": "boosteroid", "nome": "Boosteroid", "testo": "I giochi che hai già, su un PC a distanza. Si apre nel browser.", "pagina": "https://cloud.boosteroid.com/", "cerca": "streaming", "sito": "https://boosteroid.com" },
-            { "id": "shadow", "nome": "Shadow PC", "testo": "Un PC Windows intero a distanza, con i giochi che ci metti tu.", "winget": "Shadow.Shadow", "avvio": ["Shadow PC*", "Shadow"], "cerca": "shadowpc shadow tech windows", "sito": "https://shadow.tech", "logo": "https://shadow.tech/app/themes/wpz/static//favicon/apple-touch-icon.png" }
+            { "id": "shadow", "nome": "Shadow PC", "testo": "Un PC Windows intero a distanza, con i giochi che ci metti tu.", "winget": "Shadow.Shadow", "avvio": ["Shadow PC"], "cerca": "shadowpc shadow tech windows", "sito": "https://shadow.tech", "logo": "https://shadow.tech/app/themes/wpz/static//favicon/apple-touch-icon.png" }
           ]
         },
         {
           "titolo": "Da casa tua",
           "programmi": [
             { "id": "sunshine", "nome": "Sunshine", "testo": "Fa giocare gli altri schermi di casa con questo PC.", "winget": "LizardByte.Sunshine", "avvio": ["Sunshine"], "cerca": "moonlight gamestream server streaming locale", "sito": "https://app.lizardbyte.dev/Sunshine", "logo": "https://raw.githubusercontent.com/LizardByte/Sunshine/master/sunshine.png" },
-            { "id": "moonlight", "nome": "Moonlight", "testo": "Gioca qui con un altro PC che ha Sunshine.", "winget": "MoonlightGameStreamingProject.Moonlight", "avvio": ["Moonlight*"], "cerca": "sunshine gamestream streaming locale", "sito": "https://moonlight-stream.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.moonlight_stream.Moonlight.png" },
+            { "id": "moonlight", "nome": "Moonlight", "testo": "Gioca qui con un altro PC che ha Sunshine.", "winget": "MoonlightGameStreamingProject.Moonlight", "avvio": ["Moonlight"], "cerca": "sunshine gamestream streaming locale", "sito": "https://moonlight-stream.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.moonlight_stream.Moonlight.png" },
             { "id": "steamlink", "nome": "Steam Link", "testo": "I giochi di Steam di un altro PC, su questo schermo.", "winget": "Valve.SteamLink", "avvio": ["Steam Link"], "cerca": "remote play streaming locale", "sito": "https://store.steampowered.com/remoteplay", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.valvesoftware.SteamLink.png" },
             { "id": "psremote", "nome": "PS Remote Play", "testo": "La tua PlayStation 4 o 5 a distanza. È quello di Sony.", "winget": "PlayStation.PSRemotePlay", "avvio": ["PS Remote Play", "Riproduzione remota PS", "PS*Remote*"], "cerca": "playstation ps5 ps4 riproduzione remota sony", "sito": "https://remoteplay.dl.playstation.net/remoteplay/lang/it/", "logo": "https://remoteplay.dl.playstation.net/remoteplay/favicon.ico" },
             { "id": "chiaki", "nome": "chiaki-ng", "testo": "PlayStation a distanza con più impostazioni. Non è di Sony.", "winget": "StreetPea.chiaki-ng", "avvio": ["chiaki-ng"], "cerca": "playstation remote play ps5 ps4", "sito": "https://streetpea.github.io/chiaki-ng", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/io.github.streetpea.Chiaki4deck.png" }

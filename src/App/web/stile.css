@@ -51,8 +51,11 @@ button { border: 0; background: none; padding: 0; cursor: default; }
 :focus-visible { outline: 2px solid var(--oro-chiaro); outline-offset: 2px; }
 ::selection { background: var(--oro); color: var(--su-oro); }
 
-/* Le barre di scorrimento di Windows sono larghe e chiare: queste stanno zitte */
-* { scrollbar-width: thin; scrollbar-color: var(--piano-su) transparent; }
+/* Le barre di scorrimento di Windows sono larghe e con le frecce: queste stanno zitte */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: var(--piano-su) content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #46507f; }
+.fila::-webkit-scrollbar { display: none; }
 
 /* --- Barra a sinistra ------------------------------------------------------------------- */
 
@@ -262,7 +265,7 @@ main { grid-column: 2; min-width: 0; height: 100vh; overflow: hidden auto; scrol
 .scaffale header { display: flex; align-items: baseline; gap: 14px; padding: 0 var(--margine); margin-bottom: 12px; }
 .scaffale header p { color: var(--testo-basso); }
 .scaffale header .bottone { margin-left: auto; align-self: center; }
-.fila { display: flex; gap: 14px; overflow-x: auto; padding: 5px var(--margine) 10px; scroll-padding: 0 var(--margine); scroll-snap-type: x proximity; scrollbar-width: none; }
+.fila { display: flex; gap: 14px; overflow-x: auto; padding: 5px var(--margine) 10px; scroll-padding: 0 var(--margine); scroll-snap-type: x proximity; }
 .fila > * { flex: none; scroll-snap-align: start; }
 .scorri {
     position: absolute;
@@ -379,10 +382,12 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 .menu li button:is(:hover, :focus-visible) { background: #3a4474; }
 
 .nota { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; padding: 14px 18px; border-radius: 10px; background: var(--piano); }
-.nota p { flex: 1; min-width: 0; max-width: 80ch; }
+.nota p { flex: 1; min-width: 0; }
 .nota svg { color: var(--oro); }
 .strisce > div > .nota { margin: 26px var(--margine) 0; }
+.strisce > div > .scaffale:first-child { margin-top: 32px; }
 .testa-scopri { padding-bottom: 0; }
+.testa-scopri + div > .scaffale:first-child { margin-top: 0; }
 
 .vuoto-pagina { display: grid; justify-items: start; gap: 14px; padding: 40px 0; max-width: 60ch; color: var(--testo-piano); }
 

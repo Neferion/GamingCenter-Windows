@@ -160,7 +160,7 @@ export function quandoFu(secondi) {
     }
     if (giorni < 330) {
         const nome = mese.format(allora);
-        return /^[aeiou]/.test(nome) ? `ad ${nome}` : `a ${nome}`;
+        return nome.startsWith("a") ? `ad ${nome}` : `a ${nome}`;
     }
     return `nel ${allora.getFullYear()}`;
 }

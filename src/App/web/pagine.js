@@ -157,7 +157,7 @@ export function inizio() {
 
     function daMostrare() {
         const miei = stato.giochi.giochi;
-        const arrivo = miei.filter(g => g.stato === "inArrivo" || g.stato === "inPausa");
+        const arrivo = miei.filter(inViaggio);
         const pronti = miei.filter(g => g.stato === "pronto" || g.stato === "daAggiornare");
         const passati = pronti.length + arrivo.length < 6 ? miei.filter(g => g.stato === "assente" && g.ultima > 0) : [];
         return [...pronti.slice(0, 1), ...arrivo, ...pronti.slice(1), ...passati].slice(0, 16);
@@ -217,9 +217,11 @@ function bottoniDi(id) {
 
 // --- I tuoi giochi ------------------------------------------------------------------------------------
 
+const inViaggio = gioco => gioco.stato === "inArrivo" || gioco.stato === "inPausa";
 const FILTRI = { tutti: "Tutti", qui: "Installati", altrove: "Da installare" };
 const ORDINI = {
-    ultimi: ["Giocati di recente", (a, b) => b.ultima - a.ultima || a.nome.localeCompare(b.nome, "it")],
+    // Quelli in arrivo davanti: sono i più recenti di tutti
+    ultimi: ["Giocati di recente", (a, b) => inViaggio(b) - inViaggio(a) || b.ultima - a.ultima || a.nome.localeCompare(b.nome, "it")],
     nome: ["Nome", (a, b) => a.nome.localeCompare(b.nome, "it", { numeric: true })],
     ore: ["Tempo di gioco", (a, b) => b.minuti - a.minuti],
     spazio: ["Spazio su disco", (a, b) => b.spazio - a.spazio],

@@ -36,15 +36,18 @@ def foto(nome):
     ImageGrab.grab().save(USCITA / f"{nome}.png")
 
 
-def aspetta(condizione, secondi=20, passo=0.25):
+def aspetta(condizione, secondi=20, passo=0.25, dillo=None):
     fine = time.time() + secondi
+    guaio = None
     while time.time() < fine:
         try:
             if valore := condizione():
                 return valore
-        except Exception:
-            pass
+        except Exception as e:
+            guaio = e
         time.sleep(passo)
+    if dillo:
+        print(f"   {dillo}: {repr(guaio)[:700]}", flush=True)
     return None
 
 
@@ -84,7 +87,10 @@ class Programma:
         self.processo = subprocess.Popen([str(EXE)], env=ambiente)
         self.h = aspetta(lambda: finestra(self.processo.pid), 60)
         self.errori = []
-        self.browser = aspetta(lambda: p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}"), 60, 0.5)
+        self.browser = aspetta(lambda: p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}"), 40, 0.5, "non mi collego alla finestra")
+        if not self.browser:
+            subprocess.run(f'netstat -ano | findstr {PORTA}', shell=True)
+            subprocess.run(["powershell", "-c", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine"])
         self.pagina = aspetta(lambda: next(g for g in self.browser.contexts[0].pages if "gamingcenter" in g.url), 30)
         self.pagina.on("pageerror", lambda e: self.errori.append(str(e)))
         self.pagina.on("console", lambda m: self.errori.append(m.text) if m.type == "error" and "404" not in m.text else None)
