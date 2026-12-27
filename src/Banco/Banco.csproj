@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Il banco di prova: la stessa finestra e lo stesso motore, in un browser qualunque e senza Windows. Non fa parte del programma. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>GamingCenter.Banco</RootNamespace>
+    <AssemblyName>Banco</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Motore/Motore.csproj" />
+  </ItemGroup>
+</Project>

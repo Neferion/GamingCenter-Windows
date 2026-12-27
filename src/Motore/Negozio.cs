@@ -64,6 +64,9 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
 
     private static readonly TimeSpan Fresco = TimeSpan.FromHours(20);
 
+    // Nudità, contenuti sessuali e simili: vere, ma non aiutano a scegliere un gioco
+    private static readonly HashSet<int> DaTacere = [5611, 6650, 9130, 12095, 24904];
+
     private static readonly object Contesto = new { language = "italian", country_code = "IT", steam_realm = 1 };
 
     private static readonly object Tutto = new
@@ -90,19 +93,30 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
     public async Task<IReadOnlyDictionary<int, Articolo>> Articoli(IEnumerable<int> numeri, CancellationToken stop = default)
     {
         var chiesti = numeri.Distinct().ToList();
-        var vecchi = chiesti.Where(n => !Recente(Noto(n))).ToList();
         try
         {
-            foreach (var gruppo in vecchi.Chunk(PerVolta))
-            {
-                await Scarica(gruppo, stop);
-            }
+            await Rinfresca(chiesti, stop);
         }
         catch (Problema)
         {
             // Senza rete si va avanti con quello che c'è
         }
-        return chiesti.Select(Noto).OfType<Articolo>().Where(a => a.Esiste).ToDictionary(a => a.Id);
+        return Pronti(chiesti);
+    }
+
+    /// <summary>Le schede che ci sono già, anche vecchie, senza toccare la rete.</summary>
+    public IReadOnlyDictionary<int, Articolo> Pronti(IEnumerable<int> numeri) =>
+        numeri.Distinct().Select(Noto).OfType<Articolo>().Where(a => a.Esiste).ToDictionary(a => a.Id);
+
+    /// <summary>Scarica le schede che mancano o sono vecchie. Vero se è arrivato qualcosa. Problema se Steam non risponde.</summary>
+    public async Task<bool> Rinfresca(IEnumerable<int> numeri, CancellationToken stop)
+    {
+        var vecchi = numeri.Distinct().Where(n => !Recente(Noto(n))).ToList();
+        foreach (var gruppo in vecchi.Chunk(PerVolta))
+        {
+            await Scarica(gruppo, stop);
+        }
+        return vecchi.Count > 0;
     }
 
     /// <summary>La scheda di un gioco solo, o null se il negozio non la mostra.</summary>
@@ -160,7 +174,7 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
             {
                 var scelti = (await numeri).Take(30).ToList();
                 var schede = await Articoli(scelti, stop);
-                var giochi = scelti.Where(schede.ContainsKey).Select(n => schede[n]).Where(a => a is { EUnGioco: true, Vietato: false }).Take(18).ToList();
+                var giochi = scelti.Where(schede.ContainsKey).Select(n => schede[n]).Where(a => a is { Tipo: 0, Vietato: false }).Take(18).ToList();
                 if (giochi.Count > 0)
                 {
                     vetrine.Add(new Vetrina(titolo, spiega, giochi));
@@ -288,7 +302,7 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
             Giudizio = Parola(giudizio?["review_score_label"]) is { Length: > 0 } parere
                 ? new Giudizio(parere, (int)Intero(giudizio?["percent_positive"]), (int)Intero(giudizio?["review_count"]))
                 : null,
-            Etichette = [.. Elenco(voce["tagids"]).Select(t => nomi.GetValueOrDefault((int)Intero(t))).OfType<string>()],
+            Etichette = [.. Elenco(voce["tagids"]).Select(t => (int)Intero(t)).Where(t => !DaTacere.Contains(t)).Select(t => nomi.GetValueOrDefault(t)).OfType<string>()],
             Copertina = Figura("library_capsule_2x", "library_capsule"),
             Sfondo = Figura("library_hero_2x", "library_hero"),
             Testata = Figura("header_2x", "header"),
@@ -415,7 +429,7 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
 
     private static string Pulito(string testo)
     {
-        testo = WebUtility.HtmlDecode(Segni().Replace(testo, " "));
+        testo = Attaccati().Replace(WebUtility.HtmlDecode(Segni().Replace(testo, " ")), " ");
         return Spazi().Replace(testo, " ").Trim();
     }
 
@@ -434,6 +448,10 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spazi();
+
+    // Steam toglie gli a capo degli annunci, e le frasi restano attaccate: "finita.Ora"
+    [GeneratedRegex(@"(?<=\p{Ll}[.!?])(?=\p{Lu})")]
+    private static partial Regex Attaccati();
 
     [GeneratedRegex(@"^\d{2,}_|_\d{3,4}p?(_|$)|16x9|^[A-Za-z0-9]+(_[A-Za-z0-9.]+){3,}$|\.(mp4|mov|webm)$", RegexOptions.IgnoreCase)]
     private static partial Regex DaLavorazione();

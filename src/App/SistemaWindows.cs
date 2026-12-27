@@ -1,0 +1,180 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using GamingCenter.Motore;
+using Microsoft.Win32;
+
+namespace GamingCenter.App;
+
+/// <summary>Il Windows vero: registro, menu Start, icone e programmi da aprire.</summary>
+internal sealed class SistemaWindows : ISistema
+{
+    private const string ChiaveSteam = @"Software\Valve\Steam";
+
+    // Gli unici tipi di indirizzo che il Gaming Center ha motivo di aprire
+    private static readonly HashSet<string> Leciti = ["steam", "https", "ms-windows-store", "ms-settings"];
+
+    private readonly Lazy<Pc> pc = new(LeggiPc);
+
+    public Pc Pc => pc.Value;
+
+    public string? CartellaSteam
+    {
+        get
+        {
+            // Per le prove si può indicare una cartella finta
+            if (Environment.GetEnvironmentVariable("GC_STEAM") is { Length: > 0 } finta)
+            {
+                return finta;
+            }
+            using var mia = Registry.CurrentUser.OpenSubKey(ChiaveSteam);
+            using var tutti = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Valve\Steam");
+            return new[] { mia?.GetValue("SteamPath") as string, tutti?.GetValue("InstallPath") as string }
+                .OfType<string>().Select(c => c.Replace('/', '\\')).FirstOrDefault(c => System.IO.File.Exists(Path.Combine(c, "steam.exe")));
+        }
+    }
+
+    public uint AccountSteam
+    {
+        get
+        {
+            using var chiave = Registry.CurrentUser.OpenSubKey(ChiaveSteam + @"\ActiveProcess");
+            return (uint)(chiave?.GetValue("ActiveUser") as int? ?? 0);
+        }
+    }
+
+    public int GiocoAcceso
+    {
+        get
+        {
+            using var chiave = Registry.CurrentUser.OpenSubKey(ChiaveSteam);
+            return chiave?.GetValue("RunningAppID") as int? ?? 0;
+        }
+    }
+
+    public IReadOnlyList<VoceMenu> MenuStart() => MenuDiAvvio.Voci();
+
+    public byte[]? Icona(VoceMenu voce) => MenuDiAvvio.Icona(voce.Id);
+
+    /// <summary>Lo apre Esplora file, come da un clic nel menu Start: così il programma non eredita niente da noi.</summary>
+    public void Avvia(VoceMenu voce) => Parti(new ProcessStartInfo("explorer.exe", $"\"shell:AppsFolder\\{voce.Id}\""));
+
+    /// <summary>
+    /// I programmi senza installazione winget li tiene in una cartella sua, e li collega solo se Windows glielo permette.
+    /// </summary>
+    public string? Comando(string nome, string pacchetto)
+    {
+        var mia = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet");
+        var tutti = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WinGet");
+        foreach (var radice in new[] { mia, tutti })
+        {
+            var collegamento = Path.Combine(radice, "Links", nome + ".exe");
+            if (System.IO.File.Exists(collegamento))
+            {
+                return collegamento;
+            }
+            try
+            {
+                foreach (var cartella in Directory.EnumerateDirectories(Path.Combine(radice, "Packages"), pacchetto + "_*"))
+                {
+                    if (Directory.EnumerateFiles(cartella, nome + "*.exe", SearchOption.AllDirectories).FirstOrDefault() is { } trovato)
+                    {
+                        return trovato;
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // La cartella non c'è: winget non ha mai installato niente così
+            }
+        }
+        return null;
+    }
+
+    public string? File(string percorso) =>
+        Environment.ExpandEnvironmentVariables(percorso) is var intero && System.IO.File.Exists(intero) ? intero : null;
+
+    public void AvviaFile(string percorso) => Parti(new ProcessStartInfo(percorso) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(percorso) });
+
+    public void Apri(string indirizzo)
+    {
+        if (!Uri.TryCreate(indirizzo, UriKind.Absolute, out var dove) || !Leciti.Contains(dove.Scheme))
+        {
+            throw new Problema("Questo indirizzo non si può aprire da qui.");
+        }
+        Parti(new ProcessStartInfo(indirizzo) { UseShellExecute = true });
+    }
+
+    public void ApriCartella(string cartella) => Parti(new ProcessStartInfo("explorer.exe", $"\"{cartella}\""));
+
+    private static void Parti(ProcessStartInfo cosa)
+    {
+        try
+        {
+            using var _ = Process.Start(cosa);
+        }
+        catch (Win32Exception e)
+        {
+            throw new Problema("Windows non riesce ad aprirlo. Se riguarda un gioco, controlla che Steam sia installato.", e);
+        }
+    }
+
+    // --- Com'è fatto il PC ---
+
+    private static Pc LeggiPc()
+    {
+        using var processore = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+        using var windows = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+        var (scheda, driver) = LeggiScheda();
+        Win32.GetPhysicallyInstalledSystemMemory(out var memoria);
+        var nome = windows?.GetValue("ProductName") as string ?? "Windows";
+        // Nel registro Windows 11 dice ancora di essere il 10
+        if (Environment.OSVersion.Version.Build >= 22000)
+        {
+            nome = nome.Replace("Windows 10", "Windows 11", StringComparison.Ordinal);
+        }
+        return new Pc(
+            (processore?.GetValue("ProcessorNameString") as string)?.Trim() ?? "",
+            scheda,
+            driver,
+            (int)Math.Round(memoria / 1024.0 / 1024.0),
+            $"{nome} {windows?.GetValue("DisplayVersion") as string}".Trim());
+    }
+
+    /// <summary>Fra le schede con uno schermo attaccato, quella con più memoria: quella per giocare, non quella del processore.</summary>
+    private static (string Nome, string Driver) LeggiScheda()
+    {
+        var meglio = (Nome: "", Driver: "", Memoria: -1L);
+        for (uint i = 0; ; i++)
+        {
+            var schermo = new Win32.Schermo { Misura = Marshal.SizeOf<Win32.Schermo>() };
+            if (!Win32.EnumDisplayDevicesW(null, i, ref schermo, 0))
+            {
+                break;
+            }
+            const string macchina = @"\Registry\Machine\";
+            if ((schermo.Stato & 1) == 0 || !schermo.Chiave.StartsWith(macchina, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            using var chiave = Registry.LocalMachine.OpenSubKey(schermo.Chiave[macchina.Length..]);
+            var memoria = chiave?.GetValue("HardwareInformation.qwMemorySize") as long? ?? 0;
+            if (memoria > meglio.Memoria)
+            {
+                meglio = (schermo.Scheda, Driver(chiave, schermo.Scheda), memoria);
+            }
+        }
+        return (meglio.Nome, meglio.Driver);
+    }
+
+    private static string Driver(RegistryKey? chiave, string scheda)
+    {
+        var versione = chiave?.GetValue("DriverVersion") as string ?? "";
+        var cifre = versione.Replace(".", "", StringComparison.Ordinal);
+        // NVIDIA scrive 32.0.15.9186 per la 591.86: contano le ultime cinque cifre
+        return scheda.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) && cifre.Length > 5
+            ? $"{int.Parse(cifre[^5..^2], CultureInfo.InvariantCulture)}.{cifre[^2..]}"
+            : chiave?.GetValue("RadeonSoftwareVersion") as string ?? versione;
+    }
+}

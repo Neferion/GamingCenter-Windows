@@ -4,4 +4,7 @@
     <RootNamespace>GamingCenter.Motore</RootNamespace>
     <AssemblyName>GamingCenter.Motore</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="catalogo.json" LogicalName="catalogo.json" />
+  </ItemGroup>
 </Project>

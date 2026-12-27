@@ -1,0 +1,242 @@
+"""Prova il programma vero su un Windows vero: lo apre, gira le pagine, muove la finestra, installa e toglie un programma.
+
+    python prove/finestra.py GamingCenter.exe [CARTELLA DEI RISULTATI]
+
+Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona.
+"""
+import ctypes
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from ctypes import wintypes
+from pathlib import Path
+
+from PIL import ImageGrab
+from playwright.sync_api import sync_playwright
+
+QUI = Path(__file__).parent
+EXE = Path(sys.argv[1]).resolve()
+USCITA = Path(sys.argv[2] if len(sys.argv) > 2 else "risultati").resolve()
+USCITA.mkdir(parents=True, exist_ok=True)
+PORTA = 9333
+u32 = ctypes.windll.user32
+u32.SetProcessDPIAware()
+esiti = []
+
+
+def segna(nome, bene, dettaglio=""):
+    esiti.append((nome, bool(bene)))
+    print(f"[{'ok' if bene else 'NO'}] {nome}{'  ' + str(dettaglio) if dettaglio != '' else ''}", flush=True)
+
+
+def foto(nome):
+    ImageGrab.grab().save(USCITA / f"{nome}.png")
+
+
+def aspetta(condizione, secondi=20, passo=0.25):
+    fine = time.time() + secondi
+    while time.time() < fine:
+        try:
+            if valore := condizione():
+                return valore
+        except Exception:
+            pass
+        time.sleep(passo)
+    return None
+
+
+def finestra(pid):
+    trovate = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def guarda(h, _):
+        di = wintypes.DWORD()
+        u32.GetWindowThreadProcessId(h, ctypes.byref(di))
+        testo = ctypes.create_unicode_buffer(200)
+        u32.GetWindowTextW(h, testo, 200)
+        if di.value == pid and testo.value == "Gaming Center":
+            trovate.append(h)
+        return True
+
+    u32.EnumWindows(guarda, 0)
+    return trovate[0] if trovate else None
+
+
+def riquadro(h):
+    r = wintypes.RECT()
+    u32.GetWindowRect(h, ctypes.byref(r))
+    return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+class Programma:
+    """Il Gaming Center aperto, con la pagina a portata di mano."""
+
+    def __init__(self, p, cartella, steam=None):
+        ambiente = dict(os.environ, GC_CARTELLA=str(cartella),
+                        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={PORTA} --autoplay-policy=no-user-gesture-required")
+        if steam:
+            ambiente["GC_STEAM"] = str(steam)
+        self.cartella = Path(cartella)
+        inizio = time.time()
+        self.processo = subprocess.Popen([str(EXE)], env=ambiente)
+        self.h = aspetta(lambda: finestra(self.processo.pid), 60)
+        self.errori = []
+        self.browser = aspetta(lambda: p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}"), 60, 0.5)
+        self.pagina = aspetta(lambda: next(g for g in self.browser.contexts[0].pages if "gamingcenter" in g.url), 30)
+        self.pagina.on("pageerror", lambda e: self.errori.append(str(e)))
+        self.pagina.on("console", lambda m: self.errori.append(m.text) if m.type == "error" and "404" not in m.text else None)
+        self.pagina.wait_for_selector("#voci button", timeout=30000)
+        self.avvio = time.time() - inizio
+
+    def vai(self, dove, attesa=1.5):
+        self.pagina.evaluate("d => { location.hash = '#/' + d; }", dove)
+        time.sleep(attesa)
+
+    def chiudi(self):
+        try:
+            self.pagina.click("#finestra [data-cosa=chiudi]", timeout=5000)
+        except Exception as e:
+            print("   chiusura:", str(e)[:200])
+        try:
+            self.processo.wait(20)
+            uscito = True
+        except subprocess.TimeoutExpired:
+            self.processo.kill()
+            uscito = False
+        try:
+            self.browser.close()
+        except Exception:
+            pass
+        return uscito
+
+    def diario(self):
+        f = self.cartella / "diario.txt"
+        return f.read_text(encoding="utf-8") if f.exists() else ""
+
+
+def topo(x, y, *fasi):
+    u32.SetCursorPos(int(x), int(y))
+    for fase in fasi:
+        u32.mouse_event({"giu": 2, "su": 4}[fase], 0, 0, 0, 0)
+        time.sleep(0.08)
+
+
+def con_i_giochi(p):
+    print("\n== Con una libreria di Steam (finta, ma con giochi veri)")
+    base = Path(os.environ["RUNNER_TEMP"] if "RUNNER_TEMP" in os.environ else os.environ["TEMP"]) / "gc"
+    shutil.rmtree(base, ignore_errors=True)
+    subprocess.run([sys.executable, str(QUI / "steam_finto.py"), str(base / "steam")], check=True)
+    gc = Programma(p, base / "dati", base / "steam")
+    g = gc.pagina
+    segna("si apre", gc.h and g, f"{gc.avvio:.1f} secondi")
+    segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() >= 8, 30), g.locator(".fila .copertina").count())
+    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") >= 6, 30))
+    segna("parte il trailer", aspetta(lambda: g.evaluate("(() => { const v = document.querySelector('.palco video'); return v && v.currentTime > 7 && v.videoWidth; })()"), 40),
+          g.evaluate("(() => { const v = document.querySelector('.palco video'); return v ? `${v.videoWidth}x${v.videoHeight}, secondo ${v.currentTime.toFixed(1)}` : 'niente video'; })()"))
+    time.sleep(1)
+    foto("1-inizio")
+
+    prima = riquadro(gc.h)
+    for _ in range(2):
+        g.click("#finestra [data-cosa=riduci]")
+        ridotta = aspetta(lambda: u32.IsIconic(gc.h), 5)
+        u32.ShowWindow(gc.h, 9)
+        aspetta(lambda: not u32.IsIconic(gc.h), 5)
+        time.sleep(0.6)
+    segna("si riduce e torna della stessa misura", ridotta and riquadro(gc.h) == prima, f"{prima} {riquadro(gc.h)}")
+    g.click("#finestra [data-cosa=ingrandisci]")
+    segna("si ingrandisce", aspetta(lambda: u32.IsZoomed(gc.h), 5), riquadro(gc.h))
+    time.sleep(1)
+    foto("2-ingrandita")
+    g.click("#finestra [data-cosa=ingrandisci]")
+    aspetta(lambda: not u32.IsZoomed(gc.h), 5)
+    time.sleep(0.5)
+    segna("torna come prima", riquadro(gc.h) == prima, riquadro(gc.h))
+    x, y, larga, _ = prima
+    topo(x + 330, y + 26, "giu")
+    for i in range(1, 12):
+        topo(x + 330 + i * 6, y + 26 + i * 3)
+        time.sleep(0.03)
+    topo(x + 396, y + 59, "su")
+    time.sleep(0.6)
+    dopo = riquadro(gc.h)
+    segna("si trascina dalla cima", dopo[:2] != prima[:2] and dopo[2:] == prima[2:], f"{prima[:2]} -> {dopo[:2]}")
+
+    for nome in ("giochi", "scopri", "negozi", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni"):
+        gc.vai(nome)
+    segna("il PC si descrive", "GB di RAM" in g.inner_text("main"), g.inner_text(".regole .regola:nth-child(3)").replace("\n", " / "))
+    foto("3-impostazioni")
+    gc.vai("gioco/1091500", 4)
+    segna("scheda di un gioco", g.locator(".media button").count() == 9 and "CD PROJEKT" in g.inner_text(".fatti"))
+    foto("4-scheda")
+    g.click(".media button >> nth=1")
+    segna("trailer a tutta finestra", aspetta(lambda: g.evaluate("(() => { const v = document.querySelector('#cinema video'); return v && v.currentTime > 1; })()"), 25))
+    foto("5-cinema")
+    g.keyboard.press("Escape")
+
+    # Un gioco che parte: la finestra si fa da parte, e poi torna
+    subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", "1091500", "/f"], check=True, capture_output=True)
+    fatta = aspetta(lambda: u32.IsIconic(gc.h), 12)
+    subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", "0", "/f"], check=True, capture_output=True)
+    segna("si fa da parte quando parte un gioco, e poi torna", fatta and aspetta(lambda: not u32.IsIconic(gc.h), 25))
+    segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
+    segna("si chiude", gc.chiudi())
+    return gc
+
+
+def programmi(p, quale):
+    print(f"\n== Un PC senza Steam, e winget al lavoro su «{quale}»")
+    base = Path(os.environ.get("RUNNER_TEMP", os.environ["TEMP"])) / "gc-nuovo"
+    shutil.rmtree(base, ignore_errors=True)
+    subprocess.run(["reg", "delete", r"HKCU\Software\Valve", "/f"], capture_output=True)
+    gc = Programma(p, base)
+    g = gc.pagina
+    segna("accoglie chi non ha Steam", aspetta(lambda: "Cosa giochi oggi?" in g.inner_text(".palco"), 15))
+    time.sleep(4)
+    foto("6-senza-steam")
+    stato = "id => import('./stato.js').then(m => { const p = m.stato.programmi.get(id); return { ...p, controllato: m.stato.controllato, guaio: m.stato.guaio }; })"
+    s = aspetta(lambda: (x := g.evaluate(stato, quale))["controllato"] and x, 180, 1)
+    segna("winget risponde", s and not s["guaio"], s)
+    gc.vai(next(z for z in ("negozi", "strumenti", "emulatori", "cloud", "ia") if g.evaluate(
+        "([z, id]) => import('./stato.js').then(m => m.vociCatalogo().some(p => p.id === id && p.sezione === z))", [z, quale])))
+    nome = g.evaluate("id => import('./stato.js').then(m => m.vociCatalogo().find(p => p.id === id).nome)", quale)
+    riga = g.locator(".programma", has=g.locator(".nome", has_text=nome)).first
+    riga.scroll_into_view_if_needed()
+    riga.locator("button", has_text="Installa").first.click()
+    visto = aspetta(lambda: "Scarico" in riga.inner_text() and "MB" in riga.inner_text(), 60, 0.1)
+    segna("si vede quanto ha scaricato", visto, riga.inner_text().replace("\n", " / "))
+    foto("7-installa")
+    fatto = aspetta(lambda: (x := g.evaluate(stato, quale))["presenza"] != "assente" and x.get("versione") and not x.get("lavoro", {}).get("fase") in ("scarico", "installo") and x, 420, 1)
+    segna("installato", fatto, fatto or g.evaluate(stato, quale))
+    segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 20)
+          and aspetta(lambda: riga.locator("img").first.evaluate("i => i.naturalWidth") == 128, 10))
+    foto("8-installato")
+    riga.locator(".menu > button").click()
+    riga.locator("[role=menuitem]", has_text="Disinstalla").click()
+    g.click("#domanda button[value=si]")
+    tolto = aspetta(lambda: g.evaluate(stato, quale)["presenza"] == "assente", 240, 1)
+    segna("disinstallato", tolto, g.evaluate(stato, quale))
+    segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
+    segna("si chiude", gc.chiudi())
+    return gc
+
+
+with sync_playwright() as p:
+    for prova in (lambda: con_i_giochi(p), lambda: programmi(p, os.environ.get("GC_PROGRAMMA", "moonlight"))):
+        try:
+            gc = prova()
+            print("--- diario\n" + gc.diario())
+        except Exception as e:
+            foto("guaio")
+            segna("la prova è arrivata in fondo", False, repr(e)[:900])
+            subprocess.run(["taskkill", "/IM", "GamingCenter.exe", "/F"], capture_output=True)
+            for f in Path(os.environ.get("RUNNER_TEMP", os.environ["TEMP"])).glob("gc*/**/diario.txt"):
+                print("--- diario\n" + f.read_text(encoding="utf-8"))
+
+(USCITA / "esiti.json").write_text(json.dumps(esiti, ensure_ascii=False, indent=1), encoding="utf-8")
+male = [n for n, bene in esiti if not bene]
+print(f"\n{len(esiti) - len(male)} su {len(esiti)}", "tutto bene" if not male else f"da guardare: {male}")
+sys.exit(1 if male else 0)

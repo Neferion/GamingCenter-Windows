@@ -6,6 +6,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
     <NeutralLanguage>it-IT</NeutralLanguage>
+    <DebugType>embedded</DebugType>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <Version>0.1.0</Version>
     <Product>Gaming Center</Product>
     <Company>Neferion &amp; Claude AI</Company>

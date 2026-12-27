@@ -1,0 +1,175 @@
+// I mattoni della finestra. I testi che arrivano da fuori passano sempre da qui, mai come HTML.
+
+const SVG = "http://www.w3.org/2000/svg";
+
+export function el(tipo, proprieta, ...figli) {
+    const nodo = document.createElement(tipo);
+    for (const [nome, valore] of Object.entries(proprieta ?? {})) {
+        if (valore === undefined || valore === null || valore === false) {
+            continue;
+        }
+        if (nome === "class") {
+            nodo.className = valore;
+        } else if (nome === "dati") {
+            Object.assign(nodo.dataset, valore);
+        } else if (nome.startsWith("on")) {
+            nodo.addEventListener(nome.slice(2), valore);
+        } else {
+            nodo.setAttribute(nome, valore === true ? "" : valore);
+        }
+    }
+    nodo.append(...figli.flat(2).filter(f => f !== undefined && f !== null && f !== false));
+    return nodo;
+}
+
+export function segno(nome, classe) {
+    const svg = document.createElementNS(SVG, "svg");
+    const uso = document.createElementNS(SVG, "use");
+    uso.setAttribute("href", `icone/segni.svg#${nome}`);
+    svg.setAttribute("aria-hidden", "true");
+    if (classe) {
+        svg.setAttribute("class", classe);
+    }
+    svg.append(uso);
+    return svg;
+}
+
+export function bottone(testo, fai, { icona, tipo = "", ...altro } = {}) {
+    return el("button", { class: `bottone ${tipo}`.trim(), onclick: fai, ...altro }, icona && segno(icona), testo);
+}
+
+export function gemma(testo, fai, { icona = "avvia", ...altro } = {}) {
+    return el("button", { class: "gemma", onclick: fai, ...altro }, el("span", null, segno(icona), testo));
+}
+
+/** Un'immagine con le sue riserve: se la prima non arriva prova la seconda, e alla fine fa quello che le si dice. */
+export function figura(scelte, { alt = "", pronta, finite, subito = false } = {}) {
+    const img = el("img", { alt, draggable: "false", decoding: "async", loading: subito ? null : "lazy" });
+    const coda = scelte.filter(Boolean);
+    const prossima = () => {
+        if (coda.length) {
+            img.src = coda.shift();
+        } else if (finite) {
+            finite(img);
+        } else {
+            img.remove();
+        }
+    };
+    img.addEventListener("error", prossima);
+    if (pronta) {
+        img.addEventListener("load", () => pronta(img));
+    }
+    if (coda.length) {
+        prossima();
+    } else {
+        queueMicrotask(prossima);
+    }
+    return img;
+}
+
+export function barra(quanto) {
+    const dentro = el("i");
+    const nodo = el("div", { class: "barra", role: "progressbar" }, dentro);
+    nodo.metti = nuovo => {
+        nodo.classList.toggle("ignota", nuovo === null || nuovo === undefined);
+        dentro.style.width = nuovo === null || nuovo === undefined ? "" : `${Math.round(nuovo * 1000) / 10}%`;
+        if (nuovo === null || nuovo === undefined) {
+            nodo.removeAttribute("aria-valuenow");
+        } else {
+            nodo.setAttribute("aria-valuenow", Math.round(nuovo * 100));
+        }
+    };
+    nodo.metti(quanto);
+    return nodo;
+}
+
+/** Un pulsante con tre puntini e le sue voci: [testo, icona, cosa fa]. */
+export function menu(voci, { nome = "Altro", classe = "quadro" } = {}) {
+    const elenco = el("ul", { role: "menu", hidden: true });
+    const punti = el("button", { class: classe, "aria-label": nome, title: nome, "aria-haspopup": "menu", "aria-expanded": "false" }, segno("altro"));
+    const nodo = el("div", { class: "menu" }, punti, elenco);
+    const chiudi = () => {
+        elenco.hidden = true;
+        punti.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", fuori, true);
+    };
+    const fuori = e => nodo.contains(e.target) || chiudi();
+    elenco.append(...voci.filter(Boolean).map(([testo, icona, fai]) => el("li", { role: "none" },
+        el("button", { role: "menuitem", onclick: () => { chiudi(); fai(); } }, segno(icona), testo))));
+    punti.addEventListener("click", () => {
+        if (!elenco.hidden) {
+            chiudi();
+            return;
+        }
+        elenco.hidden = false;
+        punti.setAttribute("aria-expanded", "true");
+        document.addEventListener("pointerdown", fuori, true);
+        elenco.querySelector("button").focus();
+    });
+    nodo.addEventListener("keydown", e => {
+        if (e.key === "Escape" && !elenco.hidden) {
+            e.stopPropagation();
+            chiudi();
+            punti.focus();
+        }
+    });
+    nodo.addEventListener("focusout", e => nodo.contains(e.relatedTarget) || e.relatedTarget === null || chiudi());
+    return nodo;
+}
+
+// --- Numeri e date, come si dicono ------------------------------------------------------------
+
+const numeri = new Intl.NumberFormat("it-IT", { useGrouping: "always" });
+const decimi = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const giornoMese = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long" });
+const giornoMeseAnno = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" });
+const mese = new Intl.DateTimeFormat("it-IT", { month: "long" });
+
+export const conta = quanti => numeri.format(quanti);
+
+export function ore(minuti) {
+    if (minuti < 60) {
+        return minuti === 1 ? "1 minuto" : `${minuti} minuti`;
+    }
+    const quante = minuti / 60;
+    const testo = quante < 10 ? decimi.format(quante) : numeri.format(Math.round(quante));
+    return testo === "1" ? "1 ora" : `${testo} ore`;
+}
+
+export function spazio(byte) {
+    return byte >= 1e9 ? `${decimi.format(byte / 1e9)} GB` : `${numeri.format(Math.max(1, Math.round(byte / 1e6)))} MB`;
+}
+
+/** Oggi, ieri, 3 giorni fa, a giugno, nel 2024. */
+export function quandoFu(secondi) {
+    const allora = new Date(secondi * 1000);
+    const adesso = new Date();
+    const mezzanotte = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const giorni = Math.round((mezzanotte(adesso) - mezzanotte(allora)) / 864e5);
+    if (giorni <= 0) {
+        return "oggi";
+    }
+    if (giorni === 1) {
+        return "ieri";
+    }
+    if (giorni < 14) {
+        return `${giorni} giorni fa`;
+    }
+    if (giorni < 31) {
+        return `${Math.round(giorni / 7)} settimane fa`;
+    }
+    if (giorni < 330) {
+        const nome = mese.format(allora);
+        return /^[aeiou]/.test(nome) ? `ad ${nome}` : `a ${nome}`;
+    }
+    return `nel ${allora.getFullYear()}`;
+}
+
+export function data(secondi) {
+    const giorno = new Date(secondi * 1000);
+    return (giorno.getFullYear() === new Date().getFullYear() ? giornoMese : giornoMeseAnno).format(giorno);
+}
+
+export const dataIntera = secondi => giornoMeseAnno.format(new Date(secondi * 1000));
+
+export const maiuscola = testo => testo.charAt(0).toUpperCase() + testo.slice(1);

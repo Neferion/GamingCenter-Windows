@@ -3,34 +3,47 @@ name: Costruisci e prova
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: costruisci
+  cancel-in-progress: true
 
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - name: Com'è fatto questo Windows
+      - uses: actions/checkout@v4
+
+      - name: Prove del motore
+        run: dotnet test prove -v q --nologo
+
+      - name: Un file solo
+        run: dotnet publish src/App -c Release -o consegna -v q --nologo
+
+      - name: Il programma vero, su questo Windows
         shell: pwsh
+        env:
+          PYTHONUTF8: "1"
         run: |
-          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSLanguage | Format-List
-          "Sessione: $((Get-Process -Id $PID).SessionId)  Interattiva: $([Environment]::UserInteractive)  Utente: $env:USERNAME"
-          query session
-          foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') { "WebView2 in $k : $((Get-ItemProperty $k -ErrorAction SilentlyContinue).pv)" }
-          Get-AppxPackage Microsoft.DesktopAppInstaller | Select-Object Name, Version, Status | Format-List
-          Get-AppxPackage -AllUsers Microsoft.DesktopAppInstaller | Select-Object Name, Version | Format-List
-          "winget: $((Get-Command winget -ErrorAction SilentlyContinue).Source)"
-          try { winget --version } catch { "winget non parte: $_" }
-      - name: Si possono fotografare le finestre?
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Start-Process notepad; Start-Sleep 4
-          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "Schermo: $s"
-          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-          $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD\schermo.png")
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Lo schermo resta com'è: $_" }
+          pip install --quiet playwright pillow
+          python prove/finestra.py consegna/GamingCenter.exe risultati
+
       - uses: actions/upload-artifact@v4
-        with: { name: sonda, path: schermo.png }
+        if: always()
+        with:
+          name: risultati
+          path: risultati/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: GamingCenter
+          path: consegna/GamingCenter.exe
+          compression-level: 0

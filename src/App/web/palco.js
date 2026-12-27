@@ -1,0 +1,246 @@
+// Il palco: il gioco scelto riempie lo sfondo, e dopo un attimo parte il suo trailer.
+
+import { barra, bottone, el, figura, gemma, menu, ore, quandoFu, segno } from "./pezzi.js";
+import { calma, chiediConferma, prova, stato, vai } from "./stato.js";
+import { suona } from "./video.js";
+import { apriCinema, cinemaAperto } from "./cinema.js";
+
+const ATTESA = 1300;
+
+/** Una riga su un gioco, detta come la direbbe una persona. */
+export function frase(gioco) {
+    const giocato = gioco.minuti > 0 ? `${ore(gioco.minuti)} di gioco` : "";
+    const ultima = gioco.ultima > 0 ? `l'ultima volta ${quandoFu(gioco.ultima)}` : "";
+    const storia = [giocato, ultima].filter(Boolean).join(", ");
+    if (stato.acceso === gioco.id) {
+        return `È aperto adesso.${storia ? ` ${storia}.` : ""}`;
+    }
+    switch (gioco.stato) {
+        case "inArrivo":
+            return "Steam lo sta scaricando.";
+        case "inPausa":
+            return "Il download è in pausa.";
+        case "daAggiornare":
+            return `C'è un aggiornamento: Steam lo scarica prima di farti giocare.${storia ? ` ${storia}.` : ""}`;
+        case "assente":
+            return storia ? `${storia}. Ora non è installato.` : "È nella tua libreria, ma non su questo PC.";
+        default:
+            return storia ? `${storia}.` : "È pronto, e non l'hai ancora aperto.";
+    }
+}
+
+export async function gioca(gioco) {
+    await prova("gioco.avvia", { id: gioco.id });
+}
+
+function principale(gioco) {
+    switch (gioco.stato) {
+        case "inArrivo":
+        case "inPausa":
+            return gemma("Vedi il download", () => prova("steam.scaricamenti"), { icona: "installa" });
+        case "assente":
+            return gemma("Installa", () => prova("gioco.installa", { id: gioco.id }), { icona: "installa" });
+        default:
+            return stato.acceso === gioco.id
+                ? gemma("In corso", () => { }, { disabled: true })
+                : gemma("Gioca", () => gioca(gioco));
+    }
+}
+
+export function altreAzioni(gioco) {
+    const sulDisco = gioco.stato !== "assente";
+    return menu([
+        ["Pagina su Steam", "fuori", () => prova("gioco.negozio", { id: gioco.id })],
+        sulDisco && ["Apri la cartella", "cartella", () => prova("gioco.cartella", { id: gioco.id })],
+        sulDisco && ["Disinstalla", "togli", async () => {
+            if (await chiediConferma(`Disinstallare ${gioco.nome}?`, "Se ne occupa Steam, che ti chiede conferma. Il gioco resta nella tua libreria.", "Vai a Steam")) {
+                prova("gioco.togli", { id: gioco.id });
+            }
+        }],
+    ], { classe: "bottone" });
+}
+
+export class Palco {
+    #firma = "";
+    #immagine = "";
+    #trailer = null;
+    #lettore = null;
+    #video = null;
+    #orologio = 0;
+    #finito = false;
+    #muto = true;
+    #visibile = true;
+    #occhio;
+    #decidi = () => this.#valuta();
+
+    constructor({ intero = false } = {}) {
+        this.intero = intero;
+        this.scena = el("div", { class: "scena" });
+        this.detto = el("div", { class: "detto" });
+        this.audio = el("button", { class: "tondo audio", hidden: true, onclick: () => this.#cambiaAudio() });
+        this.nodo = el("section", { class: `palco${intero ? " intero" : ""}`, "aria-live": "off" }, this.scena, this.detto, this.audio);
+        this.#occhio = new IntersectionObserver(([voce]) => {
+            this.#visibile = voce.intersectionRatio > 0.4;
+            this.#valuta();
+        }, { threshold: [0, 0.4, 0.8] });
+        this.#occhio.observe(this.nodo);
+        document.addEventListener("visibilitychange", this.#decidi);
+        document.addEventListener("cinema", this.#decidi);
+        document.addEventListener("scelte", this.#decidi);
+        document.addEventListener("acceso", this.#decidi);
+    }
+
+    /** Un gioco della libreria. Si può richiamare quando cambia qualcosa: rifà solo quello che è diverso. */
+    mostra(gioco) {
+        this.#sfondo(gioco.sfondo, gioco.trailer);
+        this.#racconta(gioco.nome, gioco.logo, [gioco.stato, gioco.minuti, gioco.ultima, stato.acceso === gioco.id].join(), () => [
+            el("p", { class: "frase" }, frase(gioco)),
+            this.progresso = gioco.stato === "inArrivo" || gioco.stato === "inPausa" ? barra(gioco.avanzamento ?? null) : null,
+            el("div", { class: "azioni" },
+                principale(gioco),
+                gioco.trailer && bottone("Trailer", () => apriCinema(gioco.id, 0), { icona: "avvia" }),
+                this.intero ? altreAzioni(gioco) : bottone("Scheda", () => vai(`gioco/${gioco.id}`))),
+        ]);
+        this.progresso?.metti(gioco.avanzamento ?? null);
+    }
+
+    /** Un gioco del negozio che non è nella libreria. */
+    mostraArticolo(articolo, logo) {
+        this.#sfondo([articolo.sfondo ?? articolo.manifesto ?? articolo.testata], articolo.trailer[0]?.video);
+        this.#racconta(articolo.nome, logo, "", () => [
+            articolo.descrizione && !this.intero && el("p", { class: "frase" }, articolo.descrizione),
+            el("div", { class: "azioni" },
+                gemma(articolo.gratis && !articolo.atteso ? "Installa" : "Vedi su Steam",
+                    () => prova(articolo.gratis && !articolo.atteso && stato.giochi.ceSteam ? "gioco.installa" : "gioco.negozio", { id: articolo.id }),
+                    { icona: articolo.gratis && !articolo.atteso ? "installa" : "fuori" }),
+                articolo.trailer.length > 0 && bottone("Trailer", () => apriCinema(articolo.id, 0), { icona: "avvia" })),
+        ]);
+    }
+
+    /** Solo parole, sullo sfondo di casa. La firma cambia quando i pulsanti vanno rifatti. */
+    mostraMessaggio(titolo, testo, azioni, firma = "") {
+        this.#sfondo(["immagini/tramonto.webp"], null);
+        this.#racconta(titolo, [], `${testo} ${firma}`, () => [el("p", { class: "frase" }, testo), el("div", { class: "azioni" }, azioni())]);
+    }
+
+    distruggi() {
+        this.#smetti();
+        this.#occhio.disconnect();
+        for (const evento of ["visibilitychange", "cinema", "scelte", "acceso"]) {
+            document.removeEventListener(evento, this.#decidi);
+        }
+    }
+
+    // --- Dentro ---
+
+    #racconta(nome, logo, firma, resto) {
+        firma = `${nome} ${logo} ${firma}`;
+        if (firma === this.#firma) {
+            return;
+        }
+        this.#firma = firma;
+        const aFuoco = this.detto.contains(document.activeElement);
+        const titolo = el("h1", null, nome);
+        const testa = logo.length
+            ? figura(logo, { alt: nome, subito: true, finite: img => img.replaceWith(titolo) })
+            : titolo;
+        if (testa !== titolo) {
+            testa.className = "logo";
+        }
+        this.detto.replaceChildren(...[testa, ...resto()].filter(Boolean));
+        if (aFuoco) {
+            this.detto.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
+        }
+    }
+
+    #sfondo(immagini, trailer) {
+        const chiave = immagini.join();
+        if (chiave !== this.#immagine) {
+            this.#immagine = chiave;
+            const vecchie = [...this.scena.querySelectorAll("img")];
+            const via = () => vecchie.forEach(v => {
+                v.classList.remove("acceso");
+                setTimeout(() => v.remove(), 700);
+            });
+            const nuova = figura([...immagini, "immagini/tramonto.webp"], {
+                subito: true,
+                pronta: img => {
+                    img.classList.add("acceso");
+                    via();
+                },
+                finite: img => {
+                    img.remove();
+                    via();
+                },
+            });
+            this.scena.prepend(nuova);
+        }
+        if (trailer !== this.#trailer) {
+            this.#smetti();
+            this.#trailer = trailer ?? null;
+            this.#finito = false;
+            this.#valuta();
+        }
+    }
+
+    #valuta() {
+        const si = this.#trailer && !this.#finito && stato.scelte.trailer && !calma.matches && this.#visibile
+            && !document.hidden && !stato.acceso && !cinemaAperto();
+        clearTimeout(this.#orologio);
+        if (!si) {
+            this.#video?.pause();
+        } else if (this.#lettore) {
+            this.#video.play().catch(() => { });
+        } else {
+            this.#orologio = setTimeout(() => this.#comincia(), ATTESA);
+        }
+    }
+
+    #comincia() {
+        const video = el("video", { playsinline: true, disablepictureinpicture: true });
+        this.#video = video;
+        video.volume = stato.scelte.volume / 100;
+        video.addEventListener("playing", () => {
+            video.classList.add("acceso");
+            this.audio.hidden = false;
+            this.#segnaAudio();
+        });
+        video.addEventListener("ended", () => {
+            this.#finito = true;
+            this.#smetti();
+        });
+        this.scena.append(video);
+        this.#lettore = suona(video, this.#trailer, { muto: this.#muto, da: 6, guasto: () => { this.#finito = true; this.#smetti(); } });
+    }
+
+    #smetti() {
+        clearTimeout(this.#orologio);
+        const video = this.#video;
+        const lettore = this.#lettore;
+        this.#video = this.#lettore = null;
+        this.audio.hidden = true;
+        if (video) {
+            video.classList.remove("acceso");
+            // Prima svanisce, poi si spegne
+            setTimeout(() => {
+                lettore?.chiudi();
+                video.remove();
+            }, 600);
+        }
+    }
+
+    #cambiaAudio() {
+        this.#muto = !this.#muto;
+        if (this.#video) {
+            this.#video.muted = this.#muto;
+        }
+        this.#segnaAudio();
+    }
+
+    #segnaAudio() {
+        const nome = this.#muto ? "Accendi l'audio" : "Spegni l'audio";
+        this.audio.replaceChildren(segno(this.#muto ? "muto" : "audio"));
+        this.audio.title = nome;
+        this.audio.setAttribute("aria-label", nome);
+    }
+}

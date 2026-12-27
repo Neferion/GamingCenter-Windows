@@ -1,0 +1,340 @@
+using System.Threading.Channels;
+
+namespace GamingCenter.Motore;
+
+public enum Cosa
+{
+    Installa,
+    Aggiorna,
+    Togli,
+}
+
+public enum Presenza
+{
+    /// <summary>Non è installato.</summary>
+    Assente,
+    Presente,
+    DaAggiornare,
+
+    /// <summary>Un servizio che si apre nel browser.</summary>
+    Pagina,
+}
+
+/// <summary>Un'installazione, un aggiornamento o una rimozione, dall'attesa alla fine.</summary>
+public sealed record Lavoro(string Id, string Nome, Cosa Cosa, Fase Fase)
+{
+    public long Fatti { get; init; }
+    public long Tutti { get; init; }
+
+    /// <summary>Cosa è andato storto, o cosa resta da fare.</summary>
+    public string? Messaggio { get; init; }
+
+    public bool InCorso => Fase is not (Fase.Finito or Fase.Fallito or Fase.Annullato);
+}
+
+public sealed record StatoProgramma(string Id, Presenza Presenza, bool SiApre)
+{
+    public string? Versione { get; init; }
+    public string? Ultima { get; init; }
+    public Lavoro? Lavoro { get; init; }
+}
+
+/// <summary>
+/// I programmi del catalogo su questo PC: quali ci sono, quali sono da aggiornare, e la fila dei lavori.
+/// I lavori si fanno uno alla volta, come vuole il programma di installazione di Windows.
+/// </summary>
+public sealed class Programmi : IDisposable
+{
+    private readonly Catalogo catalogo;
+    private readonly IWinget winget;
+    private readonly ISistema sistema;
+    private readonly Diario diario;
+    private readonly Lock chiave = new();
+    private readonly SemaphoreSlim unoAllaVolta = new(1, 1);
+    private readonly Dictionary<string, Lavoro> lavori = [];
+    private readonly Dictionary<string, CancellationTokenSource> freni = [];
+    private readonly Channel<string> fila = Channel.CreateUnbounded<string>();
+    private readonly CancellationTokenSource chiusura = new();
+    private IReadOnlyDictionary<string, Pacchetto> pacchetti = new Dictionary<string, Pacchetto>();
+    private IReadOnlyList<VoceMenu> menu = [];
+    private string? guaio;
+    private bool controllato;
+
+    public Programmi(Catalogo catalogo, IWinget winget, ISistema sistema, Diario diario)
+    {
+        (this.catalogo, this.winget, this.sistema, this.diario) = (catalogo, winget, sistema, diario);
+        _ = Task.Run(Lavora);
+    }
+
+    /// <summary>È cambiato l'elenco: va riletto.</summary>
+    public event Action? Cambiati;
+
+    /// <summary>Un lavoro è andato avanti.</summary>
+    public event Action<Lavoro>? Avanza;
+
+    /// <summary>Perché winget non risponde, o null se va tutto bene.</summary>
+    public string? Guaio
+    {
+        get { lock (chiave) { return guaio; } }
+    }
+
+    /// <summary>Falso finché winget non ha risposto la prima volta: fino ad allora si sa solo cosa c'è nel menu Start.</summary>
+    public bool Controllato
+    {
+        get { lock (chiave) { return controllato; } }
+    }
+
+    public IReadOnlyList<StatoProgramma> Elenco()
+    {
+        lock (chiave)
+        {
+            return [.. catalogo.Tutti.Select(Stato)];
+        }
+    }
+
+    public IReadOnlyList<Lavoro> Lavori()
+    {
+        lock (chiave)
+        {
+            return [.. lavori.Values];
+        }
+    }
+
+    /// <summary>La voce del menu Start di un programma installato.</summary>
+    public VoceMenu? NelMenu(Programma programma)
+    {
+        lock (chiave)
+        {
+            return Cerca(programma);
+        }
+    }
+
+    /// <summary>Rilegge il menu Start, che è veloce, e poi chiede a winget versioni e aggiornamenti.</summary>
+    public async Task Controlla(CancellationToken stop = default)
+    {
+        await unoAllaVolta.WaitAsync(stop);
+        try
+        {
+            LeggiMenu();
+            Cambiati?.Invoke();
+            var numeri = catalogo.Tutti.Select(p => p.Winget).OfType<string>().ToList();
+            var letti = await winget.Stato(numeri, stop);
+            lock (chiave)
+            {
+                (pacchetti, guaio, controllato) = (letti, null, true);
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            diario.Scrivi("winget", e);
+            lock (chiave)
+            {
+                (guaio, controllato) = (e is Problema ? e.Message : "Winget non risponde. I dettagli sono nel diario, dalle impostazioni.", true);
+            }
+        }
+        finally
+        {
+            unoAllaVolta.Release();
+        }
+        Cambiati?.Invoke();
+    }
+
+    public void Metti(string id, Cosa cosa)
+    {
+        if (catalogo.Trova(id) is not { Winget: not null } programma)
+        {
+            throw new Problema("Questo programma si scarica dal suo sito.");
+        }
+        Lavoro lavoro;
+        lock (chiave)
+        {
+            if (lavori.TryGetValue(id, out var gia) && gia.InCorso)
+            {
+                return;
+            }
+            lavoro = lavori[id] = new Lavoro(id, programma.Nome, cosa, Fase.Attesa);
+            freni[id] = new CancellationTokenSource();
+        }
+        fila.Writer.TryWrite(id);
+        Avanza?.Invoke(lavoro);
+    }
+
+    public int AggiornaTutti()
+    {
+        var vecchi = Elenco().Where(s => s.Presenza == Presenza.DaAggiornare && s.Lavoro is not { InCorso: true }).ToList();
+        foreach (var stato in vecchi)
+        {
+            Metti(stato.Id, Cosa.Aggiorna);
+        }
+        return vecchi.Count;
+    }
+
+    public void Annulla(string id)
+    {
+        lock (chiave)
+        {
+            freni.GetValueOrDefault(id)?.Cancel();
+        }
+    }
+
+    /// <summary>Toglie dall'elenco un lavoro finito, quando la persona l'ha visto.</summary>
+    public void Scorda(string id)
+    {
+        lock (chiave)
+        {
+            if (lavori.TryGetValue(id, out var lavoro) && !lavoro.InCorso)
+            {
+                lavori.Remove(id);
+            }
+        }
+        Cambiati?.Invoke();
+    }
+
+    public void Apri(string id)
+    {
+        var programma = catalogo.Trova(id) ?? throw new Problema("Questo programma non è nel catalogo.");
+        if (programma.Pagina is not null)
+        {
+            sistema.Apri(programma.Pagina);
+            return;
+        }
+        LeggiMenu();
+        if (NelMenu(programma) is { } voce)
+        {
+            sistema.Avvia(voce);
+        }
+        else if (SulDisco(programma) is { } file)
+        {
+            sistema.AvviaFile(file);
+        }
+        else
+        {
+            throw new Problema($"Non trovo {programma.Nome} nel menu Start. Se l'hai appena installato, riprova fra un momento.");
+        }
+    }
+
+    public void Dispose()
+    {
+        chiusura.Cancel();
+        fila.Writer.TryComplete();
+    }
+
+    // --- Dentro ---
+
+    private StatoProgramma Stato(Programma programma)
+    {
+        var lavoro = lavori.GetValueOrDefault(programma.Id);
+        if (programma.Pagina is not null)
+        {
+            return new StatoProgramma(programma.Id, Presenza.Pagina, true) { Lavoro = lavoro };
+        }
+        var siApre = Cerca(programma) is not null || SulDisco(programma) is not null;
+        var pacchetto = programma.Winget is null ? null : pacchetti.GetValueOrDefault(programma.Winget);
+        // Winget riconosce anche chi l'ha installato per conto suo; se non lo conosce resta il menu Start
+        var presenza = pacchetto switch
+        {
+            { Installata: not null, DaAggiornare: true } => Presenza.DaAggiornare,
+            { Installata: not null } => Presenza.Presente,
+            _ => siApre ? Presenza.Presente : Presenza.Assente,
+        };
+        return new StatoProgramma(programma.Id, presenza, siApre) { Versione = pacchetto?.Installata, Ultima = pacchetto?.Ultima, Lavoro = lavoro };
+    }
+
+    private VoceMenu? Cerca(Programma programma) =>
+        programma.Avvio.Select(modello => menu.FirstOrDefault(v => Catalogo.Corrisponde(modello, v.Nome))).FirstOrDefault(v => v is not null);
+
+    private string? SulDisco(Programma programma) =>
+        (programma.Comando is null ? null : sistema.Comando(programma.Comando, programma.Winget!)) ?? (programma.File is null ? null : sistema.File(programma.File));
+
+    private void LeggiMenu()
+    {
+        var letto = sistema.MenuStart();
+        lock (chiave)
+        {
+            menu = letto;
+        }
+    }
+
+    private async Task Lavora()
+    {
+        await foreach (var id in fila.Reader.ReadAllAsync())
+        {
+            CancellationTokenSource freno;
+            Lavoro lavoro;
+            lock (chiave)
+            {
+                (freno, lavoro) = (freni[id], lavori[id]);
+            }
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(freno.Token, chiusura.Token);
+            var fine = await Fai(lavoro, stop.Token);
+            await Aggiorna(fine);
+        }
+    }
+
+    private async Task<Lavoro> Fai(Lavoro lavoro, CancellationToken stop)
+    {
+        var programma = catalogo.Trova(lavoro.Id)!;
+        var numero = programma.Winget!;
+        var ultimo = 0L;
+        var passi = new Subito<Passo>(passo =>
+        {
+            // Winget racconta ogni pochi millisecondi: alla finestra ne bastano sette al secondo
+            var adesso = Environment.TickCount64;
+            Lavoro nuovo;
+            lock (chiave)
+            {
+                if (!lavori.TryGetValue(lavoro.Id, out var ora) || !ora.InCorso || (ora.Fase == passo.Fase && adesso - ultimo < 140))
+                {
+                    return;
+                }
+                ultimo = adesso;
+                nuovo = lavori[lavoro.Id] = ora with { Fase = passo.Fase, Fatti = passo.Fatti, Tutti = passo.Tutti };
+            }
+            Avanza?.Invoke(nuovo);
+        });
+        try
+        {
+            stop.ThrowIfCancellationRequested();
+            diario.Scrivi("winget", $"{lavoro.Cosa} {numero}");
+            var riavvio = lavoro.Cosa == Cosa.Togli
+                ? await winget.Togli(numero, passi, stop)
+                : await winget.Metti(numero, lavoro.Cosa == Cosa.Aggiorna, programma.Cartella, passi, stop);
+            return lavoro with { Fase = Fase.Finito, Messaggio = riavvio ? "Per finire va riavviato il PC." : null };
+        }
+        catch (OperationCanceledException)
+        {
+            return lavoro with { Fase = Fase.Annullato };
+        }
+        catch (Problema p)
+        {
+            diario.Scrivi("winget", p);
+            return lavoro with { Fase = Fase.Fallito, Messaggio = p.Message };
+        }
+        catch (Exception e)
+        {
+            diario.Scrivi("winget", e);
+            return lavoro with { Fase = Fase.Fallito, Messaggio = "Qualcosa è andato storto. I dettagli sono nel diario, dalle impostazioni." };
+        }
+    }
+
+    private async Task Aggiorna(Lavoro fine)
+    {
+        lock (chiave)
+        {
+            lavori[fine.Id] = fine;
+        }
+        Avanza?.Invoke(fine);
+        if (fine.Fase == Fase.Finito)
+        {
+            // Certi programmi finiscono di scrivere la loro voce nel menu Start un attimo dopo
+            await Task.Delay(1500);
+            await Controlla();
+        }
+    }
+
+    /// <summary>Come Progress, ma senza accodare: qui l'ordine conta.</summary>
+    private sealed class Subito<T>(Action<T> fai) : IProgress<T>
+    {
+        public void Report(T value) => fai(value);
+    }
+}

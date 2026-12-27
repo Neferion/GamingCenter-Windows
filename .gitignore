@@ -4,3 +4,4 @@ obj/
 .vs/
 /consegna/
 /prove/risultati/
+__pycache__/

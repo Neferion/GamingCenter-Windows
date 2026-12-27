@@ -1,0 +1,67 @@
+// Quello che la finestra sa, e le cose che si fanno da più di una pagina.
+
+import { chiedi } from "./ponte.js";
+import { el, segno } from "./pezzi.js";
+
+export const stato = {
+    giochi: { ceSteam: true, completa: false, giochi: [] },
+    programmi: new Map(),
+    controllato: false,
+    guaio: null,
+    sezioni: [],
+    scelte: { trailer: true, riduci: true, volume: 60 },
+    pc: {},
+    acceso: 0,
+};
+
+export function mettiProgrammi(arrivati) {
+    stato.programmi = new Map(arrivati.elenco.map(p => [p.id, p]));
+    stato.controllato = arrivati.controllato;
+    stato.guaio = arrivati.guaio ?? null;
+}
+
+export const trovaGioco = id => stato.giochi.giochi.find(g => g.id === id);
+
+export const vociCatalogo = () => stato.sezioni.flatMap(s => s.gruppi.flatMap(g => g.programmi.map(p => ({ ...p, sezione: s.id }))));
+
+export const vecchi = () => vociCatalogo().filter(p => stato.programmi.get(p.id)?.presenza === "daAggiornare");
+
+export const vai = dove => { location.hash = `#/${dove}`; };
+
+export const calma = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Fa una cosa e, se va storta, dice perché con le parole del motore. */
+export async function prova(comando, dati) {
+    try {
+        return await chiedi(comando, dati);
+    } catch (errore) {
+        avvisa(errore.message, { male: true });
+        return undefined;
+    }
+}
+
+export function avvisa(testo, { male = false, dura = male ? 9000 : 5000 } = {}) {
+    const chiudi = () => nodo.remove();
+    const nodo = el("div", { class: `avviso${male ? " male" : ""}` }, segno(male ? "attenzione" : "fatto"), el("p", null, testo),
+        el("button", { class: "quadro", "aria-label": "Chiudi l'avviso", onclick: chiudi }, segno("ferma")));
+    const posto = document.getElementById("avvisi");
+    posto.append(nodo);
+    while (posto.children.length > 3) {
+        posto.firstChild.remove();
+    }
+    setTimeout(chiudi, dura);
+}
+
+/** Una domanda con due risposte. Promette vero se la persona dice di sì. */
+export function chiediConferma(titolo, testo, si) {
+    const finestra = document.getElementById("domanda");
+    return new Promise(rispondi => {
+        const bottoneNo = el("button", { class: "bottone", value: "no" }, "Lascia stare");
+        finestra.replaceChildren(el("form", { method: "dialog" }, el("h2", null, titolo), el("p", null, testo),
+            el("div", { class: "azioni" }, bottoneNo, el("button", { class: "bottone oro", value: "si" }, si))));
+        finestra.returnValue = "no";
+        finestra.addEventListener("close", () => rispondi(finestra.returnValue === "si"), { once: true });
+        finestra.showModal();
+        bottoneNo.focus();
+    });
+}

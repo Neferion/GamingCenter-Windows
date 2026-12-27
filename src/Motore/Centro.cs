@@ -1,0 +1,278 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace GamingCenter.Motore;
+
+/// <summary>Le scelte della persona.</summary>
+public sealed record Impostazioni
+{
+    /// <summary>I trailer partono da soli, senza audio, dietro al gioco scelto.</summary>
+    public bool Trailer { get; init; } = true;
+
+    /// <summary>Quando parte un gioco la finestra si riduce a icona, e torna quando si chiude.</summary>
+    public bool Riduci { get; init; } = true;
+
+    public int Volume { get; init; } = 60;
+}
+
+/// <summary>
+/// Tiene insieme i pezzi e parla con la finestra. La finestra chiede {"n":1,"c":"comando","d":{...}} e riceve
+/// {"n":1,"ok":true,"d":...}; quando succede qualcosa le arriva {"ev":"nome","d":...}.
+/// </summary>
+public sealed class Centro : IDisposable
+{
+    public const string Versione = "0.1";
+
+    private readonly string cartella;
+    private readonly ISistema sistema;
+    private readonly HttpClient rete;
+    private readonly Dictionary<string, Func<JsonNode?, Task<object?>>> comandi;
+
+    public Centro(string cartella, ISistema sistema, IWinget winget, HttpClient? rete = null)
+    {
+        (this.cartella, this.sistema) = (cartella, sistema);
+        this.rete = rete ?? CreaRete();
+        Diario = new Diario(Path.Combine(cartella, "diario.txt"));
+        Scelte = Dati.Leggi<Impostazioni>(FileScelte) ?? new Impostazioni();
+        Catalogo = Catalogo.Carica();
+        Negozio = new Negozio(this.rete, Path.Combine(cartella, "negozio"));
+        Giochi = new Giochi(sistema, Negozio, Diario);
+        Programmi = new Programmi(Catalogo, winget, sistema, Diario);
+        Figure = new Figure(Giochi, Programmi, Catalogo, sistema, this.rete, cartella);
+        Giochi.Cambiati += () => Avvisa("giochi");
+        Giochi.Acceso += id => Avvisa("acceso", id);
+        Programmi.Cambiati += () => Avvisa("programmi");
+        Programmi.Avanza += lavoro => Avvisa("lavoro", lavoro);
+        comandi = Comandi();
+    }
+
+    /// <summary>Un messaggio per la finestra, già in JSON. Può arrivare da qualunque thread.</summary>
+    public event Action<string>? Manda;
+
+    /// <summary>La finestra chiede qualcosa per sé: riduci, ingrandisci, chiudi.</summary>
+    public event Action<string>? PerLaFinestra;
+
+    public Catalogo Catalogo { get; }
+    public Negozio Negozio { get; }
+    public Giochi Giochi { get; }
+    public Programmi Programmi { get; }
+    public Figure Figure { get; }
+    public Diario Diario { get; }
+    public Impostazioni Scelte { get; private set; }
+
+    private string FileScelte => Path.Combine(cartella, "impostazioni.json");
+
+    public static HttpClient CreaRete()
+    {
+        var rete = new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            ConnectTimeout = TimeSpan.FromSeconds(8),
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(25),
+            MaxResponseContentBufferSize = 32 * 1024 * 1024,
+        };
+        rete.DefaultRequestHeaders.UserAgent.ParseAdd($"Mozilla/5.0 (Windows NT 10.0; Win64; x64) GamingCenter/{Versione}");
+        rete.DefaultRequestHeaders.AcceptLanguage.ParseAdd("it-IT,it;q=0.9,en;q=0.5");
+        return rete;
+    }
+
+    /// <summary>Si chiama quando la finestra è pronta a ricevere.</summary>
+    public void Comincia()
+    {
+        Giochi.Sorveglia();
+        _ = Task.Run(() => Programmi.Controlla());
+    }
+
+    public void Avvisa(string evento, object? dati = null) =>
+        Manda?.Invoke(JsonSerializer.Serialize(new { ev = evento, d = dati }, Dati.Json));
+
+    public async Task<string> Rispondi(string richiesta)
+    {
+        long numero = 0;
+        var nome = "";
+        try
+        {
+            var messaggio = JsonNode.Parse(richiesta);
+            numero = (long?)messaggio?["n"] ?? 0;
+            nome = (string?)messaggio?["c"] ?? "";
+            if (!comandi.TryGetValue(nome, out var comando))
+            {
+                throw new Problema($"Non conosco il comando «{nome}».");
+            }
+            return JsonSerializer.Serialize(new { n = numero, ok = true, d = await comando(messaggio?["d"]) }, Dati.Json);
+        }
+        catch (Exception e)
+        {
+            Diario.Scrivi(nome.Length > 0 ? nome : "finestra", e);
+            var testo = e is Problema ? e.Message : "Qualcosa è andato storto. I dettagli sono nel diario, dalle impostazioni.";
+            return JsonSerializer.Serialize(new { n = numero, ok = false, e = testo }, Dati.Json);
+        }
+    }
+
+    public void Dispose()
+    {
+        Giochi.Dispose();
+        Programmi.Dispose();
+        rete.Dispose();
+    }
+
+    // --- Dentro ---
+
+    private Dictionary<string, Func<JsonNode?, Task<object?>>> Comandi() => new()
+    {
+        ["avvio"] = _ => Subito(new
+        {
+            versione = Versione,
+            sezioni = Sezioni(),
+            giochi = Giochi.Elenco(),
+            programmi = StatoProgrammi(),
+            scelte = Scelte,
+            pc = sistema.Pc,
+        }),
+        ["giochi"] = _ => Subito(Giochi.Elenco()),
+        ["programmi"] = _ => Subito(StatoProgrammi()),
+        ["programmi.controlla"] = async _ =>
+        {
+            await Programmi.Controlla();
+            return StatoProgrammi();
+        },
+
+        ["gioco.scheda"] = async d => await Scheda(Numero(d)),
+        ["gioco.novita"] = async d => await Negozio.Novita(Numero(d)),
+        ["gioco.avvia"] = d => Fatto(() => Giochi.Avvia(Numero(d))),
+        ["gioco.installa"] = d => Fatto(() => Giochi.Installa(Numero(d))),
+        ["gioco.togli"] = d => Fatto(() => Giochi.Togli(Numero(d))),
+        ["gioco.cartella"] = d => Fatto(() => Giochi.Cartella(Numero(d))),
+        ["gioco.negozio"] = d => Fatto(() => Giochi.Negozio(Numero(d))),
+        ["gioco.annuncio"] = d => Fatto(() => Annuncio(Parola(d, "indirizzo"))),
+        ["steam.scaricamenti"] = _ => Fatto(Giochi.Scaricamenti),
+
+        ["scopri"] = async _ => (await Negozio.Vetrine()).Select(v => new { v.Titolo, v.Testo, Giochi = Riassunti(v.Giochi) }),
+        ["scopri.cerca"] = async d => Riassunti(await Negozio.Cerca(Parola(d, "testo"))),
+
+        ["programmi.cerca"] = d => Subito(Catalogo.Cerca(Parola(d, "testo")).Where(DaMostrare).Select(p => p.Id)),
+        ["programma.installa"] = d => Fatto(() => Programmi.Metti(Parola(d, "id"), Cosa.Installa)),
+        ["programma.aggiorna"] = d => Fatto(() => Programmi.Metti(Parola(d, "id"), Cosa.Aggiorna)),
+        ["programma.togli"] = d => Fatto(() => Programmi.Metti(Parola(d, "id"), Cosa.Togli)),
+        ["programma.annulla"] = d => Fatto(() => Programmi.Annulla(Parola(d, "id"))),
+        ["programma.scorda"] = d => Fatto(() => Programmi.Scorda(Parola(d, "id"))),
+        ["programma.apri"] = d => Fatto(() => Programmi.Apri(Parola(d, "id"))),
+        ["programma.sito"] = d => Fatto(() => Sito(Parola(d, "id"))),
+        ["programmi.aggiorna"] = _ => Subito(Programmi.AggiornaTutti()),
+
+        ["scelte"] = d => Subito(Scegli(d)),
+        ["diario"] = _ => Fatto(() => sistema.ApriCartella(cartella)),
+        ["finestra"] = d => Fatto(() => PerLaFinestra?.Invoke(Parola(d, "cosa"))),
+    };
+
+    private object StatoProgrammi() => new
+    {
+        elenco = Programmi.Elenco(),
+        controllato = Programmi.Controllato,
+        guaio = Programmi.Guaio,
+    };
+
+    private IEnumerable<object> Sezioni() => Catalogo.Sezioni.Select(s => new
+    {
+        s.Id,
+        s.Titolo,
+        s.Testo,
+        Gruppi = s.Gruppi.Select(g => new
+        {
+            g.Titolo,
+            g.Testo,
+            Programmi = g.Programmi.Where(DaMostrare).Select(p => new
+            {
+                p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null,
+            }),
+        }),
+    });
+
+    /// <summary>A chi ha una NVIDIA i driver AMD non servono. Se la scheda non si riconosce si mostra tutto.</summary>
+    private bool DaMostrare(Programma p) => p.Scheda is null || sistema.Pc.Marca.Length == 0 || p.Scheda == sistema.Pc.Marca;
+
+    private async Task<object?> Scheda(int id)
+    {
+        var gioco = Giochi.Elenco().Giochi.FirstOrDefault(g => g.Id == id);
+        Articolo? articolo = null;
+        string? guaio = null;
+        try
+        {
+            articolo = await Negozio.Articolo(id);
+        }
+        catch (Problema p) when (gioco is not null)
+        {
+            // Il gioco c'è: la scheda si apre lo stesso, solo più povera
+            guaio = p.Message;
+        }
+        if (gioco is null && articolo is null)
+        {
+            throw new Problema("Il negozio di Steam non mostra più questo gioco.");
+        }
+        return new { gioco, articolo, guaio, logo = gioco?.Logo ?? [Motore.Giochi.LogoDi(id)] };
+    }
+
+    private IEnumerable<object> Riassunti(IEnumerable<Articolo> articoli)
+    {
+        var miei = Giochi.Elenco().Giochi.ToDictionary(g => g.Id, g => g.Stato);
+        return articoli.Select(a => new
+        {
+            a.Id,
+            a.Nome,
+            a.Descrizione,
+            Manifesto = a.Manifesto ?? a.Testata,
+            a.Sfondo,
+            Assaggio = a.Trailer.FirstOrDefault()?.Assaggio,
+            Trailer = a.Trailer.FirstOrDefault()?.Video,
+            a.Prezzo,
+            a.Gratis,
+            a.Atteso,
+            a.Uscita,
+            Mio = miei.TryGetValue(a.Id, out var stato) ? stato : (StatoGioco?)null,
+        });
+    }
+
+    private Impostazioni Scegli(JsonNode? nuove)
+    {
+        Scelte = Scelte with
+        {
+            Trailer = (bool?)nuove?["trailer"] ?? Scelte.Trailer,
+            Riduci = (bool?)nuove?["riduci"] ?? Scelte.Riduci,
+            Volume = Math.Clamp((int?)nuove?["volume"] ?? Scelte.Volume, 0, 100),
+        };
+        Dati.Scrivi(FileScelte, Scelte);
+        return Scelte;
+    }
+
+    private void Sito(string id)
+    {
+        var programma = Catalogo.Trova(id) ?? throw new Problema("Questo programma non è nel catalogo.");
+        sistema.Apri(programma.Negozio is null ? programma.Sito : $"ms-windows-store://pdp/?ProductId={programma.Negozio}");
+    }
+
+    /// <summary>Dalla finestra arrivano solo indirizzi di Steam: gli altri non si aprono.</summary>
+    private void Annuncio(string indirizzo)
+    {
+        if (!Uri.TryCreate(indirizzo, UriKind.Absolute, out var dove) || dove is not { Scheme: "https", Host: "store.steampowered.com" })
+        {
+            throw new Problema("Questo indirizzo non è di Steam.");
+        }
+        sistema.Apri(dove.AbsoluteUri);
+    }
+
+    private static int Numero(JsonNode? d) => (int?)d?["id"] is > 0 and var id ? id : throw new Problema("Manca il numero del gioco.");
+
+    private static string Parola(JsonNode? d, string nome) => (string?)d?[nome] ?? "";
+
+    private static Task<object?> Subito(object? cosa) => Task.FromResult(cosa);
+
+    private static Task<object?> Fatto(Action cosa)
+    {
+        cosa();
+        return Task.FromResult<object?>(null);
+    }
+}

@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Crea una cartella di Steam finta con giochi veri, per provare il Gaming Center senza Steam.
+
+    python3 prove/steam_finto.py CARTELLA
+"""
+import sys
+import time
+from pathlib import Path
+
+ORA = int(time.time())
+GIORNO = 86400
+
+# numero, nome, cartella, stato, GB, minuti giocati, giorni dall'ultima volta, altro
+INSTALLATI = [
+    (39210, "FINAL FANTASY XIV Online", 4, 118, 214380, 0.3, ""),
+    (1086940, "Baldur's Gate 3", 4, 146, 7320, 1, ""),
+    (1091500, "Cyberpunk 2077", 6, 92, 5460, 3, ""),
+    (1245620, "ELDEN RING", 4, 61, 8940, 9, ""),
+    (1286830, "STAR WARS™: The Old Republic™", 4, 74, 38220, 12, ""),
+    (2694490, "Path of Exile 2", 1026, 98, 0, 0, '"BytesToDownload" "104857600000"\n\t"BytesDownloaded" "39845888000"'),
+    (413150, "Stardew Valley", 4, 1, 4080, 40, ""),
+    (1174180, "Red Dead Redemption 2", 4, 121, 3300, 75, ""),
+    (228980, "Steamworks Common Redistributables", 4, 1, 0, 0, ""),
+]
+# giocati ma non più installati
+PASSATI = {292030: (9600, 200), 620: (1260, 900), 1145360: (3540, 320), 367520: (2280, 410), 489830: (15300, 260), 105600: (6120, 700),
+           632360: (2700, 510), 1151640: (4200, 610), 814380: (3900, 830), 1888930: (1980, 390), 1593500: (2460, 480), 990080: (2820, 560)}
+
+
+def scrivi(file, testo):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(testo, encoding="utf-8")
+
+
+def main(radice):
+    radice = Path(radice)
+    scrivi(radice / "steamapps/libraryfolders.vdf", '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' % str(radice).replace("\\", "\\\\"))
+    scrivi(radice / "config/loginusers.vdf",
+           '"users"\n{\n\t"76561197960265732"\n\t{\n\t\t"AccountName"\t\t"prova"\n\t\t"PersonaName"\t\t"Neferion"\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n')
+    giochi = ""
+    for numero, nome, stato, giga, minuti, giorni, altro in INSTALLATI:
+        ultima = int(ORA - giorni * GIORNO) if minuti else 0
+        scrivi(radice / f"steamapps/appmanifest_{numero}.acf",
+               f'"AppState"\n{{\n\t"appid"\t\t"{numero}"\n\t"name"\t\t"{nome}"\n\t"StateFlags"\t\t"{stato}"\n\t"installdir"\t\t"{numero}"\n'
+               f'\t"SizeOnDisk"\t\t"{giga * 10**9}"\n\t"LastPlayed"\t\t"{ultima}"\n\t{altro}\n}}\n')
+        (radice / f"steamapps/common/{numero}").mkdir(parents=True, exist_ok=True)
+        if minuti:
+            giochi += f'"{numero}" {{ "LastPlayed" "{ultima}" "Playtime" "{minuti}" }}\n'
+    for numero, (minuti, giorni) in PASSATI.items():
+        giochi += f'"{numero}" {{ "LastPlayed" "{ORA - giorni * GIORNO}" "Playtime" "{minuti}" }}\n'
+    scrivi(radice / "userdata/4/config/localconfig.vdf",
+           '"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {\n' + giochi + "} } } } }\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
