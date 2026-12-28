@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GamingCenter.Motore;
 
 namespace GamingCenter.Prove;
@@ -149,11 +150,11 @@ public sealed class ProveProgrammi : IDisposable
     [Fact]
     public async Task Quello_che_serve_prima_si_vede_finche_si_installa()
     {
-        var visti = new List<(Fase, string?)>();
-        programmi.Avanza += lavoro => visti.Add((lavoro.Fase, lavoro.Prima));
+        var visti = new ConcurrentQueue<(Fase, string?)>();
+        programmi.Avanza += lavoro => visti.Enqueue((lavoro.Fase, lavoro.Prima));
         winget.Prima = ".NET 8";
         programmi.Metti("nordvpn", Cosa.Installa);
-        await Finche(() => Stato("nordvpn").Lavoro is { InCorso: false });
+        await Finche(() => visti.Any(v => v.Item1 == Fase.Finito));
         Assert.Equal([(Fase.Installo, ".NET 8"), (Fase.Scarico, null), (Fase.Finito, null)], visti.Where(v => v.Item1 != Fase.Attesa));
     }
 
