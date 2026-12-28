@@ -23,7 +23,7 @@ Serve Windows 11, o Windows 10 dalla 2004 in poi, a 64 bit. Winget non serve, pe
 
 Si apre `Installa Gaming Center.exe`. Installa solo per chi lo apre, in `%LOCALAPPDATA%\Programs\Gaming Center`, senza diritti di amministratore. Per aggiornare si apre quello nuovo: chiede il posto al Gaming Center aperto, anche se è in background, e se sta installando qualcosa aspetta. Si toglie dalle Impostazioni di Windows, in **App installate**.
 
-L'ultima versione sta nelle [esecuzioni di «Costruisci e prova»](../../actions/workflows/costruisci.yml), fra gli Artifacts.
+L'ultima versione sta nelle [esecuzioni di «Costruisci e prova»](../../actions/workflows/costruisci.yml), fra gli Artifacts: ci resta un mese, e c'è solo se le prove sono andate tutte bene.
 
 ### L'avviso di Windows
 

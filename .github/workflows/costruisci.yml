@@ -56,10 +56,13 @@ jobs:
         with:
           name: risultati
           path: risultati/
+          retention-days: 5
 
+      # Solo se le prove sono andate tutte bene. Lo spazio su GitHub è poco, quindi dopo un mese se ne va da solo
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !inputs.programma }}
         with:
           name: GamingCenter
           path: consegna/Installa Gaming Center.exe
           compression-level: 0
+          retention-days: 30
