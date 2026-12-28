@@ -517,7 +517,7 @@ def primi_avvii(p, volte):
     base = CASA / "gc-primo"
     subprocess.run([sys.executable, str(QUI / "steam_finto.py"), str(base / "steam")], check=True)
     for volta in range(1, volte + 1):
-        gc = Programma(p, base / f"dati-{volta}", base / "steam")
+        gc = Programma(p, base / f"dati-{volta}", base / "steam", "NVIDIA GeForce RTX 4090|610.47")
         bene, come = trailer(gc.pagina, 25)
         if not bene:
             foto(f"30-primo-avvio-{volta}")
