@@ -205,8 +205,11 @@ def quanto_lavora(pid, secondi):
 class Programma:
     """Il Gaming Center aperto, con la pagina a portata di mano."""
 
-    def __init__(self, p, cartella, steam=None):
+    def __init__(self, p, cartella, steam=None, scheda=None):
         ambiente = dict(os.environ, GC_CARTELLA=str(cartella), GC_EDGE=f"--remote-debugging-port={PORTA}")
+        if scheda:
+            # Qui una scheda video vera non c'è: si finge questa, ma le domande vanno ai siti veri
+            ambiente["GC_SCHEDA"] = scheda
         if steam:
             ambiente["GC_STEAM"] = str(steam)
         self.cartella = Path(cartella)
@@ -376,14 +379,14 @@ def installa(p):
     ambiente = dict(os.environ, GC_CARTELLA=str(CASA / "prima"), GC_EDGE=f"--remote-debugging-port={PORTA}")
     lancio = Persona([str(INSTALLATORE)], ambiente)
     aspetta(lambda: finestre(titolo), 40)
-    testi = []
-    for nome, avanti in (("benvenuto", "Avanti"), ("cartella", "Avanti"), ("desktop", "Installa")):
-        time.sleep(1.2)
-        testi.append(scritto(titolo))
+    for nome, cosa, atteso, avanti in (("benvenuto", "si presenta, e parla italiano", "senza diritti di amministratore", "Avanti"),
+                                       ("cartella", "propone la cartella dei programmi di chi installa", str(CARTELLA), "Avanti"),
+                                       ("desktop", "all'ultima pagina il pulsante dice Installa", "Ultima cosa", "Installa")):
+        c_e = aspetta(lambda: atteso in scritto(titolo), 15)
+        time.sleep(0.6)
         foto(f"i-{nome}")
-        premi(titolo, avanti)
-    segna("si presenta, e parla italiano", "Gaming Center 0." in testi[0] and "senza diritti di amministratore" in testi[0], testi[0][:260])
-    segna("propone la cartella dei programmi di chi installa", str(CARTELLA) in testi[1], testi[1][:200])
+        testo = scritto(titolo)
+        segna(cosa, c_e and premi(titolo, avanti), testo[:200])
     segna("arriva in fondo", aspetta(lambda: "mi trovi nel menu Start" in scritto(titolo), 120), scritto(titolo)[:260])
     time.sleep(1)
     foto("i-fatto")
@@ -463,7 +466,7 @@ def con_i_giochi(p):
     base = CASA / "gc"
     shutil.rmtree(base, ignore_errors=True)
     subprocess.run([sys.executable, str(QUI / "steam_finto.py"), str(base / "steam")], check=True)
-    gc = Programma(p, base / "dati", base / "steam")
+    gc = Programma(p, base / "dati", base / "steam", "NVIDIA GeForce RTX 4090|610.47")
     g = gc.pagina
     segna("si apre", gc.h and g, f"{gc.avvio:.1f} secondi")
     segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() >= 8, 30), g.locator(".fila .copertina").count())
@@ -519,6 +522,8 @@ def con_i_giochi(p):
 
     for nome in ("giochi", "scopri", "negozi", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni"):
         gc.vai(nome)
+    del_driver(gc, "NVIDIA", "610.47")
+    gc.vai("impostazioni")
     segna("il PC si descrive", "GB di RAM" in g.inner_text("main"), g.locator(".regola", has_text="Questo PC").inner_text().replace("\n", " / "))
     foto("3-impostazioni")
     gc.vai("gioco/1091500", 4)
@@ -584,6 +589,15 @@ def con_i_giochi(p):
     gc.scelte(chiudendo="normale")
     segna("se si è scelto di chiudere, chiude senza chiedere", gc.chiudi())
     return gc
+
+
+def del_driver(gc, chi, ho):
+    """Quello che dice del driver, dopo aver chiesto al sito vero di chi fa la scheda."""
+    gc.vai("aggiornamenti")
+    riga = gc.pagina.locator(".gruppo", has_text="Scheda video").locator(".programma")
+    detto = aspetta(lambda: (x := riga.inner_text().replace("\n", " ")) and f"Hai il {ho}, è uscito il" in x and x, 40) or riga.inner_text().replace("\n", " ")
+    segna(f"{chi} dice qual è l'ultimo driver", f"Hai il {ho}, è uscito il" in detto, detto)
+    foto(f"driver-{chi}")
 
 
 HDR = r"""
@@ -771,8 +785,10 @@ def programmi(p, quale, numero="", vecchia=""):
         # Una versione di prima, messa dal prompt: così c'è qualcosa da aggiornare
         fatto = subprocess.run(["winget", "install", "--id", numero, "--version", vecchia, "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements"], capture_output=True)
         print(f"   {numero} {vecchia} dal prompt: codice {fatto.returncode}")
-    gc = Programma(p, base)
+    gc = Programma(p, base, scheda="AMD Radeon RX 7900 XTX|26.9.2")
     g = gc.pagina
+    del_driver(gc, "AMD", "26.9.2")
+    gc.vai("inizio")
     leggi = "id => import('./stato.js').then(m => { const p = m.stato.programmi.get(id); return { ...p, controllato: m.stato.controllato, guaio: m.stato.guaio }; })"
     stato = lambda: g.evaluate(leggi, quale)
     nome = g.evaluate("id => import('./stato.js').then(m => m.vociCatalogo().find(p => p.id === id).nome)", quale)

@@ -51,6 +51,9 @@ public sealed record Programma
 
     public required string Sito { get; init; }
 
+    /// <summary>Una pagina che spiega come si prepara, per quelli a cui installarli non basta.</summary>
+    public string? Guida { get; init; }
+
     /// <summary>Dove chi lo fa, o Flathub per lui, pubblica il logo.</summary>
     public string? Logo { get; init; }
 

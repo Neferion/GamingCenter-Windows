@@ -218,8 +218,41 @@ internal sealed class SistemaWindows : ISistema
             $"{nome} {windows?.GetValue("DisplayVersion") as string}".Trim());
     }
 
-    /// <summary>Fra le schede con uno schermo attaccato, quella con più memoria: quella per giocare, non quella del processore.</summary>
+    // Quale scheda c'è si chiede una volta sola: in un portatile, a chiederlo, quella per giocare si sveglia
+    private static readonly Lazy<string?> PerGiocare = new(Schede.PerGiocare);
+
     private static (string Nome, string Driver) LeggiScheda()
+    {
+        // Per le prove si può dire quale scheda c'è: "NVIDIA GeForce RTX 4090|610.47"
+        if (Environment.GetEnvironmentVariable("GC_SCHEDA")?.Split('|') is [var finta, var suo])
+        {
+            return (finta, suo);
+        }
+        if (PerGiocare.Value is { } nome && DalRegistro(nome) is { } driver)
+        {
+            return (nome, driver);
+        }
+        return DagliSchermi();
+    }
+
+    /// <summary>Il driver di una scheda. Se il registro ne ricorda più d'una con lo stesso nome vale quello più nuovo: le altre erano in un altro posto.</summary>
+    private static string? DalRegistro(string nome)
+    {
+        using var tutte = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+        var meglio = (Versione: (Version?)null, Driver: (string?)null);
+        foreach (var numero in (tutte?.GetSubKeyNames() ?? []).Where(n => n.All(char.IsAsciiDigit)))
+        {
+            using var chiave = tutte!.OpenSubKey(numero);
+            if (chiave?.GetValue("DriverDesc") as string == nome && Version.TryParse(chiave.GetValue("DriverVersion") as string, out var versione) && !(versione <= meglio.Versione))
+            {
+                meglio = (versione, Driver(chiave, nome));
+            }
+        }
+        return meglio.Driver;
+    }
+
+    /// <summary>Fra le schede con uno schermo attaccato, quella con più memoria. È il modo di riserva, se DXGI non risponde.</summary>
+    private static (string Nome, string Driver) DagliSchermi()
     {
         var meglio = (Nome: "", Driver: "", Memoria: -1L);
         for (uint i = 0; ; i++)

@@ -242,6 +242,7 @@ public sealed class Centro : IDisposable
         ["programma.scorda"] = d => Fatto(() => Programmi.Scorda(Parola(d, "id"))),
         ["programma.apri"] = d => Fatto(() => Programmi.Apri(Parola(d, "id"))),
         ["programma.sito"] = d => Fatto(() => Sito(Parola(d, "id"))),
+        ["programma.guida"] = d => Fatto(() => sistema.Apri(Catalogo.Trova(Parola(d, "id"))?.Guida ?? throw new Problema("Questo programma non ha una guida."))),
         ["programmi.aggiorna"] = _ => Subito(Programmi.AggiornaTutti()),
 
         ["ia"] = _ => Subito(new { chiave = Assistente.HaChiave }),
@@ -289,7 +290,7 @@ public sealed class Centro : IDisposable
             g.Driver,
             Programmi = g.Programmi.Where(DaMostrare).Select(p => new
             {
-                p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, p.DaSolo, p.Perdi, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null,
+                p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, p.DaSolo, p.Perdi, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null, Guida = p.Guida is not null,
             }),
         }),
     });

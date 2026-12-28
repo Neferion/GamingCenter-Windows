@@ -75,6 +75,10 @@ Name: "desktop"; Description: "Metti la mia icona sul desktop"
 [Files]
 Source: "consegna\programma\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Fino alla 0.2 era un file solo, che scompattava qui i suoi pezzi: adesso non servono più
+Type: filesandordirs; Name: "{%TEMP}\.net\GamingCenter"
+
 [Icons]
 ; Con questo nome Windows riconosce la finestra nella barra delle applicazioni, e firma le notifiche
 Name: "{autoprograms}\Gaming Center"; Filename: "{app}\GamingCenter.exe"; AppUserModelID: "{#Id}"

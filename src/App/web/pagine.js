@@ -489,19 +489,20 @@ function riga(programma, sezione) {
                 ["Nascondi l'errore", "ferma", fai("programma.scorda")]])];
         }
         const sito = ["Vai al sito", "fuori", fai("programma.sito")];
+        const guida = programma.guida && ["Come si prepara", "guida", fai("programma.guida")];
         if (s.presenza === "pagina") {
             return [bottone("Apri", fai("programma.apri"), { icona: "fuori" }), menu([sito])];
         }
         if (!installato) {
             return programma.installabile ? [bottone("Installa", fai("programma.installa")), menu([sito])]
-                : [bottone(programma.negozio ? "Apri lo Store" : "Vai al sito", fai("programma.sito"), { icona: "fuori" })];
+                : [bottone(programma.negozio ? "Apri lo Store" : "Vai al sito", fai("programma.sito"), { icona: "fuori" }), guida && menu([guida])];
         }
         const togli = async () => await chiediConferma(`Disinstallare ${programma.nome}?`, programma.perdi ?? "Le sue impostazioni di solito restano. I giochi installati con lui potrebbero non partire più.", "Disinstalla")
             && prova("programma.togli", { id: programma.id });
         return [
             s.presenza === "daAggiornare" && bottone("Aggiorna", fai("programma.aggiorna"), { tipo: "oro" }),
             s.siApre && bottone("Apri", fai("programma.apri")),
-            menu([sito, s.siToglie && ["Disinstalla", "togli", togli]]),
+            menu([sito, guida, s.siToglie && ["Disinstalla", "togli", togli]]),
         ];
     }
 
@@ -563,7 +564,8 @@ function rigaDriver() {
     return nodo;
 }
 
-function comeSta(d) {
+/** Quello che si dice di un driver, in una riga. */
+export function comeSta(d) {
     const hai = d.installato && `Hai il ${d.installato}`;
     const uscito = d.quando ? `${d.ultimo} del ${data(d.quando)}` : d.ultimo;
     if (!d.ultimo) {

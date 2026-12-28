@@ -15,6 +15,7 @@ public class ProveCatalogo
             Assert.Matches("^[a-z0-9]+$", p.Id);
             Assert.EndsWith(".", p.Testo);
             Assert.StartsWith("https://", p.Sito);
+            Assert.True(p.Guida is null || p.Guida.StartsWith("https://", StringComparison.Ordinal), p.Id);
             Assert.True(p.Logo is null || p.Logo.StartsWith("https://", StringComparison.Ordinal), p.Id);
             // O si installa, o si apre nel browser, o si scarica dal sito: chi si installa deve potersi anche aprire, o almeno riconoscere
             Assert.True(p.Pagina is not null || p.Avvio.Length > 0 || p.Traccia is not null, p.Id);

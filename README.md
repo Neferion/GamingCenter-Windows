@@ -77,7 +77,7 @@ L'installatore si fa su Windows, con [Inno Setup](https://jrsoftware.org/isinfo.
 | `installatore` | Il programma di installazione, con i suoi disegni |
 | `prove` | Le prove del motore, e `finestra.py` che usa il programma vero su un Windows vero |
 
-A ogni push GitHub costruisce il programma e lo apre su Windows come farebbe una persona: l'exe da solo in una cartella, senza diritti di amministratore. Gira le pagine, lo lascia in background, e installa, aggiorna e toglie un programma. Per provarne un altro si avvia a mano «Costruisci e prova» e si scrive il suo `id`.
+A ogni push GitHub costruisce il programma, lo fa guardare a Defender e lo installa su Windows come farebbe una persona, senza diritti di amministratore. Gira le pagine, lo lascia in background, installa, aggiorna e toglie un programma, e alla fine aggiorna e disinstalla anche lui. Per provare un altro programma si avvia a mano «Costruisci e prova» con il suo id.
 
 ## Di chi sono le cose
 
