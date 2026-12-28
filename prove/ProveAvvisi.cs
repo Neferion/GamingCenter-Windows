@@ -30,7 +30,7 @@ public sealed class ProveAvvisi : IDisposable
         avvisi.Dispose();
         programmi.Dispose();
         rete.Dispose();
-        Directory.Delete(cartella, true);
+        Butta(cartella);
     }
 
     [Fact]

@@ -23,7 +23,7 @@ public sealed class ProveGiochi : IDisposable
         giochi.Dispose();
         cliente.Dispose();
         steam.Dispose();
-        Directory.Delete(cartella, true);
+        Butta(cartella);
     }
 
     [Fact]

@@ -59,7 +59,7 @@ public sealed class ProveDriver : IDisposable
     public void Dispose()
     {
         rete.Dispose();
-        Directory.Delete(cartella, true);
+        Butta(cartella);
     }
 
     [Fact]

@@ -94,6 +94,23 @@ internal sealed class Winget : IWinget
 
 internal static class Attesa
 {
+    /// <summary>Cancella la cartella di una prova. Chi lavorava in sottofondo può star scrivendo l'ultimo file proprio adesso.</summary>
+    public static void Butta(string cartella)
+    {
+        for (var giro = 0; ; giro++)
+        {
+            try
+            {
+                Directory.Delete(cartella, true);
+                return;
+            }
+            catch (IOException) when (giro < 40)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
+
     public static async Task Finche(Func<bool> vero)
     {
         for (var giro = 0; giro < 300; giro++)

@@ -17,7 +17,7 @@ public sealed class ProveProgrammi : IDisposable
     public void Dispose()
     {
         programmi.Dispose();
-        Directory.Delete(cartella, true);
+        Butta(cartella);
     }
 
     [Fact]
