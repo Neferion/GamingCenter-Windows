@@ -692,7 +692,7 @@ export function impostazioni() {
                 [["chiedi", "Chiedi"], ["sfondo", "In background"], ["normale", "Nella barra"]]),
             bivio("Quando mi chiudi", "In background le installazioni vanno avanti, e i giochi partono anche dalla mia icona.", "chiudendo",
                 [["chiedi", "Chiedi"], ["sfondo", "In background"], ["normale", "Chiudi tutto"]]),
-            interruttore("Avvisi dal background", "Con la finestra nascosta ti dico quando finisco di installare e, ogni sei ore, se c'è una versione nuova di un programma.", "avvisi"),
+            interruttore("Avvisi dal background", "Con la finestra nascosta ti dico quando finisco di installare e, ogni sei ore, se c'è una versione nuova di un programma o del driver video.", "avvisi"),
             pezzi.length > 0 && el("div", { class: "regola" }, el("div", null, el("b", null, "Questo PC"), pezzi.map(p => el("p", null, p)))),
             el("div", { class: "regola" }, el("div", null, el("b", null, "Diario"), el("p", null, "Un file di testo con quello che è andato storto. Se qualcosa non funziona, dentro c'è il perché.")),
                 bottone("Apri la cartella", () => prova("diario"), { icona: "cartella" })),

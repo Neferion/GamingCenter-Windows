@@ -50,6 +50,9 @@ SetupIconFile=src\App\icona.ico
 Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Messages]
+ButtonYes=&Sì
+ClickNext=Per cominciare premi "Avanti".
+ClickFinish=Per uscire premi "Fine".
 WelcomeLabel1=Gaming Center {#Versione}
 WelcomeLabel2=I tuoi giochi, i programmi per giocare e gli assistenti IA in una finestra sola.%n%nMi installo solo per te, senza diritti di amministratore. Per togliermi basta passare dalle Impostazioni di Windows, in App installate.%n%nSe mi avevi già, impostazioni e copertine restano come sono.
 WizardSelectDir=Dove mi installo
@@ -93,6 +96,13 @@ const
 function OpenEvent(Accesso: LongWord; Eredita: Boolean; Nome: String): THandle; external 'OpenEventW@kernel32.dll stdcall';
 function SetEvent(Segnale: THandle): Boolean; external 'SetEvent@kernel32.dll stdcall';
 function CloseHandle(Cosa: THandle): Boolean; external 'CloseHandle@kernel32.dll stdcall';
+
+// Senza la pagina di riepilogo l'ultima è questa: il pulsante dica quello che fa
+procedure CurPageChanged(Pagina: Integer);
+begin
+  if Pagina = wpSelectTasks then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+end;
 
 function CeAncora: Boolean;
 var

@@ -377,7 +377,7 @@ def installa(p):
     lancio = Persona([str(INSTALLATORE)], ambiente)
     aspetta(lambda: finestre(titolo), 40)
     testi = []
-    for nome, avanti in (("benvenuto", "Avanti >"), ("cartella", "Avanti >"), ("desktop", "Installa")):
+    for nome, avanti in (("benvenuto", "Avanti"), ("cartella", "Avanti"), ("desktop", "Installa")):
         time.sleep(1.2)
         testi.append(scritto(titolo))
         foto(f"i-{nome}")
@@ -416,7 +416,7 @@ def aggiorna_e_togli(p):
     fatto_il = EXE.stat().st_ctime
     (CARTELLA / "appunti di una persona.txt").write_text("non sono tuoi")
     Persona([str(INSTALLATORE)], gc.ambiente)
-    premi(titolo, "Avanti >", secondi=40)
+    premi(titolo, "Avanti", secondi=40)
     time.sleep(1.2)
     testo = scritto(titolo)
     foto("i-aggiorna")
@@ -430,13 +430,16 @@ def aggiorna_e_togli(p):
     time.sleep(4)
 
     # Si toglie dalle Impostazioni di Windows, che lanciano questo. Anche lui si fa lasciare il posto
-    titolo = "Disinstallazione di Gaming Center"
+    mie = Path(os.environ["LOCALAPPDATA"]) / "GamingCenter/impostazioni.json"
+    mie.parent.mkdir(exist_ok=True)
+    mie.write_text("{}")
+    titolo = "Disinstallazione"
     togli_con = Persona([app_installata()["UninstallString"].strip('"')], gc.ambiente)
-    aspetta(lambda: finestre(titolo) or finestre("Gaming Center"), 20)
+    aspetta(lambda: finestre(titolo), 20)
     time.sleep(1)
     foto("i-togli")
     print("   chiede:", scritto(titolo)[:300])
-    premi(titolo, "Si", "Sì", "Yes")
+    premi(titolo, "Sì")
     chiede = aspetta(lambda: "le mie impostazioni" in scritto(titolo), 60)
     foto("i-togli-impostazioni")
     premi(titolo, "No")
@@ -446,7 +449,8 @@ def aggiorna_e_togli(p):
     aspetta(lambda: togli_con.poll() is not None, 20)
     time.sleep(2)
     resta = [f.name for f in CARTELLA.glob("*")] if CARTELLA.exists() else []
-    segna("disinstallato, e i file della persona restano", chiede and fine and resta == ["appunti di una persona.txt"], resta[:12])
+    segna("disinstallato, e i file della persona restano", fine and resta == ["appunti di una persona.txt"], resta[:12])
+    segna("le impostazioni si cancellano solo se si dice di sì", chiede and mie.exists())
     segna("dal menu Start e dal desktop è sparito", aspetta(lambda: not nel_menu_start(), 20, 1) and not SCRIVANIA.exists() and not app_installata())
     chiave = subprocess.run(["reg", "query", r"HKCU\Software\Classes\AppUserModelId\Neferion.GamingCenter"], capture_output=True)
     segna("nel registro non resta niente", chiave.returncode != 0)
@@ -889,6 +893,7 @@ with sync_playwright() as p:
         segna("l'installazione è arrivata in fondo", False, repr(e)[:900])
     if not EXE.exists():
         # Il resto si può provare lo stesso
+        subprocess.run(["taskkill", "/IM", f"{INSTALLATORE.stem}*", "/F"], capture_output=True)
         Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
     for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, *(os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0").split())),
                                  ("installatore", lambda: aggiorna_e_togli(p))) if solo in ("", n)]:
