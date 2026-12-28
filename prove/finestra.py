@@ -359,6 +359,14 @@ def premi(titolo, *nomi, secondi=20):
     return h
 
 
+def colori(h):
+    """Quanti colori ci sono al centro della finestra: uno solo vuol dire che è vuota."""
+    x, y, larga, alta = riquadro(h)
+    punto = x + larga // 2, y + alta // 2
+    pezzo = ImageGrab.grab((punto[0] - 40, punto[1] - 40, punto[0] + 40, punto[1] + 40))
+    return len(pezzo.getcolors(6400) or [])
+
+
 def app_installata():
     """Come sta scritto nelle Impostazioni di Windows, in App installate."""
     dove = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B8ED0E1-A829-4798-BE78-AAC7CCA60605}_is1"
@@ -397,10 +405,15 @@ def installa(p):
     premi(titolo, "Fine")
     # Chi installa trova il programma già aperto, davanti a tutto
     aperto = aspetta(lambda: next((q.info["pid"] for q in psutil.process_iter(["pid", "exe"]) if q.info["exe"] and Path(q.info["exe"]) == EXE), None), 30)
-    h = aspetta(lambda: finestra(aperto), 40) if aperto else None
-    time.sleep(5)
+    h = aspetta(lambda: finestra(aperto), 40, 0.05) if aperto else None
+    inizio = time.time()
+    segno = aspetta(lambda: (c := colori(h)) > 60 and c, 10, 0.05)
+    subito = time.time() - inizio
     foto("i-aperto")
     segna("alla fine si apre da solo", h and lancio.wait(20) == 0, aperto)
+    segna("mentre si prepara si vede il suo segno, non una finestra vuota", segno, f"dopo {subito:.1f} secondi, {segno} colori")
+    time.sleep(6)
+    foto("i-aperto-dopo")
     u32.PostMessageW(h, 0x10, 0, 0)
     time.sleep(2)
     subprocess.run(["taskkill", "/IM", "GamingCenter.exe", "/F"], capture_output=True)
@@ -595,8 +608,8 @@ def del_driver(gc, chi, ho):
     """Quello che dice del driver, dopo aver chiesto al sito vero di chi fa la scheda."""
     gc.vai("aggiornamenti")
     riga = gc.pagina.locator(".gruppo", has_text="Scheda video").locator(".programma")
-    detto = aspetta(lambda: (x := riga.inner_text().replace("\n", " ")) and f"Hai il {ho}, è uscito il" in x and x, 40) or riga.inner_text().replace("\n", " ")
-    segna(f"{chi} dice qual è l'ultimo driver", f"Hai il {ho}, è uscito il" in detto, detto)
+    detto = aspetta(lambda: (x := riga.inner_text().replace("\n", " ")) and f"hai il {ho}, è uscito il" in x and x, 40) or riga.inner_text().replace("\n", " ")
+    segna(f"{chi} dice qual è l'ultimo driver", f"hai il {ho}, è uscito il" in detto, detto)
     foto(f"driver-{chi}")
 
 

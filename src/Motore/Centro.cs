@@ -82,7 +82,7 @@ public sealed class Centro : IDisposable
     /// <summary>Un messaggio per la finestra, già in JSON. Può arrivare da qualunque thread.</summary>
     public event Action<string>? Manda;
 
-    /// <summary>La finestra chiede qualcosa per sé: riduci, ingrandisci, chiudi, e le risposte alla domanda che le due fanno.</summary>
+    /// <summary>La pagina chiede qualcosa alla finestra: riduci, ingrandisci, chiudi, le risposte alla domanda che le due fanno, e pronta quando si può vedere.</summary>
     public event Action<string>? PerLaFinestra;
 
     public Catalogo Catalogo { get; }
@@ -126,11 +126,7 @@ public sealed class Centro : IDisposable
     }
 
     /// <summary>La finestra è tornata davanti: si guarda cosa è cambiato intanto.</summary>
-    public async Task Riguarda()
-    {
-        Driver.Riguarda();
-        await Programmi.Riguarda();
-    }
+    public Task Riguarda() => Task.WhenAll(Driver.Riguarda(), Programmi.Riguarda());
 
     /// <summary>Vero solo la prima volta: dopo, la persona sa dove ritrovarlo.</summary>
     public bool Presentati()

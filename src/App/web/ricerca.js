@@ -3,7 +3,7 @@
 import { chiedi } from "./ponte.js";
 import { el, figura, quandoFu, segno } from "./pezzi.js";
 import { stato, vai, vociCatalogo } from "./stato.js";
-import { comeSta, icona } from "./pagine.js";
+import { comeSta, icona, nomeDriver } from "./pagine.js";
 
 const finestra = document.getElementById("ricerca");
 
@@ -59,7 +59,7 @@ export function apriRicerca() {
         const driver = stato.driver && parole.every(p => ` driver aggiorna aggiornare aggiornamento scheda video gpu ${semplice(stato.driver.scheda)} ${stato.driver.marca}`.includes(` ${p}`))
             && parole.some(p => p.length > 2 && "driver".startsWith(p));
         if (driver || programmi.length) {
-            pezzi.push(el("h3", null, "Programmi"), driver && esito("aggiornamenti", figura(["icone/scheda.svg"]), `Driver ${stato.driver.scheda}`, comeSta(stato.driver)),
+            pezzi.push(el("h3", null, "Programmi"), driver && esito("aggiornamenti", figura(["icone/scheda.svg"]), nomeDriver(stato.driver), comeSta(stato.driver)),
                 ...programmi.slice(0, 6).map(id => catalogo.get(id)).filter(Boolean).map(p => esito(p.sezione, icona(p, p.sezione), p.nome, p.testo)));
         }
         const negozio = el("div");

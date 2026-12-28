@@ -46,12 +46,17 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
     private const string DriverAmd = Amd + "/en/support/download/drivers.html";
 
     private static readonly TimeSpan Fresco = TimeSpan.FromHours(6);
+
+    /// <summary>Dopo un tentativo andato male, quanto si aspetta prima di riprovare.</summary>
+    public TimeSpan Pazienza { get; init; } = TimeSpan.FromMinutes(5);
+
     private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
 
     private readonly SemaphoreSlim unoAllaVolta = new(1, 1);
     private Saputo saputo = Dati.Leggi<Saputo>(Path.Combine(cartella, "driver.json")) ?? new Saputo("");
     private string? guaio;
     private string visto = "";
+    private long tentato;
 
     /// <summary>Quello che si è saputo l'ultima volta, e resta sul disco.</summary>
     private sealed record Saputo(string Scheda)
@@ -110,6 +115,7 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
             return;
         }
         await unoAllaVolta.WaitAsync(stop);
+        tentato = Environment.TickCount64;
         try
         {
             var gia = saputo.Scheda == pc.SchedaVideo ? saputo : new Saputo(pc.SchedaVideo);
@@ -133,8 +139,11 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
         Cambiato?.Invoke();
     }
 
-    /// <summary>La finestra è tornata davanti: intanto la persona può aver aggiornato il driver.</summary>
-    public void Riguarda()
+    /// <summary>
+    /// La finestra è tornata davanti: intanto la persona può aver aggiornato il driver. Se quello che si sa è vecchio, o l'ultima volta la
+    /// rete non c'era, si richiede.
+    /// </summary>
+    public async Task Riguarda()
     {
         var adesso = sistema.Pc.Driver;
         if (visto.Length > 0 && visto != adesso)
@@ -142,6 +151,10 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
             Cambiato?.Invoke();
         }
         visto = adesso;
+        if (DateTime.UtcNow - saputo.Chiesto >= Fresco && Environment.TickCount64 - tentato > Pazienza.TotalMilliseconds)
+        {
+            await Controlla();
+        }
     }
 
     private static string Chi(Pc pc) => pc.Marca == "amd" ? "AMD" : "NVIDIA";

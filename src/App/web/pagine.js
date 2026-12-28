@@ -518,7 +518,14 @@ function racconta(programma, s) {
     if (s.presenza === "assente") {
         return `${programma.testo} Adesso è alla ${s.ultima}.`;
     }
-    return !s.versione ? programma.testo : s.versione === s.ultima ? `Hai l'ultima, la ${s.ultima}.` : `Hai la ${s.versione}, è uscita la ${s.ultima}: aprila e si aggiorna da sola.`;
+    return !s.versione ? programma.testo : piuVecchia(s.versione, s.ultima) ? `Hai la ${s.versione}, è uscita la ${s.ultima}: aprila e si aggiorna da sola.` : `Hai l'ultima, la ${s.versione}.`;
+}
+
+/** Numero per numero: la 11.0.9 viene prima della 11.0.10. */
+function piuVecchia(mia, sua) {
+    const [a, b] = [mia, sua].map(v => v.split(".").map(Number));
+    const dove = b.findIndex((n, i) => n !== (a[i] ?? 0));
+    return dove >= 0 && (a[dove] ?? 0) < b[dove];
 }
 
 
@@ -544,7 +551,7 @@ function rigaDriver() {
         }
         firma = adesso;
         const marca = d.vecchio ? ["rombo-mezzo", "Da aggiornare"] : d.ultimo && d.sicuro && d.installato ? ["rombo-pieno", "Aggiornato"] : null;
-        nome.replaceChildren(`Driver ${d.scheda}`, ...marca ? [segno(marca[0])] : []);
+        nome.replaceChildren(nomeDriver(d), ...marca ? [segno(marca[0])] : []);
         nome.querySelector("svg")?.setAttribute("role", "img");
         nome.querySelector("svg")?.setAttribute("aria-label", marca[1]);
         nome.querySelector("svg")?.removeAttribute("aria-hidden");
@@ -564,20 +571,22 @@ function rigaDriver() {
     return nodo;
 }
 
+export const nomeDriver = d => `Driver ${d.marca === "amd" ? "AMD" : "NVIDIA"}`;
+
 /** Quello che si dice di un driver, in una riga. */
 export function comeSta(d) {
-    const hai = d.installato && `Hai il ${d.installato}`;
+    const hai = d.installato && `hai il ${d.installato}`;
     const uscito = d.quando ? `${d.ultimo} del ${data(d.quando)}` : d.ultimo;
     if (!d.ultimo) {
-        return [hai && `${hai}.`, d.guaio ?? `Chiedo ${d.marca === "amd" ? "ad AMD" : "a NVIDIA"} qual è l'ultimo.`].filter(Boolean).join(" ");
+        return `${d.scheda}${hai ? `: ${hai}` : ""}. ${d.guaio ?? `Chiedo ${d.marca === "amd" ? "ad AMD" : "a NVIDIA"} qual è l'ultimo.`}`;
     }
     if (!d.sicuro) {
-        return `${hai ? `${hai}. ` : ""}L'ultimo di AMD è il ${uscito}, ma la tua scheda non è nel suo elenco: potrebbe non essere per lei.`;
+        return `${d.scheda}${hai ? `: ${hai}` : ""}. L'ultimo di AMD è il ${uscito}, ma questa scheda non è nel suo elenco: potrebbe non essere per lei.`;
     }
     if (!hai) {
-        return `L'ultimo è il ${uscito}.`;
+        return `${d.scheda}: l'ultimo è il ${uscito}.`;
     }
-    return d.vecchio ? `${hai}, è uscito il ${uscito}.` : d.installato === d.ultimo ? `Hai l'ultimo, il ${uscito}.` : `${hai}. L'ultimo pubblicato è il ${uscito}.`;
+    return `${d.scheda}: ${d.vecchio ? `${hai}, è uscito il ${uscito}` : d.installato === d.ultimo ? `hai l'ultimo, il ${uscito}` : `${hai}. L'ultimo pubblicato è il ${uscito}`}.`;
 }
 
 const righe = nodo => nodo.querySelectorAll(".programma").forEach(r => r.aggiorna());

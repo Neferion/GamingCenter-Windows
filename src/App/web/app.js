@@ -231,3 +231,5 @@ try {
     pagina.replaceChildren(el("div", { class: "dentro vuoto-pagina" }, el("h1", null, "Il motore non risponde"), el("p", null, errore.message),
         bottone("Riprova", () => location.reload(), { icona: "aggiorna" })));
 }
+// Fin qui la finestra mostra solo il nostro segno
+requestAnimationFrame(() => chiedi("finestra", { cosa: "pronta" }));

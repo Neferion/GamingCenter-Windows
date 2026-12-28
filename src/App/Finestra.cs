@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using GamingCenter.Motore;
@@ -29,6 +30,7 @@ internal sealed class Finestra : Form
     private readonly WebView2 vista = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Notte };
     private readonly Diario diario;
     private readonly Centro centro;
+    private readonly Velo velo;
     private CoreWebView2Environment? ambiente;
     private Vassoio? vassoio;
     private Notifiche? notifiche;
@@ -49,6 +51,8 @@ internal sealed class Finestra : Form
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.Manual;
         KeyPreview = false;
+        velo = new Velo(Disegno(Velo.Lato)) { Dock = DockStyle.Fill, BackColor = Notte };
+        Controls.Add(velo);
         Controls.Add(vista);
         centro.Manda += messaggio => NellaFinestra(() => vista.CoreWebView2?.PostWebMessageAsJson(messaggio));
         centro.PerLaFinestra += cosa => NellaFinestra(() => Fai(cosa));
@@ -218,6 +222,7 @@ internal sealed class Finestra : Form
             diario.Scrivi("finestra", $"Il motore di Edge si è fermato: {e.ProcessFailedKind}, {e.Reason}");
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited)
             {
+                velo.Dispose();
                 web.Reload();
             }
         };
@@ -284,6 +289,9 @@ internal sealed class Finestra : Form
                 break;
             case "chiudi":
                 Close();
+                break;
+            case "pronta":
+                velo.Dispose();
                 break;
             // Le risposte alla domanda. Quella che manca è «resta»: non c'è niente da fare
             case "sfondo":
@@ -452,6 +460,40 @@ internal sealed class Finestra : Form
             new SistemaWindows().Apri("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
         }
         Close();
+    }
+
+    /// <summary>
+    /// Il nostro segno, finché la pagina non è pronta. La prima volta Edge ci mette qualche secondo, e una finestra vuota sembra rotta.
+    /// </summary>
+    private sealed class Velo : Control
+    {
+        public const int Lato = 96;
+        private readonly Bitmap segno;
+
+        public Velo(Icon disegno)
+        {
+            using (disegno)
+            {
+                segno = disegno.ToBitmap();
+            }
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var lato = Lato * DeviceDpi / 96;
+            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            e.Graphics.DrawImage(segno, (Width - lato) / 2, (Height - lato) / 2, lato, lato);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                segno.Dispose();
+            }
+            base.Dispose(disposing);
+        }
     }
 
     private void NellaFinestra(Action cosa)

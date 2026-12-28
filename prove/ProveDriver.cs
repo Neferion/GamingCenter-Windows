@@ -79,9 +79,9 @@ public sealed class ProveDriver : IDisposable
         // Aggiornato mentre il programma è aperto: se ne accorge senza richiedere niente
         var volte = 0;
         driver.Cambiato += () => volte++;
-        driver.Riguarda();
+        await driver.Riguarda();
         windows.Pc = Con("NVIDIA GeForce RTX 4090", "621.47");
-        driver.Riguarda();
+        await driver.Riguarda();
         Assert.Equal((1, false), (volte, driver.Stato!.Vecchio));
 
         // Riaperto dopo un minuto lo sa già, e i numeri della scheda non li cerca più
@@ -135,7 +135,12 @@ public sealed class ProveDriver : IDisposable
         rete.Staccata = true;
         await driver.Controlla();
         Assert.Equal((null, "NVIDIA non mi dice qual è l'ultimo driver."), (driver.Stato!.Ultimo, driver.Stato.Guaio));
+        // Tornando alla finestra si riprova, ma non a ogni clic
         rete.Staccata = false;
+        await driver.Riguarda();
+        Assert.Null(driver.Stato.Ultimo);
+        await Nuovo(TimeSpan.Zero).Riguarda();
+        Assert.Equal("621.47", Nuovo().Stato!.Ultimo);
         await driver.Controlla();
         rete.Staccata = true;
         await driver.Controlla();
@@ -176,7 +181,8 @@ public sealed class ProveDriver : IDisposable
     [InlineData("610.47", null, false)]
     public void Confronta_solo_quello_che_si_puo_confrontare(string installato, string? ultimo, bool vecchio) => Assert.Equal(vecchio, Driver.PiuVecchio(installato, ultimo));
 
-    private Driver Nuovo() => new(new HttpClient(rete, disposeHandler: false), windows, new Diario(Path.Combine(cartella, "diario.txt")), cartella);
+    private Driver Nuovo(TimeSpan? pazienza = null) =>
+        new(new HttpClient(rete, disposeHandler: false), windows, new Diario(Path.Combine(cartella, "diario.txt")), cartella) { Pazienza = pazienza ?? TimeSpan.FromMinutes(5) };
 
     internal static Pc Con(string scheda, string driver) => new("", scheda, driver, 32, "Windows 11 Pro 25H2");
 }
