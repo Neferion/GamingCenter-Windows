@@ -659,7 +659,7 @@ def con_i_giochi(p):
 
 ITALIANO = re.compile(r"\b(il|gli|del|della|dei|con|per|che|non|sono|hai|nel|nella|questo|questa|tuo|tua|tuoi|qui|gioco|giochi|programma|programmi|aggiorna|installa|apri|chiudi|cerca|vedi"
                       r"|mostra|oggi|ieri|giorni|ore|è|già|più|può|così|perché)\b", re.I)
-SCRITTE = """() => [...document.querySelectorAll('body *')].filter(n => !n.closest('[lang=it], .novita')).flatMap(n => [
+SCRITTE = """() => [...document.querySelectorAll('body *')].filter(n => !n.closest('.novita')).flatMap(n => [
     ...['aria-label', 'title', 'placeholder'].map(a => n.getAttribute(a)), ...[...n.childNodes].filter(f => f.nodeType === 3).map(f => f.textContent.trim())]).filter(Boolean)"""
 
 

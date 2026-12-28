@@ -716,7 +716,7 @@ function bivio(nome, spiega, chiave, strade) {
     return el("div", { class: "regola" }, el("div", null, el("b", null, nome), el("p", null, spiega)), gruppo);
 }
 
-/** Accanto c'è scritto cos'è nell'altra lingua: chi non capisce questa deve poterla trovare. */
+/** Ogni lingua è scritta con il suo nome: chi si ritrova in quella sbagliata la riconosce lo stesso. */
 function rigaLingua() {
     const gruppo = el("div", { class: "scelta", role: "group", "aria-label": t`Lingua` }, [["it", "Italiano"], ["en", "English"]].map(([quale, nome]) =>
         el("button", { lang: quale, "aria-pressed": String(quale === codice), onclick: async () => {
@@ -724,8 +724,7 @@ function rigaLingua() {
                 location.reload();
             }
         } }, nome)));
-    const spiega = codice === "it" ? el("p", { lang: "en" }, "Choose the language of this window.") : el("p", { lang: "it" }, "Scegli la lingua di questa finestra.");
-    return el("div", { class: "regola" }, el("div", null, el("b", null, t`Lingua`), spiega), gruppo);
+    return el("div", { class: "regola" }, el("div", null, el("b", null, t`Lingua`), el("p", null, t`Vale per la finestra, le notifiche e le descrizioni dei giochi.`)), gruppo);
 }
 
 export function impostazioni() {

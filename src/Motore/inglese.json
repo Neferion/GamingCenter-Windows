@@ -192,6 +192,7 @@
   },
   "impostazioni": {
     "Lingua": "Language",
+    "Vale per la finestra, le notifiche e le descrizioni dei giochi.": "It applies to the window, notifications and game descriptions.",
     "Trailer in sottofondo": "Background trailers",
     "Partono da soli, senza audio, dietro al gioco scelto. Consumano un po' di connessione.": "They start on their own, muted, behind the selected game. They use some of your bandwidth.",
     "Riduci la finestra quando parte un gioco": "Minimize when a game starts",
