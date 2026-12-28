@@ -164,6 +164,18 @@ def disturba():
     time.sleep(1)
 
 
+def animazioni():
+    """Le macchine di GitHub nascono anche con le animazioni spente, un PC di casa no: finché sono spente il trailer resta fermo apposta."""
+    def come():
+        accese = wintypes.BOOL()
+        u32.SystemParametersInfoW(0x1042, 0, ctypes.byref(accese), 0)
+        return "accese" if accese.value else "spente"
+
+    prima = come()
+    u32.SystemParametersInfoW(0x1043, 0, ctypes.c_void_p(1), 3)
+    print(f"   animazioni di Windows: erano {prima}, adesso {come()}")
+
+
 def menu_icona(gc):
     """Apre il menu dell'icona, e dice dove sta sullo schermo. Lontano dall'angolo, dove le notifiche lo coprirebbero."""
     u32.SetCursorPos(1000, 700)
@@ -568,6 +580,11 @@ def con_i_giochi(p):
     segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() >= 8, 30), g.locator(".fila .copertina").count())
     segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 8, 30))
     segna("parte il trailer", *trailer(g, 40))
+    fermo = lambda: g.evaluate("document.querySelector('.palco video').paused")
+    g.emulate_media(reduced_motion="reduce")
+    si_ferma = aspetta(fermo, 5)
+    g.emulate_media(reduced_motion="no-preference")
+    segna("se si spengono le animazioni di Windows si ferma, e poi riprende da solo", si_ferma and aspetta(lambda: not fermo(), 5))
     time.sleep(1)
     foto("1-inizio")
 
@@ -1089,6 +1106,7 @@ def togli(gc, riga, stato):
 
 with sync_playwright() as p:
     disturba()
+    animazioni()
     solo = os.environ.get("GC_SOLO", "")
     try:
         installa(p)

@@ -12,7 +12,7 @@ Made by Neferion & Claude AI. It's the sibling of the Gaming Center in [NeferOS]
 
 ## What it does
 
-- **Your games**: the ones from Steam, with covers, play time and disk space. You start, install and remove them from here, and the trailer plays behind the selected one.
+- **Your games**: the ones from Steam, with covers, play time and disk space. You start, install and remove them from here, and the trailer plays behind the selected one, if animations are on in Windows.
 - **Screenshots**: one album per game. It finds them where Steam, the NVIDIA App, AMD, Xbox Game Bar and games with their own key save them, plus any folder you add. HDR ones (`.jxr`) show with the right light.
 - **Discover**: the most played games, the best sellers in your country, sales and upcoming releases on Steam, with prices, reviews, images and trailers.
 - **Stores, mods and add-ons, tools, emulators and cloud gaming**: more than 70 entries. The ones on winget install from here, along with whatever they need to run, such as .NET, and you update and uninstall them from here too. The others take you to their official website or the Microsoft Store. If a program can cost you a game account, it says so.
