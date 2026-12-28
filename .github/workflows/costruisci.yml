@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       programma:
-        description: Il programma del catalogo da installare e togliere, per esempio battlenet
+        description: I programmi del catalogo da installare e togliere, per esempio battlenet,heroic
         required: false
 
 permissions:

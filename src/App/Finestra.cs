@@ -477,6 +477,8 @@ internal sealed class Finestra : Form
                 segno = disegno.ToBitmap();
             }
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            // La tastiera è della pagina, anche mentre sta qui sotto
+            SetStyle(ControlStyles.Selectable, false);
         }
 
         protected override void OnPaint(PaintEventArgs e)

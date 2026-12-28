@@ -412,8 +412,13 @@ def installa(p):
     foto("i-aperto")
     segna("alla fine si apre da solo", h and lancio.wait(20) == 0, aperto)
     segna("mentre si prepara si vede il suo segno, non una finestra vuota", segno, f"dopo {subito:.1f} secondi, {segno} colori")
-    time.sleep(6)
+    trovata = aspetta(lambda: Programma.collega(p), 60, 0.5)
+    pronta = trovata and trovata[1].wait_for_selector(".palco h1, .palco .gemma", timeout=60000)
+    segna("la prima volta in assoluto si prepara, anche se ci mette di più", pronta, f"{time.time() - inizio:.1f} secondi")
+    time.sleep(1)
     foto("i-aperto-dopo")
+    if trovata:
+        trovata[0].close()
     u32.PostMessageW(h, 0x10, 0, 0)
     time.sleep(2)
     subprocess.run(["taskkill", "/IM", "GamingCenter.exe", "/F"], capture_output=True)
@@ -781,6 +786,7 @@ def background(gc):
     lasciato = aspetta(lambda: gc.processo.poll() is not None, 25)
     gc.segui(nuovo)
     segna("una versione più nuova prende il posto di quella in background", lasciato and gc.visibile() and nuovo.poll() is None)
+    time.sleep(1)
 
     # Dal menu dell'icona si chiude davvero: «Chiudi tutto» è l'ultima voce
     x, y, larga, alta = menu_icona(gc)
@@ -924,7 +930,8 @@ with sync_playwright() as p:
         # Il resto si può provare lo stesso
         subprocess.run(["taskkill", "/IM", f"{INSTALLATORE.stem}*", "/F"], capture_output=True)
         Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
-    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), ("programmi", lambda: programmi(p, *(os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0").split())),
+    quali = os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0"
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q: programmi(p, *q.split())) for q in quali.split(",")),
                                  ("installatore", lambda: aggiorna_e_togli(p))) if solo in ("", n)]:
         try:
             gc = prova()
