@@ -52,12 +52,13 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "1.0";
+    public const string Versione = "1.0.1";
 
     private readonly string cartella;
     private readonly ISistema sistema;
     private readonly HttpClient rete;
     private readonly Dictionary<string, Func<JsonNode?, Task<object?>>> comandi;
+    private volatile bool chiuso;
 
     public Centro(string cartella, ISistema sistema, IWinget winget, HttpClient? rete = null, string anthropic = Assistente.Anthropic)
     {
@@ -168,7 +169,11 @@ public sealed class Centro : IDisposable
         }
         catch (Exception e)
         {
-            Diario.Scrivi(nome.Length > 0 ? nome : "finestra", e);
+            // Quello che si interrompe perché ci si sta chiudendo non è un errore
+            if (!chiuso)
+            {
+                Diario.Scrivi(nome.Length > 0 ? nome : "finestra", e);
+            }
             var testo = e is Problema p ? p.Testo : Dico(Programmi.Storto);
             return JsonSerializer.Serialize(new { n = numero, ok = false, e = testo }, Dati.Json);
         }
@@ -176,6 +181,7 @@ public sealed class Centro : IDisposable
 
     public void Dispose()
     {
+        chiuso = true;
         Avvisi.Dispose();
         Giochi.Dispose();
         Programmi.Dispose();

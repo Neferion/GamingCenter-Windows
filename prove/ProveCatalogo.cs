@@ -43,7 +43,8 @@ public class ProveCatalogo
     {
         string Leggi(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../..", file));
         Assert.Contains($"<Version>{Centro.Versione}</Version>", Leggi("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains($"version=\"{Version.Parse(Centro.Versione).ToString(2)}.0.0\"", Leggi("src/App/app.manifest"), StringComparison.Ordinal);
+        var completa = string.Join('.', $"{Centro.Versione}.0.0".Split('.').Take(4));
+        Assert.Contains($"version=\"{completa}\"", Leggi("src/App/app.manifest"), StringComparison.Ordinal);
     }
 
     [Fact]

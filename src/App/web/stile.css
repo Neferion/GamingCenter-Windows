@@ -79,6 +79,9 @@ button { border: 0; background: none; padding: 0; cursor: default; }
     app-region: drag;
 }
 .voci { flex: 1; min-height: 0; overflow-y: auto; }
+/* Nella finestra più piccola, con un'installazione in corso, l'elenco non ci sta tutto: la sua barra non deve coprire i nomi */
+.voci::-webkit-scrollbar { width: 6px; }
+.voci::-webkit-scrollbar-thumb { border-width: 0; }
 .voci button {
     position: relative;
     display: flex;
@@ -517,9 +520,9 @@ dialog::backdrop { background: rgb(6 9 22 / .66); }
 
 @media (max-width: 1100px) {
     :root { --margine: 26px; }
-    body { grid-template-columns: 200px 1fr; }
-    .cima { left: 200px; }
-    .voci button { padding-right: 6px; }
+    body { grid-template-columns: 220px 1fr; }
+    .cima { left: 220px; }
+    .voci button { gap: 10px; padding: 0 6px 0 20px; }
     .scheda { grid-template-columns: 1fr; }
     .fatti { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
     .righe { grid-template-columns: 1fr; }

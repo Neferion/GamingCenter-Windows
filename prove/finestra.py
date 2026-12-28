@@ -663,9 +663,31 @@ SCRITTE = """() => [...document.querySelectorAll('body *')].filter(n => !n.close
     ...['aria-label', 'title', 'placeholder'].map(a => n.getAttribute(a)), ...[...n.childNodes].filter(f => f.nodeType === 3).map(f => f.textContent.trim())]).filter(Boolean)"""
 
 
+TAGLIATE = """() => [...document.querySelectorAll('.voci button')].filter(b => {
+    const era = b.getAttribute('aria-current');
+    b.setAttribute('aria-current', 'page');
+    const tagliata = b.scrollWidth > b.clientWidth;
+    era || b.removeAttribute('aria-current');
+    return tagliata;
+}).map(b => b.textContent)"""
+
+
+def stretta(gc):
+    """Alla misura più piccola che Windows lascia fare, i nomi del menu ci stanno tutti, anche in grassetto."""
+    x, y, larga, alta = riquadro(gc.h)
+    u32.SetWindowPos(gc.h, 0, x, y, 300, 300, 0x14)
+    time.sleep(1)
+    misura, tagliate = riquadro(gc.h)[2:], gc.pagina.evaluate(TAGLIATE)
+    foto(f"21-stretta-{gc.pagina.evaluate('document.documentElement.lang')}")
+    u32.SetWindowPos(gc.h, 0, x, y, larga, alta, 0x14)
+    time.sleep(0.6)
+    segna("nella finestra più piccola i nomi del menu ci stanno", misura[0] < 1000 and not tagliate and riquadro(gc.h) == (x, y, larga, alta), f"{misura} {tagliate}")
+
+
 def lingue(gc):
     """Dalle Impostazioni si passa all'inglese e si torna indietro. In inglese si guarda ogni scritta di ogni pagina."""
     g = gc.pagina
+    stretta(gc)
     gc.vai("impostazioni")
     g.click("button[lang=en]")
     segna("dalle Impostazioni si passa all'inglese", aspetta(lambda: g.inner_text("main h1") == "Settings" and g.evaluate("document.documentElement.lang") == "en", 15), g.inner_text("main h1"))
@@ -679,6 +701,7 @@ def lingue(gc):
         if nome in ("strumenti", "aggiornamenti"):
             foto(f"21-{nome}")
     segna("in inglese non resta niente di italiano", not avanzi, avanzi)
+    stretta(gc)
     segna("anche Steam racconta i giochi in inglese", aspetta(lambda: "open-world" in g.inner_text(".racconto"), 10), g.inner_text(".racconto")[:120])
     menu_icona(gc)
     foto("21-menu")
