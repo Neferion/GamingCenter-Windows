@@ -9,7 +9,7 @@ Fatto da Neferion & Claude AI
 - **I tuoi giochi**: quelli di Steam, con copertine, tempo di gioco e spazio occupato. Si avviano, si installano e si tolgono da qui, e il trailer parte dietro al gioco scelto.
 - **Screenshot**: un album per gioco, con quelli di Steam, della NVIDIA App, di AMD, di Xbox Game Bar, dei giochi che hanno un tasto loro e delle cartelle che si aggiungono. Quelli in HDR (`.jxr`) si vedono con le luci giuste.
 - **Scopri**: i più giocati, i più venduti in Italia, gli sconti e le novità di Steam, con prezzi, recensioni, foto e trailer.
-- **Negozi, mod e addon, strumenti, emulatori e cloud gaming**: 72 voci. Quelle che stanno su winget si installano, si aggiornano e si disinstallano con un clic; le altre portano al sito ufficiale. Dove chi fa il gioco può punire chi usa un programma, sta scritto lì accanto.
+- **Negozi, mod e addon, strumenti, emulatori e cloud gaming**: 72 voci. Quelle che stanno su winget si installano, si aggiornano e si disinstallano con un clic, insieme a quello che gli serve per funzionare, come .NET; le altre portano al sito ufficiale. Dove chi fa il gioco può punire chi usa un programma, sta scritto lì accanto.
 - **Driver della scheda video**: quello che c'è, l'ultimo che NVIDIA o AMD hanno pubblicato per quella scheda, e dove prenderlo.
 - **Assistenti IA**: Claude dentro la finestra, che vede i giochi e i programmi del PC e propone pulsanti da premere, più le app di Claude, ChatGPT, Gemini e Copilot.
 - **Background**: quando si riduce o si chiude chiede se restare vicino all'orologio. Da lì le installazioni vanno avanti, i giochi si avviano dal menu dell'icona, e Windows avvisa quando qualcosa finisce o un programma ha una versione nuova.

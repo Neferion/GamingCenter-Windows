@@ -90,8 +90,14 @@ public enum Fase
     Annullato,
 }
 
-/// <summary>A che punto è un'installazione. I byte ci sono solo mentre scarica.</summary>
-public readonly record struct Passo(Fase Fase, long Fatti = 0, long Tutti = 0);
+/// <summary>A che punto è un'installazione. I byte ci sono solo mentre scarica. Prima è quello che serve al programma e si installa prima di lui.</summary>
+public readonly record struct Passo(Fase Fase, long Fatti = 0, long Tutti = 0, string? Prima = null);
+
+/// <summary>Come Progress, ma senza accodare: qui l'ordine conta.</summary>
+public sealed class Subito<T>(Action<T> fai) : IProgress<T>
+{
+    public void Report(T value) => fai(value);
+}
 
 /// <summary>Cosa sa winget di un programma installato: la versione, se la conosce, l'ultima uscita, e se vale la pena aggiornare.</summary>
 public sealed record Pacchetto(string? Installata, string? Ultima, bool DaAggiornare);

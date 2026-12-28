@@ -58,7 +58,7 @@
         },
         {
           "titolo": "Aion 2",
-          "testo": "NCSOFT blocca l'account a chi usa programmi non autorizzati, e nessun misuratore di danni ha il suo permesso. Se li usi, il rischio è tuo.",
+          "testo": "Per i tuoi danni il gioco ha già il suo misuratore: Ctrl+X. Quelli qui vedono tutto il gruppo, ma NCSOFT non ne ha autorizzato nessuno e può bloccare l'account.",
           "programmi": [
             { "id": "purple", "nome": "PURPLE", "testo": "Il launcher di NCSOFT, per chi non gioca da Steam.", "winget": "NCSoft.Purple", "avvio": ["PURPLE"], "cerca": "aion 2 ncsoft nc plaync lineage throne and liberty launcher", "sito": "https://purple.plaync.com/download", "logo": "https://assets.playnccdn.com/purple/resources/favicon/purple-192x192.ico" },
             { "id": "npcap", "nome": "Npcap", "testo": "Fa leggere il traffico di rete ai misuratori di danni. Installalo prima di loro, e lascia le opzioni come sono.", "traccia": "%SystemRoot%\\System32\\Npcap\\wpcap.dll", "cerca": "aion 2 dps meter misuratore danni rete", "sito": "https://npcap.com/#download" },

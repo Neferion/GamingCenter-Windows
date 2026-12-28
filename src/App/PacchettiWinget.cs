@@ -11,6 +11,9 @@ namespace GamingCenter.App;
 /// </summary>
 internal sealed class PacchettiWinget(Diario diario) : IWinget
 {
+    private const string Nome = "GamingCenter";
+    private const uint SenzaQuelloChePrimaServe = 0x8A150110;
+
     // Mentre installa si può leggere: chi aspetta un download non deve fermare il resto
     private readonly SemaphoreSlim letture = new(1, 1);
     private readonly SemaphoreSlim lavori = new(1, 1);
@@ -38,32 +41,30 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
     public async Task<bool> Metti(string numero, bool aggiorna, string? cartella, IProgress<Passo> passi, CancellationToken stop) =>
         await Proteggi(lavori, async () =>
         {
+            var rimaste = Sgombra(numero);
             var gestore = Gestore();
             var pacchetto = await Uno(gestore, numero, stop);
-            var scelte = new InstallOptions
-            {
-                PackageInstallMode = PackageInstallMode.Silent,
-                AcceptPackageAgreements = true,
-            };
+            var scelte = Scelte();
             if (cartella is not null && !aggiorna)
             {
                 scelte.PreferredInstallLocation = Environment.ExpandEnvironmentVariables(cartella);
             }
-            var lavoro = aggiorna ? gestore.UpgradePackageAsync(pacchetto, scelte) : gestore.InstallPackageAsync(pacchetto, scelte);
-            var esito = await Segui(lavoro, p => passi.Report(p.State switch
+            var esito = await Fai(gestore, pacchetto, aggiorna, scelte, passi, stop);
+            var riavvio = false;
+            if (Codice(esito) == SenzaQuelloChePrimaServe && await Servono(gestore, numero, rimaste, stop) is { Count: > 0 } servono)
             {
-                PackageInstallProgressState.Queued => new Passo(Fase.Attesa),
-                PackageInstallProgressState.Downloading => new Passo(Fase.Scarico, (long)p.BytesDownloaded, (long)p.BytesRequired),
-                _ => new Passo(Fase.Installo),
-            }), stop);
-            if (esito.Status == InstallResultStatus.Ok)
-            {
-                return esito.RebootRequired;
+                // Il motore di Microsoft scarica bene anche quello che serve prima, come .NET, ma poi non riesce ad aprirlo: il file lo tiene
+                // occupato lui (github.com/microsoft/winget-cli, 6695). Installato per conto suo invece va, e poi si riprova
+                foreach (var prima in servono)
+                {
+                    diario.Scrivi("winget", $"{numero}: prima serve {prima.Id}");
+                    var suoi = new Subito<Passo>(p => passi.Report(p with { Prima = prima.Name }));
+                    riavvio |= Bene(prima.Id, await Fai(gestore, prima, false, Scelte(), suoi, stop), $"Gli serve {prima.Name}, che non si è installato. ", stop);
+                }
+                scelte.SkipDependencies = true;
+                esito = await Fai(gestore, pacchetto, aggiorna, scelte, passi, stop);
             }
-            var codice = esito.ExtendedErrorCode?.HResult ?? 0;
-            diario.Scrivi("winget", $"{numero}: {esito.Status}, 0x{codice:X8}, installatore {esito.InstallerErrorCode}");
-            stop.ThrowIfCancellationRequested();
-            throw new Problema(Perche(esito.Status.ToString(), codice, esito.InstallerErrorCode));
+            return Bene(numero, esito, "", stop) || riavvio;
         });
 
     public async Task<bool> Togli(string numero, IProgress<Passo> passi, CancellationToken stop) =>
@@ -86,6 +87,79 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
 
     // --- Dentro ---
 
+    private static InstallOptions Scelte() => new() { PackageInstallMode = PackageInstallMode.Silent, AcceptPackageAgreements = true };
+
+    private static Task<InstallResult> Fai(PackageManager gestore, CatalogPackage pacchetto, bool aggiorna, InstallOptions scelte, IProgress<Passo> passi, CancellationToken stop) =>
+        Segui(aggiorna ? gestore.UpgradePackageAsync(pacchetto, scelte) : gestore.InstallPackageAsync(pacchetto, scelte), p => passi.Report(p.State switch
+        {
+            PackageInstallProgressState.Queued => new Passo(Fase.Attesa),
+            PackageInstallProgressState.Downloading => new Passo(Fase.Scarico, (long)p.BytesDownloaded, (long)p.BytesRequired),
+            _ => new Passo(Fase.Installo),
+        }), stop);
+
+    /// <summary>Vero se per finire va riavviato il PC. Se è andata male dice perché.</summary>
+    private bool Bene(string numero, InstallResult esito, string premessa, CancellationToken stop)
+    {
+        if (esito.Status == InstallResultStatus.Ok)
+        {
+            return esito.RebootRequired;
+        }
+        diario.Scrivi("winget", $"{numero}: {esito.Status}, 0x{Codice(esito):X8}, installatore {esito.InstallerErrorCode}");
+        stop.ThrowIfCancellationRequested();
+        throw new Problema(premessa + Perche(esito.Status.ToString(), (int)Codice(esito), esito.InstallerErrorCode));
+    }
+
+    private static uint Codice(InstallResult esito) => (uint)(esito.ExtendedErrorCode?.HResult ?? 0);
+
+    /// <summary>
+    /// Toglie quello che i lavori di prima hanno scaricato e lasciato lì, e dice cosa è rimasto. Il programma stesso non lo tocca:
+    /// se l'altra volta non è finito, non si scarica di nuovo. E nemmeno i diari del motore, che sono file.
+    /// </summary>
+    private static string[] Sgombra(string numero)
+    {
+        foreach (var vecchia in Scaricati().Where(c => !Suo(c, numero)))
+        {
+            try
+            {
+                Directory.Delete(vecchia, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Qualcuno la sta ancora usando
+            }
+        }
+        return Scaricati();
+    }
+
+    /// <summary>
+    /// Quello che il motore ha appena scaricato oltre al programma, nell'ordine in cui serve. Non lo dice, ma ogni pacchetto ha una cartella
+    /// che si chiama come lui e la sua versione: Microsoft.DotNet.DesktopRuntime.8.8.0.34. Quelle che c'erano già sono di altri lavori.
+    /// </summary>
+    private async Task<List<CatalogPackage>> Servono(PackageManager gestore, string numero, string[] rimaste, CancellationToken stop)
+    {
+        var servono = new List<CatalogPackage>();
+        foreach (var cartella in Scaricati().Except(rimaste).Where(c => !Suo(c, numero)).OrderBy(Directory.GetCreationTimeUtc))
+        {
+            // Dove finisce il nome e comincia la versione lo sa il catalogo: vale il nome più lungo che esiste
+            var pezzi = Path.GetFileName(cartella).Split('.');
+            var nomi = Enumerable.Range(2, pezzi.Length - 2).Select(quanti => string.Join('.', pezzi.Take(quanti))).ToList();
+            if ((await Cerca(gestore, nomi, stop)).MaxBy(p => p.Id.Length) is { } suo)
+            {
+                servono.Add(suo);
+            }
+        }
+        return servono;
+    }
+
+    private static bool Suo(string cartella, string numero) => Path.GetFileName(cartella).StartsWith(numero + ".", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Le cartelle dei pacchetti: chi lo fa, come si chiama, la versione. Lì accanto il motore ne tiene anche altre, sue.</summary>
+    private static string[] Scaricati()
+    {
+        var dove = Path.Combine(Path.GetTempPath(), "WinGet", Nome);
+        return Directory.Exists(dove) ? [.. Directory.GetDirectories(dove).Where(c => Path.GetFileName(c).Count(x => x == '.') > 1)] : [];
+    }
+
     /// <summary>Dopo un errore se ne fa uno nuovo.</summary>
     private PackageManager Gestore()
     {
@@ -95,8 +169,8 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             {
                 // Si dice una volta sola, prima di tutto il resto: chi siamo, e che il nostro catalogo sta in una cartella nostra
                 var modi = new PackageManagerSettings();
-                modi.SetCallerIdentifier("GamingCenter");
-                modi.SetStateIdentifier("GamingCenter");
+                modi.SetCallerIdentifier(Nome);
+                modi.SetStateIdentifier(Nome);
                 fatto = true;
             }
             return gestore ??= new PackageManager();
@@ -179,6 +253,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         0x8A150101 or 0x8A150103 or 0x8A150111 => "Il programma è aperto. Chiudilo, anche vicino all'orologio, e riprova.",
         0x8A150102 or 0x80070652 => "Windows sta già installando qualcos'altro. Aspetta che finisca e riprova.",
         0x8A150105 or 0x80070070 => "Non c'è abbastanza spazio sul disco.",
+        SenzaQuelloChePrimaServe => "Non sono riuscito a installare quello che gli serve per funzionare. Riavvia il PC e riprova, oppure prendilo dal suo sito.",
         0x8A15010A => "Prima va riavviato il PC.",
         0x8A15010B => "Il PC si sta riavviando per finire l'installazione.",
         0x8A15010C or 0x800704C7 => "L'installazione è stata annullata.",

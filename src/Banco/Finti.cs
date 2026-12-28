@@ -90,14 +90,11 @@ public sealed class WingetFinto(SistemaFinto sistema, Catalogo catalogo) : IWing
     public async Task<bool> Metti(string numero, bool aggiorna, string? cartella, IProgress<Passo> passi, CancellationToken stop)
     {
         var programma = catalogo.Tutti.First(p => p.Winget == numero);
-        const long tutti = 96_000_000;
-        for (long fatti = 0; fatti < tutti; fatti += 3_200_000)
+        if (programma.Id == "nordvpn")
         {
-            passi.Report(new Passo(Fase.Scarico, fatti, tutti));
-            await Task.Delay(90, stop);
+            await Uno(passi, "Microsoft .NET Windows Desktop Runtime 8.0", stop);
         }
-        passi.Report(new Passo(Fase.Installo));
-        await Task.Delay(1600, stop);
+        await Uno(passi, null, stop);
         if (programma.Id == "teamspeak")
         {
             throw new Problema("Il programma di installazione si è fermato con l'errore 1603. Riavvia il PC e riprova.");
@@ -105,6 +102,18 @@ public sealed class WingetFinto(SistemaFinto sistema, Catalogo catalogo) : IWing
         sistema.Installa(programma.Id);
         vecchi.Remove(programma.Id);
         return programma.Id == "sunshine";
+    }
+
+    private static async Task Uno(IProgress<Passo> passi, string? prima, CancellationToken stop)
+    {
+        const long tutti = 96_000_000;
+        for (long fatti = 0; fatti < tutti; fatti += 3_200_000)
+        {
+            passi.Report(new Passo(Fase.Scarico, fatti, tutti, prima));
+            await Task.Delay(90, stop);
+        }
+        passi.Report(new Passo(Fase.Installo, Prima: prima));
+        await Task.Delay(1600, stop);
     }
 
     public async Task<bool> Togli(string numero, IProgress<Passo> passi, CancellationToken stop)

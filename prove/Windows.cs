@@ -62,6 +62,9 @@ internal sealed class Winget : IWinget
     public string? Guasto { get; set; }
     public string? Muto { get; set; }
 
+    /// <summary>Quello che serve ai programmi, e si installa prima di loro.</summary>
+    public string? Prima { get; set; }
+
     /// <summary>Il programma di disinstallazione torna subito, e finisce dopo.</summary>
     public bool Lento { get; set; }
 
@@ -70,6 +73,10 @@ internal sealed class Winget : IWinget
 
     public async Task<bool> Metti(string numero, bool aggiorna, string? cartella, IProgress<Passo> passi, CancellationToken stop)
     {
+        if (Prima is not null)
+        {
+            passi.Report(new Passo(Fase.Installo, Prima: Prima));
+        }
         passi.Report(new Passo(Fase.Scarico, 1, 2));
         await (Freno?.Task ?? Task.CompletedTask);
         if (Guasto is not null)

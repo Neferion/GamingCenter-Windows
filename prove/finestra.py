@@ -11,6 +11,7 @@ import ctypes
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -367,6 +368,12 @@ def colori(h):
     return len(pezzo.getcolors(6400) or [])
 
 
+def porta_libera():
+    with socket.socket() as filo:
+        filo.settimeout(1)
+        return filo.connect_ex(("127.0.0.1", PORTA)) != 0
+
+
 def app_installata():
     """Come sta scritto nelle Impostazioni di Windows, in App installate."""
     dove = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B8ED0E1-A829-4798-BE78-AAC7CCA60605}_is1"
@@ -422,7 +429,8 @@ def installa(p):
     u32.PostMessageW(h, 0x10, 0, 0)
     time.sleep(2)
     subprocess.run(["taskkill", "/IM", "GamingCenter.exe", "/F"], capture_output=True)
-    aspetta(lambda: not psutil.pid_exists(aperto), 10)
+    # Finito a forza, i pezzi di Edge ci mettono un po' ad andarsene, e tengono occupata la porta
+    aspetta(porta_libera, 60, 0.5)
 
 
 def aggiorna_e_togli(p):
@@ -538,8 +546,12 @@ def con_i_giochi(p):
     segna("sopra la pagina non resta mai una striscia vuota", cime == [0, 0, 0, 0], cime)
     segna("si trascina dalla cima", dopo[:2] != prima[:2] and dopo[2:] == prima[2:], f"{prima[:2]} -> {dopo[:2]}")
 
-    for nome in ("giochi", "scopri", "negozi", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni"):
+    for nome in ("giochi", "scopri", "negozi", "mod", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni"):
         gc.vai(nome)
+        if nome == "mod":
+            loghi = aspetta(lambda: g.evaluate("[...document.querySelectorAll('.programma > img')].slice(0, 6).every(i => i.naturalWidth > 0)"), 20)
+            segna("mod e addon, con i loghi di chi li fa", loghi and g.locator(".programma").count() == 13, g.locator(".gruppo h2").all_inner_texts())
+            foto("mod")
     del_driver(gc, "NVIDIA", "610.47")
     gc.vai("impostazioni")
     segna("il PC si descrive", "GB di RAM" in g.inner_text("main"), g.locator(".regola", has_text="Questo PC").inner_text().replace("\n", " / "))
@@ -811,7 +823,7 @@ def programmi(p, quale, numero="", vecchia=""):
     leggi = "id => import('./stato.js').then(m => { const p = m.stato.programmi.get(id); return { ...p, controllato: m.stato.controllato, guaio: m.stato.guaio }; })"
     stato = lambda: g.evaluate(leggi, quale)
     nome = g.evaluate("id => import('./stato.js').then(m => m.vociCatalogo().find(p => p.id === id).nome)", quale)
-    casa = next(z for z in ("negozi", "strumenti", "emulatori", "cloud", "ia") if g.evaluate(
+    casa = next(z for z in ("negozi", "mod", "strumenti", "emulatori", "cloud", "ia") if g.evaluate(
         "([z, id]) => import('./stato.js').then(m => m.vociCatalogo().some(p => p.id === id && p.sezione === z))", [z, quale]))
     riga = g.locator(".programma", has=g.locator(".nome", has_text=nome)).first
 
@@ -875,11 +887,20 @@ def programmi(p, quale, numero="", vecchia=""):
         aspetta(gc.visibile, 5)
     time.sleep(1)
     gc.vai(casa)
-    fatto = aspetta(lambda: (x := stato())["siToglie"] and x["presenza"] == "presente" and x, 40, 1)
+    fatto = aspetta(lambda: (x := stato())["presenza"] == "presente" and x, 40, 1)
     segna("installato", fatto, fatto or stato())
+    if stato()["lavoro"]["fase"] == "fallito":
+        racconto_di_winget()
+    elif not aspetta(lambda: stato()["siToglie"], 40, 1):
+        # Succede: c'è, ma winget non lo riconosce. Allora si toglie da Windows
+        print(f"   winget non riconosce {nome}. Fra le app installate c'è:")
+        for ramo in ("HKLM", "HKCU"):
+            for bit in ("64", "32"):
+                fuori = subprocess.run(["reg", "query", ramo + r"\Software\Microsoft\Windows\CurrentVersion\Uninstall", "/s", "/f", nome, f"/reg:{bit}"], capture_output=True, text=True, errors="replace").stdout
+                print(f"   {ramo} {bit}: " + " | ".join(r.strip() for r in fuori.splitlines() if r.strip()))
     segna("ha la sua icona e il pulsante Apri", aspetta(lambda: riga.locator("button", has_text="Apri").count() == 1, 25)
           and aspetta(lambda: riga.locator("img").first.evaluate("i => i.naturalWidth") == 128, 10))
-    foto("10-installato")
+    foto(f"10-installato-{quale}")
     if not fatto:
         subprocess.run(["winget", "list", nome, "--accept-source-agreements"])
         subprocess.run(["powershell", "-c", f"Get-StartApps | Where-Object Name -like '*{nome}*' | Format-List"])
@@ -888,7 +909,11 @@ def programmi(p, quale, numero="", vecchia=""):
     nuovi = aspetta(lambda: processi() - prima, 25, 1)
     segna("si apre dal suo pulsante", nuovi, sorted(nuovi or []))
     time.sleep(3)
-    foto("11-aperto")
+    foto(f"11-aperto-{quale}")
+    if not nuovi:
+        errori = "Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-2)} -ErrorAction SilentlyContinue | Select-Object -First 3 | Format-List ProviderName,Message"
+        print("   era già aperto:", sorted(x for x in processi() if quale[:5] in x.lower()))
+        print("   " + subprocess.run(["powershell", "-c", errori], capture_output=True, text=True, errors="replace").stdout.strip().replace("\n", "\n   "))
     for processo in nuovi or []:
         subprocess.run(["taskkill", "/IM", processo, "/F"], capture_output=True)
     u32.SetForegroundWindow(gc.h)
@@ -897,6 +922,14 @@ def programmi(p, quale, numero="", vecchia=""):
     segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
     segna("si chiude", gc.chiudi())
     return gc
+
+
+def racconto_di_winget():
+    """Quello che il motore di winget ha scritto nel suo diario, quando un'installazione non va."""
+    diari = sorted((Path(os.environ["TEMP"]) / "WinGet").rglob("*.log"), key=lambda f: f.stat().st_mtime)
+    print("   i diari di winget:", [str(f) for f in diari[-4:]])
+    for diario in diari[-2:]:
+        print("--- " + diario.name + "\n   " + "\n   ".join(diario.read_text(encoding="utf-8", errors="replace").splitlines()[-130:]))
 
 
 def processi():
@@ -913,6 +946,13 @@ def togli(gc, riga, stato):
     riga.scroll_into_view_if_needed()
     riga.locator(".menu > button").click()
     riga.locator("[role=menuitem]", has_text="Disinstalla").click()
+    if not stato()["siToglie"]:
+        aperte = aspetta(lambda: [x.info["name"] for x in psutil.process_iter(["name"]) if x.info["name"] == "SystemSettings.exe"], 20)
+        time.sleep(4)
+        foto("12-da-windows")
+        segna("per toglierlo apre le app installate di Windows", aperte, aperte)
+        subprocess.run(["taskkill", "/IM", "SystemSettings.exe", "/F"], capture_output=True)
+        return
     gc.pagina.click("#domanda button[value=si]")
     segna("disinstallato", aspetta(lambda: stato()["presenza"] == "assente" and fermo(stato), 150, 1), stato())
     foto("12-disinstallato")

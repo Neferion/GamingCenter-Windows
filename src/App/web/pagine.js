@@ -405,11 +405,16 @@ const RISERVA = { negozi: "negozio-blu", mod: "mod", strumenti: "strumento", emu
 const inCorso = lavoro => lavoro && ["attesa", "scarico", "installo", "tolgo"].includes(lavoro.fase);
 
 export function comeVa(lavoro) {
+    const scarico = lavoro.tutti > 0 ? `carico ${Math.round(lavoro.fatti / 1e6)} di ${Math.round(lavoro.tutti / 1e6)} MB` : "carico";
+    if (lavoro.prima) {
+        // Windows chiede il permesso anche per questo: meglio che si sappia da dove arriva
+        return `Prima gli serve ${lavoro.prima}: ${lavoro.fase === "scarico" ? `s${scarico}` : "lo installo"}`;
+    }
     switch (lavoro.fase) {
         case "attesa":
             return "In fila";
         case "scarico":
-            return lavoro.tutti > 0 ? `Scarico ${Math.round(lavoro.fatti / 1e6)} di ${Math.round(lavoro.tutti / 1e6)} MB` : "Scarico";
+            return `S${scarico}`;
         case "tolgo":
             return "Disinstallo";
         default:
@@ -502,7 +507,8 @@ function riga(programma, sezione) {
         return [
             s.presenza === "daAggiornare" && bottone("Aggiorna", fai("programma.aggiorna"), { tipo: "oro" }),
             s.siApre && bottone("Apri", fai("programma.apri")),
-            menu([sito, guida, s.siToglie && ["Disinstalla", "togli", togli]]),
+            // Chi winget non riconosce si toglie da Windows: ACT, GShade, e tutto quello che si installa a mano
+            menu([sito, guida, s.siToglie ? ["Disinstalla", "togli", togli] : ["Disinstalla da Windows", "togli", fai("programma.daWindows")]]),
         ];
     }
 

@@ -27,6 +27,9 @@ public sealed record Lavoro(string Id, string Nome, Cosa Cosa, Fase Fase)
     public long Fatti { get; init; }
     public long Tutti { get; init; }
 
+    /// <summary>Quello che gli serve per funzionare, come .NET, mentre si installa prima di lui.</summary>
+    public string? Prima { get; init; }
+
     /// <summary>Cosa è andato storto, o cosa resta da fare.</summary>
     public string? Messaggio { get; init; }
 
@@ -362,12 +365,12 @@ public sealed class Programmi : IDisposable
             Lavoro nuovo;
             lock (chiave)
             {
-                if (!lavori.TryGetValue(lavoro.Id, out var ora) || !ora.InCorso || (ora.Fase == passo.Fase && adesso - ultimo < 140))
+                if (!lavori.TryGetValue(lavoro.Id, out var ora) || !ora.InCorso || (ora.Fase == passo.Fase && ora.Prima == passo.Prima && adesso - ultimo < 140))
                 {
                     return;
                 }
                 ultimo = adesso;
-                nuovo = lavori[lavoro.Id] = ora with { Fase = passo.Fase, Fatti = passo.Fatti, Tutti = passo.Tutti };
+                nuovo = lavori[lavoro.Id] = ora with { Fase = passo.Fase, Fatti = passo.Fatti, Tutti = passo.Tutti, Prima = passo.Prima };
             }
             Avanza?.Invoke(nuovo);
         });
@@ -506,11 +509,5 @@ public sealed class Programmi : IDisposable
                 return;
             }
         }
-    }
-
-    /// <summary>Come Progress, ma senza accodare: qui l'ordine conta.</summary>
-    private sealed class Subito<T>(Action<T> fai) : IProgress<T>
-    {
-        public void Report(T value) => fai(value);
     }
 }

@@ -234,6 +234,7 @@ public sealed class Centro : IDisposable
         ["programma.installa"] = d => Fatto(() => Programmi.Metti(Parola(d, "id"), Cosa.Installa)),
         ["programma.aggiorna"] = d => Fatto(() => Programmi.Metti(Parola(d, "id"), Cosa.Aggiorna)),
         ["programma.togli"] = d => Fatto(() => Programmi.Metti(Parola(d, "id"), Cosa.Togli)),
+        ["programma.daWindows"] = _ => Fatto(() => sistema.Apri("ms-settings:appsfeatures")),
         ["programma.annulla"] = d => Fatto(() => Programmi.Annulla(Parola(d, "id"))),
         ["programma.scorda"] = d => Fatto(() => Programmi.Scorda(Parola(d, "id"))),
         ["programma.apri"] = d => Fatto(() => Programmi.Apri(Parola(d, "id"))),
