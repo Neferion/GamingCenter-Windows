@@ -81,8 +81,9 @@ export class Palco {
         this.detto = el("div", { class: "detto" });
         this.audio = el("button", { class: "tondo audio", hidden: true, onclick: () => this.#cambiaAudio() });
         this.nodo = el("section", { class: `palco${intero ? " intero" : ""}`, "aria-live": "off" }, this.scena, this.detto, this.audio);
-        this.#occhio = new IntersectionObserver(([voce]) => {
-            this.#visibile = voce.intersectionRatio > 0.4;
+        // Mentre la finestra si prepara può raccontarne più di una insieme, dalla più vecchia: vale l'ultima
+        this.#occhio = new IntersectionObserver(voci => {
+            this.#visibile = voci.at(-1).intersectionRatio > 0.4;
             this.#valuta();
         }, { threshold: [0, 0.4, 0.8] });
         this.#occhio.observe(this.nodo);
