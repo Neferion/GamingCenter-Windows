@@ -518,7 +518,7 @@
     "Il gioco gira altrove e qui arriva il video. Serve una connessione stabile, meglio se via cavo.": "The game runs somewhere else and the video comes here. You need a stable connection, better if wired.",
     "Dal cloud": "From the cloud",
     "I giochi che hai già su Steam, Epic e altri, su un PC NVIDIA a distanza.": "The games you already have on Steam, Epic and others, on a remote NVIDIA PC.",
-    "Il catalogo di Game Pass, senza scaricare niente. Si apre nel browser.": "The Game Pass catalog, with nothing to download. Opens in your browser.",
+    "Il catalogo di Game Pass e alcuni giochi che hai già, senza scaricare niente. Si apre nel browser.": "The Game Pass catalog and some games you already own, with nothing to download. Opens in your browser.",
     "Una selezione di giochi compresa in Prime. Si apre nel browser.": "A selection of games included with Prime. Opens in your browser.",
     "I giochi che hai già, su un PC a distanza. Si apre nel browser.": "The games you already have, on a remote PC. Opens in your browser.",
     "Un PC Windows intero a distanza, con i giochi che ci metti tu.": "A whole remote Windows PC, with the games you put on it.",
@@ -548,6 +548,6 @@
     "https://www.xbox.com/it-IT/cloud-gaming": "https://www.xbox.com/cloud-gaming",
     "https://luna.amazon.it/": "https://luna.amazon.com/",
     "https://luna.amazon.it": "https://luna.amazon.com",
-    "https://remoteplay.dl.playstation.net/remoteplay/lang/it/": "https://remoteplay.dl.playstation.net/remoteplay/lang/en/"
+    "https://remoteplay.dl.playstation.net/remoteplay/lang/it/": "https://www.playstation.com/support/games/playstation-remote-play-on-pc-and-mac/"
   }
 }

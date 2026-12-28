@@ -492,6 +492,33 @@ def aggiorna_e_togli(p):
     return gc
 
 
+def da_quella_di_prima(p):
+    """Chi ha già la versione uscita prima, aperta in background, apre l'installatore nuovo. Il flusso di GitHub la mette nella cartella «prima»."""
+    di_prima = next((QUI.parent / "prima").glob("*.exe"), None)
+    if not di_prima:
+        print("\n== Non c'è una versione di prima da cui partire")
+        return None
+    print("\n== Dalla versione di prima a questa")
+    Persona([str(shutil.copy(di_prima, CASA / "Download/prima.exe")), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(240)
+    numero = lambda: app_installata().get("DisplayVersion", "")
+    era = numero()
+    gc = Programma(p, CASA / "di-prima")
+    gc.scelte(chiudendo="sfondo", trailer=False, volume=25)
+    gc.via()
+    segna("quella di prima si installa e resta in background", era and aspetta(lambda: not gc.visibile(), 10) and gc.processo.poll() is None, era)
+    codice = Persona([str(INSTALLATORE), "/SILENT", "/SUPPRESSMSGBOXES"], gc.ambiente).wait(240)
+    segna("lascia il posto a questa", codice == 0 and gc.processo.poll() is not None, f"{era} -> {numero()}")
+    gc.stacca()
+    aspetta(porta_libera, 60, 0.5)
+    gc = Programma(p, CASA / "di-prima")
+    ora = gc.pagina.evaluate("import('./stato.js').then(m => ({ versione: m.stato.versione, ...m.stato.scelte }))")
+    segna("e le scelte restano", ora["versione"] == numero() and (ora["chiudendo"], ora["trailer"], ora["volume"]) == ("sfondo", False, 25), ora)
+    segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
+    gc.scelte(chiudendo="normale")
+    segna("si chiude", gc.chiudi())
+    return gc
+
+
 def con_i_giochi(p):
     print("\n== Con una libreria di Steam (finta, ma con giochi veri)")
     base = CASA / "gc"
@@ -1014,10 +1041,10 @@ with sync_playwright() as p:
         Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
     quali = os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0"
     for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q: programmi(p, *q.split())) for q in quali.split(",")),
-                                 ("installatore", lambda: aggiorna_e_togli(p))) if solo in ("", n)]:
+                                 ("installatore", lambda: aggiorna_e_togli(p)), ("prima", lambda: da_quella_di_prima(p))) if solo in ("", n)]:
         try:
-            gc = prova()
-            print("--- diario\n" + gc.diario())
+            if gc := prova():
+                print("--- diario\n" + gc.diario())
         except Exception as e:
             foto("guaio")
             segna("la prova è arrivata in fondo", False, repr(e)[:900])

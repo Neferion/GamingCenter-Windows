@@ -31,6 +31,8 @@ You need Windows 11, or Windows 10 version 2004 or later. You don't need winget,
 
 The language follows Windows. You can switch it in **Settings**.
 
+If something goes wrong, [open an issue](https://github.com/Neferion/GamingCenter-Windows/issues) and attach the log, which you can reach from **Settings**. Have a look at it first: it can contain names of folders on your PC.
+
 ### The Windows warning
 
 The program isn't signed, so your browser may say the file isn't commonly downloaded, and Windows that the publisher is unknown. If you downloaded it from this page, choose **More info**, then **Run anyway**. Only a signature from a verified publisher removes that warning.

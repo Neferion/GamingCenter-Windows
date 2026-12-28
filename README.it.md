@@ -31,6 +31,8 @@ Serve Windows 11, o Windows 10 dalla 2004 in poi. Winget non serve, perché il s
 
 La lingua è quella di Windows. Si cambia dalle **Impostazioni**.
 
+Se qualcosa non va, [apri una segnalazione](https://github.com/Neferion/GamingCenter-Windows/issues) e allega il diario, che si apre dalle **Impostazioni**. Prima dagli un'occhiata: può contenere nomi di cartelle del tuo PC.
+
 ### L'avviso di Windows
 
 Il programma non è firmato, quindi il browser può dire che il file si scarica di rado, e Windows che l'editore è sconosciuto. Se l'hai scaricato da questa pagina, scegli **Ulteriori informazioni** e poi **Esegui comunque**. Quell'avviso lo toglie solo la firma di un editore verificato.

@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: costruisci-${{ inputs.programma }}
@@ -46,6 +47,16 @@ jobs:
       - name: Cosa ne pensa un antivirus
         shell: pwsh
         run: ./prove/antivirus.ps1 consegna
+
+      # Quella che la gente ha già: si prova che la nuova le prenda il posto. Finché non ne è uscita nessuna si parte dalla 0.3
+      - name: La versione di prima
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern GamingCenter-Setup.exe --dir prima
+          if ($LASTEXITCODE) { gh run download 52208762926 -n GamingCenter -D prima }
+          exit 0
 
       - name: Il programma vero, su questo Windows
         shell: pwsh
