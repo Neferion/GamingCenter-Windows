@@ -66,9 +66,11 @@
     </PropertyGroup>
     <ItemGroup>
       <ResolvedFileToPublish Include="../../LICENSE" RelativePath="licenses/Gaming Center.txt" />
+      <ResolvedFileToPublish Include="../../NOTICE" RelativePath="licenses/Gaming Center - notice.txt" />
       <ResolvedFileToPublish Include="$(Net)/LICENSE.TXT" RelativePath="licenses/.NET.txt" />
       <ResolvedFileToPublish Include="$(Net)/THIRD-PARTY-NOTICES.TXT" RelativePath="licenses/.NET - third parties.txt" />
       <ResolvedFileToPublish Include="$(Desktop)/LICENSE" RelativePath="licenses/Windows Forms.txt" />
+      <ResolvedFileToPublish Include="../../licenze/windows-sdk.txt" RelativePath="licenses/Windows SDK.txt" />
       <ResolvedFileToPublish Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" RelativePath="licenses/WebView2.txt" />
       <ResolvedFileToPublish Include="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" RelativePath="licenses/WebView2 - third parties.txt" />
       <ResolvedFileToPublish Include="../../licenze/winget.txt" RelativePath="licenses/winget.txt" />

@@ -106,7 +106,7 @@ export function claude() {
                         posto.querySelector("textarea").focus();
                     }
                 } }, campo, salva, bottone(t`Crea una chiave`, () => prova("ia.console"), { tipo: "nudo", icona: "fuori", type: "button" })),
-                el("p", { class: "piccolo" }, t`La chiave resta su questo PC, cifrata per il tuo utente di Windows. Le domande e gli elenchi dei tuoi giochi e programmi vanno ai server di Anthropic.`)));
+                el("p", { class: "piccolo" }, t`La chiave è salvata solo su questo PC, cifrata per il tuo utente di Windows. Ai server di Anthropic vanno le domande, gli elenchi dei tuoi giochi e programmi, il tuo Paese e com'è fatto il PC: processore, scheda video, driver, memoria e versione di Windows.`)));
     }
 
     function chiacchierata() {

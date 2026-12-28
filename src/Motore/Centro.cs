@@ -52,7 +52,7 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "1.0.2";
+    public const string Versione = "1.0.3";
 
     private readonly string cartella;
     private readonly ISistema sistema;

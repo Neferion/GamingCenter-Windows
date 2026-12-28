@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>GamingCenter.Banco</RootNamespace>
     <AssemblyName>Banco</AssemblyName>
+    <!-- Un percorso scritto a mano vale da dove si è, non dalla cartella del banco -->
+    <RunWorkingDirectory>$(MSBuildStartupDirectory)</RunWorkingDirectory>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Motore/Motore.csproj" />

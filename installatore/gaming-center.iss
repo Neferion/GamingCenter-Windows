@@ -61,7 +61,7 @@ WelcomeLabel1=Gaming Center {#Versione}
 
 en.ClickNext=Click "Next" to begin.
 en.ClickFinish=Click "Finish" to exit.
-en.WelcomeLabel2=Your games, the programs you need to play and AI assistants, all in one window.%n%nI install just for you, without administrator rights. To remove me, go to Windows Settings, under Installed apps.%n%nIf you already had me, your settings and covers stay as they are.
+en.WelcomeLabel2=Your games, the programs you need to play and AI assistants, all in one window.%n%nI install just for you, without administrator rights. To remove me, go to Windows Settings, under Installed apps.%n%nIf you already had me, your settings and covers stay as they are.%n%nMade by Neferion & Claude AI.
 en.WizardSelectDir=Where to install
 en.SelectDirDesc=The one already there is almost always fine.
 en.SelectDirLabel3=I'll go in this folder.
@@ -79,7 +79,7 @@ en.UninstalledAll=%1 is no longer on this PC.
 it.ButtonYes=&Sì
 it.ClickNext=Per cominciare premi "Avanti".
 it.ClickFinish=Per uscire premi "Fine".
-it.WelcomeLabel2=I tuoi giochi, i programmi per giocare e gli assistenti IA in una finestra sola.%n%nMi installo solo per te, senza diritti di amministratore. Per disinstallarmi basta passare dalle Impostazioni di Windows, in App installate.%n%nSe mi avevi già, impostazioni e copertine restano come sono.
+it.WelcomeLabel2=I tuoi giochi, i programmi per giocare e gli assistenti IA in una finestra sola.%n%nMi installo solo per te, senza diritti di amministratore. Per disinstallarmi basta passare dalle Impostazioni di Windows, in App installate.%n%nSe mi avevi già, impostazioni e copertine restano come sono.%n%nFatto da Neferion & Claude AI.
 it.WizardSelectDir=Dove mi installo
 it.SelectDirDesc=Quella già scritta va bene quasi sempre.
 it.SelectDirLabel3=Mi metto in questa cartella.

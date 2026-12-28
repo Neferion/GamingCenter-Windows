@@ -1,0 +1,10 @@
+Windows SDK for .NET (C#/WinRT): Microsoft.Windows.SDK.NET.dll, WinRT.Runtime.dll
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref
+
+(c) Microsoft Corporation. All rights reserved.
+
+Included unmodified, under the Windows SDK license terms:
+https://learn.microsoft.com/legal/windows-sdk/license
+
+They are listed among the files that may be distributed as part of a program:
+https://learn.microsoft.com/legal/windows-sdk/redist

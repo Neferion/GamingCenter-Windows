@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using GamingCenter.Motore;
 
 namespace GamingCenter.Prove;
@@ -5,6 +7,8 @@ namespace GamingCenter.Prove;
 public class ProveCatalogo
 {
     private static readonly Catalogo Catalogo = Catalogo.Carica("IT");
+
+    private static string Leggi(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../..", file));
 
     [Fact]
     public void Ogni_voce_e_completa()
@@ -41,10 +45,20 @@ public class ProveCatalogo
     [Fact]
     public void La_versione_e_scritta_uguale_dappertutto()
     {
-        string Leggi(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../..", file));
         Assert.Contains($"<Version>{Centro.Versione}</Version>", Leggi("Directory.Build.props"), StringComparison.Ordinal);
         var completa = string.Join('.', $"{Centro.Versione}.0.0".Split('.').Take(4));
         Assert.Contains($"version=\"{completa}\"", Leggi("src/App/app.manifest"), StringComparison.Ordinal);
+    }
+
+    /// <summary>Chi aggiunge un programma legge lì cosa vuol dire ogni campo. Se ne nasce uno nuovo, va spiegato nelle due lingue.</summary>
+    [Theory]
+    [InlineData("CONTRIBUTING.it.md")]
+    [InlineData("CONTRIBUTING.md")]
+    public void Le_guide_spiegano_tutti_i_campi(string guida)
+    {
+        var tabella = Leggi(guida).Split("| --- | --- |")[^1];
+        var spiegati = Regex.Matches(tabella, @"^\| `(\w+)` \|", RegexOptions.Multiline).Select(m => m.Groups[1].Value);
+        Assert.Equal(typeof(Programma).GetProperties().Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name)).Order(), spiegati.Order());
     }
 
     [Fact]

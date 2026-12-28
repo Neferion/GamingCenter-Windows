@@ -289,7 +289,7 @@
     "Vede i tuoi giochi e i programmi di questo PC. Ti consiglia a cosa giocare, trova quello che manca e ti prepara il pulsante: a premerlo sei sempre tu.": "It can see your games and the programs on this PC. It suggests what to play, finds what's missing and gets the button ready: you're always the one who presses it.",
     "Serve una chiave API di Anthropic. I piani Max, Ultra e Team includono crediti API ogni mese: si attivano su claude.ai, in Impostazioni, Fatturazione.": "You need an Anthropic API key. Max, Ultra and Team plans include API credits every month: turn them on at claude.ai, under Settings, Billing.",
     "Crea una chiave": "Create a key",
-    "La chiave resta su questo PC, cifrata per il tuo utente di Windows. Le domande e gli elenchi dei tuoi giochi e programmi vanno ai server di Anthropic.": "The key stays on this PC, encrypted for your Windows user. Your questions and the lists of your games and programs go to Anthropic's servers.",
+    "La chiave è salvata solo su questo PC, cifrata per il tuo utente di Windows. Ai server di Anthropic vanno le domande, gli elenchi dei tuoi giochi e programmi, il tuo Paese e com'è fatto il PC: processore, scheda video, driver, memoria e versione di Windows.": "The key is saved only on this PC, encrypted for your Windows user. Anthropic's servers get your questions, the lists of your games and programs, your country and what your PC is like: processor, graphics card, driver, memory and Windows version.",
     "Invia": "Send",
     "Ferma": "Stop",
     "Ci penso": "Thinking",
