@@ -430,6 +430,20 @@ export function icona(programma, sezione) {
     return figura([`programma/${programma.id}?installato=${mia}`, `icone/${RISERVA[sezione]}.svg`]);
 }
 
+/** Il nome con il suo rombo, che sta attaccato all'ultima parola: se il nome va a capo, ci va con lei. */
+function intitola(nome, testo, marca, vuoto = false) {
+    if (!marca) {
+        nome.replaceChildren(testo);
+        return;
+    }
+    const rombo = segno(marca[0], vuoto ? "vuoto" : null);
+    rombo.removeAttribute("aria-hidden");
+    rombo.setAttribute("role", "img");
+    rombo.setAttribute("aria-label", marca[1]);
+    const ultima = testo.lastIndexOf(" ") + 1;
+    nome.replaceChildren(testo.slice(0, ultima), el("span", { class: "unito" }, testo.slice(ultima), rombo));
+}
+
 function riga(programma, sezione) {
     const immagine = el("span");
     const nome = el("p", { class: "nome" });
@@ -469,14 +483,7 @@ function riga(programma, sezione) {
         }
         firma = adesso;
         const marca = { presente: ["rombo-pieno", "Installato"], daAggiornare: ["rombo-mezzo", "Da aggiornare"], assente: ["rombo-vuoto", "Non installato"] }[s.presenza];
-        nome.replaceChildren(programma.nome);
-        if (marca) {
-            const rombo = segno(marca[0], s.presenza === "assente" ? "vuoto" : null);
-            rombo.removeAttribute("aria-hidden");
-            rombo.setAttribute("role", "img");
-            rombo.setAttribute("aria-label", marca[1]);
-            nome.append(rombo);
-        }
+        intitola(nome, programma.nome, marca, s.presenza === "assente");
         const aFuoco = fare.contains(document.activeElement);
         fare.replaceChildren(...bottoni(s, lavoro, lavora, installato).filter(Boolean));
         if (aFuoco) {
@@ -557,10 +564,7 @@ function rigaDriver() {
         }
         firma = adesso;
         const marca = d.vecchio ? ["rombo-mezzo", "Da aggiornare"] : d.ultimo && d.sicuro && d.installato ? ["rombo-pieno", "Aggiornato"] : null;
-        nome.replaceChildren(nomeDriver(d), ...marca ? [segno(marca[0])] : []);
-        nome.querySelector("svg")?.setAttribute("role", "img");
-        nome.querySelector("svg")?.setAttribute("aria-label", marca[1]);
-        nome.querySelector("svg")?.removeAttribute("aria-hidden");
+        intitola(nome, nomeDriver(d), marca);
         testo.textContent = comeSta(d);
         const sito = () => prova("driver.sito");
         const novita = d.novita && ["Cosa cambia", "novita", () => prova("driver.novita")];
