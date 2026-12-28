@@ -7,8 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>GamingCenter</AssemblyName>
     <AssemblyTitle>Gaming Center</AssemblyTitle>
-    <Version>1.0</Version>
-    <Description>I tuoi giochi, i programmi per giocare e gli assistenti IA in una finestra sola.</Description>
+    <Description>Your games, the programs you need to play and AI assistants, all in one window.</Description>
     <RootNamespace>GamingCenter.App</RootNamespace>
     <ApplicationIcon>icona.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -28,7 +27,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.WindowsPackageManager.ComInterop" Version="1.29.380" />
     <PackageReference Include="Microsoft.WindowsPackageManager.InProcCom" Version="1.29.380" GeneratePathProperty="true" IncludeAssets="none" NoWarn="NU1701" />
     <ProjectReference Include="../Motore/Motore.csproj" />
@@ -58,4 +57,25 @@
   <ItemGroup>
     <EmbeddedResource Include="web/**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- La nostra licenza e quelle dei pezzi di altri viaggiano con il programma, in chiaro -->
+  <Target Name="Licenze" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveRuntimePackAssets">
+    <PropertyGroup>
+      <Net>@(ResolvedRuntimePack->WithMetadataValue('FrameworkName', 'Microsoft.NETCore.App')->'%(PackageDirectory)')</Net>
+      <Desktop>@(ResolvedRuntimePack->WithMetadataValue('FrameworkName', 'Microsoft.WindowsDesktop.App')->'%(PackageDirectory)')</Desktop>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Include="../../LICENSE" RelativePath="licenses/Gaming Center.txt" />
+      <ResolvedFileToPublish Include="$(Net)/LICENSE.TXT" RelativePath="licenses/.NET.txt" />
+      <ResolvedFileToPublish Include="$(Net)/THIRD-PARTY-NOTICES.TXT" RelativePath="licenses/.NET - third parties.txt" />
+      <ResolvedFileToPublish Include="$(Desktop)/LICENSE" RelativePath="licenses/Windows Forms.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" RelativePath="licenses/WebView2.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" RelativePath="licenses/WebView2 - third parties.txt" />
+      <ResolvedFileToPublish Include="../../licenze/winget.txt" RelativePath="licenses/winget.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsPackageManager_InProcCom)/NOTICE.txt" RelativePath="licenses/winget - third parties.txt" />
+      <ResolvedFileToPublish Include="web/hls/LICENSE" RelativePath="licenses/hls.js.txt" />
+      <ResolvedFileToPublish Include="web/caratteri/inter-OFL.txt" RelativePath="licenses/Inter.txt" />
+      <ResolvedFileToPublish Include="web/caratteri/titoli-OFL.txt" RelativePath="licenses/Federo.txt" />
+    </ItemGroup>
+  </Target>
 </Project>

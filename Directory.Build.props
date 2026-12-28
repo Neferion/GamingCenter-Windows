@@ -9,9 +9,9 @@
     <DebugType>embedded</DebugType>
     <PublishDocumentationFiles>false</PublishDocumentationFiles>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
-    <Version>0.1.0</Version>
+    <Version>1.0</Version>
     <Product>Gaming Center</Product>
     <Company>Neferion &amp; Claude AI</Company>
-    <Copyright>Fatto da Neferion &amp; Claude AI</Copyright>
+    <Copyright>Neferion &amp; Claude AI</Copyright>
   </PropertyGroup>
 </Project>

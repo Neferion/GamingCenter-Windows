@@ -14,10 +14,10 @@ $pezzi = @(Get-ChildItem "$Cartella/programma" -Recurse -Include *.exe, *.dll)
 $senza = @($pezzi | Where-Object { (Get-AuthenticodeSignature $_).Status -ne 'Valid' } | Select-Object -ExpandProperty Name | Sort-Object)
 Segna 'senza firma ci sono solo i nostri tre file' (($senza -join ' ') -eq 'GamingCenter.dll GamingCenter.exe GamingCenter.Motore.dll') "$($pezzi.Count) file, senza firma: $($senza -join ', ')"
 
-$installatore = Get-Item "$Cartella/Installa Gaming Center.exe"
+$installatore = Get-Item "$Cartella/GamingCenter-Setup.exe"
 foreach ($file in $installatore, (Get-Item "$Cartella/programma/GamingCenter.exe")) {
     $chi = $file.VersionInfo
-    Segna "$($file.Name) dice chi è" ($chi.FileDescription.Trim() -and $chi.CompanyName.Trim() -and $chi.ProductName.Trim() -eq 'Gaming Center' -and $chi.FileVersion.Trim() -like '0.*') `
+    Segna "$($file.Name) dice chi è" ($chi.FileDescription.Trim() -and $chi.CompanyName.Trim() -and $chi.ProductName.Trim() -eq 'Gaming Center' -and $chi.FileVersion.Trim() -like '1.*') `
         "$($chi.FileDescription.Trim()) | $($chi.CompanyName.Trim()) | $($chi.FileVersion.Trim()) | $('{0:n1}' -f ($file.Length / 1MB)) MB"
 }
 

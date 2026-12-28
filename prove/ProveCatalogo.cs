@@ -37,6 +37,15 @@ public class ProveCatalogo
         Assert.Equal((lol, valorant), (qui.Trova("lol")!.Winget, qui.Trova("valorant")!.Winget));
     }
 
+    /// <summary>Il numero sta in tre posti. Se uno resta indietro, il programma dice che è uscita una versione nuova anche a chi ce l'ha già.</summary>
+    [Fact]
+    public void La_versione_e_scritta_uguale_dappertutto()
+    {
+        string Leggi(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../..", file));
+        Assert.Contains($"<Version>{Centro.Versione}</Version>", Leggi("Directory.Build.props"), StringComparison.Ordinal);
+        Assert.Contains($"version=\"{Version.Parse(Centro.Versione).ToString(2)}.0.0\"", Leggi("src/App/app.manifest"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Un_paese_non_ha_due_regioni() => Assert.All(Catalogo.Tutti.Where(p => p.Regioni is not null), p =>
     {

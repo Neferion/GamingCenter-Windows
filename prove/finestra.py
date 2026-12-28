@@ -1,15 +1,18 @@
 """Prova il programma vero su un Windows vero: lo installa, gira le pagine, muove la finestra, lo lascia in background, installa e toglie
 un programma, e alla fine lo aggiorna e lo disinstalla.
 
-    python prove/finestra.py "Installa Gaming Center.exe" [CARTELLA DEI RISULTATI]
+    python prove/finestra.py GamingCenter-Setup.exe [CARTELLA DEI RISULTATI]
 
 Si collega al motore di Edge che sta dentro la finestra, quindi preme gli stessi pulsanti che premerebbe una persona. L'installatore si apre
 senza diritti di amministratore, come quando qualcuno lo scarica e ci fa doppio clic.
+
+Il Windows di GitHub è in inglese: l'installatore e la prima apertura si provano così, il resto in italiano, e in mezzo si cambia lingua.
 """
 import base64
 import ctypes
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -207,7 +210,7 @@ class Programma:
     """Il Gaming Center aperto, con la pagina a portata di mano."""
 
     def __init__(self, p, cartella, steam=None, scheda=None):
-        ambiente = dict(os.environ, GC_CARTELLA=str(cartella), GC_EDGE=f"--remote-debugging-port={PORTA}")
+        ambiente = dict(os.environ, GC_LINGUA="it", GC_CARTELLA=str(cartella), GC_EDGE=f"--remote-debugging-port={PORTA}")
         if scheda:
             # Qui una scheda video vera non c'è: si finge questa, ma le domande vanno ai siti veri
             ambiente["GC_SCHEDA"] = scheda
@@ -389,27 +392,27 @@ SCRIVANIA = Path.home() / "Desktop/Gaming Center.lnk"
 
 
 def installa(p):
-    print("\n== L'installatore")
-    titolo = "Installazione di Gaming Center"
+    print("\n== L'installatore, su un Windows in inglese")
+    titolo = "Setup - Gaming Center"
     ambiente = dict(os.environ, GC_CARTELLA=str(CASA / "prima"), GC_EDGE=f"--remote-debugging-port={PORTA}")
     lancio = Persona([str(INSTALLATORE)], ambiente)
     aspetta(lambda: finestre(titolo), 40)
-    for nome, cosa, atteso, avanti in (("benvenuto", "si presenta, e parla italiano", "senza diritti di amministratore", "Avanti"),
-                                       ("cartella", "propone la cartella dei programmi di chi installa", str(CARTELLA), "Avanti"),
-                                       ("desktop", "all'ultima pagina il pulsante dice Installa", "Ultima cosa", "Installa")):
+    for nome, cosa, atteso, avanti in (("benvenuto", "si presenta, e parla la lingua di Windows", "without administrator rights", "Next"),
+                                       ("cartella", "propone la cartella dei programmi di chi installa", str(CARTELLA), "Next"),
+                                       ("desktop", "all'ultima pagina il pulsante dice Installa", "One last thing", "Install")):
         c_e = aspetta(lambda: atteso in scritto(titolo), 15)
         time.sleep(0.6)
         foto(f"i-{nome}")
         testo = scritto(titolo)
         segna(cosa, c_e and premi(titolo, avanti), testo[:200])
-    segna("arriva in fondo", aspetta(lambda: "mi trovi nel menu Start" in scritto(titolo), 120), scritto(titolo)[:260])
+    segna("arriva in fondo", aspetta(lambda: "find me in the Start menu" in scritto(titolo), 120), scritto(titolo)[:260])
     time.sleep(1)
     foto("i-fatto")
     app = app_installata()
-    segna("sta fra le app installate", app.get("DisplayName") == "Gaming Center" and app.get("DisplayVersion", "").startswith("0.") and "Neferion" in app.get("Publisher", ""),
+    segna("sta fra le app installate", app.get("DisplayName") == "Gaming Center" and app.get("DisplayVersion", "").startswith("1.") and "Neferion" in app.get("Publisher", ""),
           {k: app.get(k) for k in ("DisplayName", "DisplayVersion", "Publisher", "EstimatedSize")})
     segna("sta nel menu Start e sul desktop", aspetta(lambda: nel_menu_start() == ["Neferion.GamingCenter"], 20, 1) and SCRIVANIA.exists(), nel_menu_start())
-    premi(titolo, "Fine")
+    premi(titolo, "Finish")
     # Chi installa trova il programma già aperto, davanti a tutto
     aperto = aspetta(lambda: next((q.info["pid"] for q in psutil.process_iter(["pid", "exe"]) if q.info["exe"] and Path(q.info["exe"]) == EXE), None), 30)
     h = aspetta(lambda: finestra(aperto), 40, 0.05) if aperto else None
@@ -422,6 +425,8 @@ def installa(p):
     trovata = aspetta(lambda: Programma.collega(p), 60, 0.5)
     pronta = trovata and trovata[1].wait_for_selector(".palco h1, .palco .gemma", timeout=60000)
     segna("la prima volta in assoluto si prepara, anche se ci mette di più", pronta, f"{time.time() - inizio:.1f} secondi")
+    parla = pronta and (trovata[1].evaluate("document.documentElement.lang"), trovata[1].inner_text("#voci button >> nth=0"))
+    segna("anche lui parla la lingua di Windows", parla == ("en", "Home"), parla)
     time.sleep(1)
     foto("i-aperto-dopo")
     if trovata:
@@ -444,12 +449,12 @@ def aggiorna_e_togli(p):
     vecchio = gc.processo.pid
     fatto_il = EXE.stat().st_ctime
     (CARTELLA / "appunti di una persona.txt").write_text("non sono tuoi")
-    Persona([str(INSTALLATORE)], gc.ambiente)
+    Persona([str(INSTALLATORE), "/LANG=it"], gc.ambiente)
     premi(titolo, "Avanti", secondi=40)
     time.sleep(1.2)
     testo = scritto(titolo)
     foto("i-aggiorna")
-    segna("chi aggiorna non deve riscegliere la cartella", "Metti la mia icona" in testo or "Ultima cosa" in testo, testo[:200])
+    segna("chi aggiorna non deve riscegliere la cartella", "Un'ultima cosa" in testo, testo[:200])
     premi(titolo, "Installa")
     segna("quello in background gli lascia il posto da solo", aspetta(lambda: gc.processo.poll() is not None, 30))
     segna("aggiornato", aspetta(lambda: "mi trovi nel menu Start" in scritto(titolo), 120), scritto(titolo)[:120])
@@ -472,7 +477,7 @@ def aggiorna_e_togli(p):
     chiede = aspetta(lambda: "le mie impostazioni" in scritto(titolo), 60)
     foto("i-togli-impostazioni")
     premi(titolo, "No")
-    fine = aspetta(lambda: "non c'è più" in scritto(titolo), 30)
+    fine = aspetta(lambda: "non è più su questo PC" in scritto(titolo), 30)
     foto("i-tolto")
     premi(titolo, "OK")
     aspetta(lambda: togli_con.poll() is not None, 20)
@@ -553,6 +558,7 @@ def con_i_giochi(p):
             segna("mod e addon, con i loghi di chi li fa", loghi and g.locator(".programma").count() == 13, g.locator(".gruppo h2").all_inner_texts())
             foto("mod")
     del_driver(gc, "NVIDIA", "610.47")
+    lingue(gc)
     gc.vai("impostazioni")
     segna("il PC si descrive", "GB di RAM" in g.inner_text("main"), g.locator(".regola", has_text="Questo PC").inner_text().replace("\n", " / "))
     foto("3-impostazioni")
@@ -608,8 +614,11 @@ def con_i_giochi(p):
     background(gc)
     segna("nessun errore nella pagina", not gc.errori, gc.errori[:3])
 
-    # Riaperto, si ricorda che era a tutto schermo e quanto era grande prima
+    # Riaperto, si ricorda che era a tutto schermo e quanto era grande prima. Parla un'altra lingua, e subito: l'Edge di prima può essere ancora lì
+    scelte = base / "dati/impostazioni.json"
+    scelte.write_text(json.dumps({**json.loads(scelte.read_text(encoding="utf-8")), "lingua": "en"}), encoding="utf-8")
     gc = Programma(p, base / "dati", base / "steam")
+    segna("riaperto subito in un'altra lingua, parte lo stesso", gc.pagina.evaluate("document.documentElement.lang") == "en", f"{gc.avvio:.1f} secondi")
     time.sleep(1)
     grande = bool(u32.IsZoomed(gc.h)), cima(gc.h)
     gc.pagina.click("#finestra [data-cosa=ingrandisci]")
@@ -619,6 +628,39 @@ def con_i_giochi(p):
     gc.scelte(chiudendo="normale")
     segna("se si è scelto di chiudere, chiude senza chiedere", gc.chiudi())
     return gc
+
+
+ITALIANO = re.compile(r"\b(il|gli|del|della|dei|con|per|che|non|sono|hai|nel|nella|questo|questa|tuo|tua|tuoi|qui|gioco|giochi|programma|programmi|aggiorna|installa|apri|chiudi|cerca|vedi"
+                      r"|mostra|oggi|ieri|giorni|ore|è|già|più|può|così|perché)\b", re.I)
+SCRITTE = """() => [...document.querySelectorAll('body *')].filter(n => !n.closest('[lang=it], .novita')).flatMap(n => [
+    ...['aria-label', 'title', 'placeholder'].map(a => n.getAttribute(a)), ...[...n.childNodes].filter(f => f.nodeType === 3).map(f => f.textContent.trim())]).filter(Boolean)"""
+
+
+def lingue(gc):
+    """Dalle Impostazioni si passa all'inglese e si torna indietro. In inglese si guarda ogni scritta di ogni pagina."""
+    g = gc.pagina
+    gc.vai("impostazioni")
+    g.click("button[lang=en]")
+    segna("dalle Impostazioni si passa all'inglese", aspetta(lambda: g.inner_text("main h1") == "Settings" and g.evaluate("document.documentElement.lang") == "en", 15), g.inner_text("main h1"))
+    time.sleep(3)
+    foto("21-settings")
+    avanzi = {}
+    for nome in ("inizio", "giochi", "screenshot", "scopri", "negozi", "mod", "strumenti", "emulatori", "cloud", "ia", "aggiornamenti", "impostazioni", "gioco/1091500"):
+        gc.vai(nome, 4 if nome in ("scopri", "gioco/1091500") else 1.2)
+        if italiane := [t for t in g.evaluate(SCRITTE) if ITALIANO.search(t)]:
+            avanzi[nome] = italiane[:4]
+        if nome in ("strumenti", "aggiornamenti"):
+            foto(f"21-{nome}")
+    segna("in inglese non resta niente di italiano", not avanzi, avanzi)
+    segna("anche Steam racconta i giochi in inglese", aspetta(lambda: "open-world" in g.inner_text(".racconto"), 10), g.inner_text(".racconto")[:120])
+    menu_icona(gc)
+    foto("21-menu")
+    topo(300, 300, "giu", "su")
+    scelta = json.loads((gc.cartella / "impostazioni.json").read_text(encoding="utf-8")).get("lingua")
+    gc.vai("impostazioni")
+    g.click("button[lang=it]")
+    segna("e si torna all'italiano", aspetta(lambda: g.inner_text("main h1") == "Impostazioni", 15) and scelta == "en", scelta)
+    time.sleep(3)
 
 
 def del_driver(gc, chi, ho):
@@ -827,7 +869,7 @@ def programmi(p, quale, numero="", vecchia=""):
         "([z, id]) => import('./stato.js').then(m => m.vociCatalogo().some(p => p.id === id && p.sezione === z))", [z, quale]))
     riga = g.locator(".programma", has=g.locator(".nome", has_text=nome)).first
 
-    segna("accoglie chi non ha Steam", aspetta(lambda: "Cosa giochi oggi?" in g.inner_text(".palco"), 15))
+    segna("accoglie chi non ha Steam", aspetta(lambda: "A cosa giochi oggi?" in g.inner_text(".palco"), 15))
     time.sleep(3)
     foto("7-senza-steam")
     s = aspetta(lambda: (x := stato())["controllato"] and x, 180, 0.5)

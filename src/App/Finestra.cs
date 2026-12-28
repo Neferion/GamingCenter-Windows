@@ -194,10 +194,7 @@ internal sealed class Finestra : Form
 
     private async Task Prepara()
     {
-        // GC_EDGE serve alle prove, per collegarsi alla pagina da fuori
-        var opzioni = new CoreWebView2EnvironmentOptions($"--autoplay-policy=no-user-gesture-required {Environment.GetEnvironmentVariable("GC_EDGE")}".Trim(), Modi.Name);
-        ambiente = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Cartella, "edge"), opzioni);
-        await vista.EnsureCoreWebView2Async(ambiente);
+        await AccendiEdge();
         var web = vista.CoreWebView2;
         var regole = web.Settings;
         regole.AreDefaultContextMenusEnabled = false;
@@ -232,6 +229,30 @@ internal sealed class Finestra : Form
         centro.Comincia();
         vassoio = new Vassoio(centro, Disegno(16), Apri, Spegni);
         notifiche = new Notifiche(Text, Disegno(64), diario);
+    }
+
+    /// <summary>
+    /// Edge non parte due volte nella stessa cartella con due lingue diverse. Chi cambia lingua, chiude e riapre subito può trovarci ancora
+    /// quello di prima, che se ne va dopo qualche istante: lo si aspetta.
+    /// </summary>
+    private async Task AccendiEdge()
+    {
+        const int GiaApertoInAltroModo = unchecked((int)0x8007139F);
+        // GC_EDGE serve alle prove, per collegarsi alla pagina da fuori
+        var opzioni = new CoreWebView2EnvironmentOptions($"--autoplay-policy=no-user-gesture-required {Environment.GetEnvironmentVariable("GC_EDGE")}".Trim(), Modi.Name);
+        for (var prova = 1; ; prova++)
+        {
+            try
+            {
+                ambiente = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Cartella, "edge"), opzioni);
+                await vista.EnsureCoreWebView2Async(ambiente);
+                return;
+            }
+            catch (COMException e) when (e.HResult == GiaApertoInAltroModo && prova < 60)
+            {
+                await Task.Delay(250);
+            }
+        }
     }
 
     private async void Ascolta(object? chi, CoreWebView2WebMessageReceivedEventArgs e)

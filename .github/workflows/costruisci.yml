@@ -9,6 +9,10 @@ on:
       programma:
         description: I programmi del catalogo da installare e togliere, per esempio battlenet,heroic
         required: false
+      pubblica:
+        description: Se le prove vanno tutte bene, fa uscire questa versione
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ogni frase c'è anche in inglese
+        run: python -X utf8 prove/parole.py
+
       - name: Prove del motore
         run: dotnet test prove -v q --nologo
 
@@ -32,7 +39,7 @@ jobs:
         run: |
           dotnet publish src/App -c Release -o consegna/programma -v q --nologo
           if ($LASTEXITCODE) { exit 1 }
-          $versione = ([xml](Get-Content src/App/App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          $versione = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersione=$versione" installatore\gaming-center.iss
           exit $LASTEXITCODE
 
@@ -49,7 +56,7 @@ jobs:
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Lo schermo resta com'è: $_" }
           pip install --quiet playwright pillow psutil pywinauto
-          python prove/finestra.py "consegna/Installa Gaming Center.exe" risultati
+          python prove/finestra.py consegna/GamingCenter-Setup.exe risultati
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -63,6 +70,25 @@ jobs:
         if: ${{ !inputs.programma }}
         with:
           name: GamingCenter
-          path: consegna/Installa Gaming Center.exe
+          path: consegna/GamingCenter-Setup.exe
           compression-level: 0
           retention-days: 30
+
+  # Quello che esce è lo stesso file che è stato provato qui sopra
+  pubblica:
+    needs: windows
+    if: ${{ inputs.pubblica && !inputs.programma && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: GamingCenter
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versione=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
+          sha256sum GamingCenter-Setup.exe
+          gh release create "v$versione" GamingCenter-Setup.exe --target "$GITHUB_SHA" --title "Gaming Center $versione" --notes-file "novita/$versione.md"
