@@ -46,6 +46,16 @@ public sealed class ProveGiochi : IDisposable
     }
 
     [Fact]
+    public void Chi_presta_solo_dei_file_non_c_e_e_il_diario_dice_perche()
+    {
+        Assert.DoesNotContain(giochi.Elenco().Giochi, g => g.Id == 1416260);
+        giochi.Elenco();
+        var diario = File.ReadAllLines(Path.Combine(cartella, "diario.txt"));
+        Assert.Single(diario, r => r.EndsWith("1416260 SpellForce 3 Versus Edition: presta solo dei file a un altro gioco, StateFlags 70", StringComparison.Ordinal));
+        Assert.Single(diario, r => r.Contains("1091500 Cyberpunk 2077: da aggiornare, StateFlags 6, buildid 16, TargetBuildID 17", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task La_copertina_scelta_dalla_persona_vince_su_quella_del_negozio()
     {
         giochi.Sorveglia();

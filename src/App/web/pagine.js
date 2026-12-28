@@ -745,6 +745,7 @@ export function impostazioni() {
                 bottone(t`Apri la cartella`, () => prova("diario"), { icona: "cartella" })),
             el("div", { class: "regola" }, el("div", null, el("b", null, `Gaming Center ${stato.versione}`),
                 el("p", null, t`Fatto da Neferion & Claude AI. Immagini, trailer e prezzi vengono da Steam, i programmi da winget.`)),
+                bottone(t`Novità`, () => prova("progetto.novita"), { icona: "fuori" }),
                 bottone(t`Codice su GitHub`, () => prova("progetto"), { icona: "fuori" })))),
     };
 }

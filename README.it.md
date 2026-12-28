@@ -8,6 +8,8 @@ Fatto da Neferion & Claude AI. È il fratello del Gaming Center di [NeferOS](htt
 
 **[Scarica Gaming Center](https://github.com/Neferion/GamingCenter-Windows/releases/latest)** (Windows 10 o 11, 64 bit)
 
+[Changelog](CHANGELOG.it.md): cosa è cambiato in ogni versione.
+
 ![La pagina Strumenti, con i programmi da installare, aggiornare e aprire](immagini/strumenti.png)
 
 ## Cosa fa
@@ -31,7 +33,7 @@ Serve Windows 11, o Windows 10 dalla versione 2004 in poi. Winget non serve, per
 
 Se Windows è in italiano parte in italiano, altrimenti in inglese. La lingua si cambia dalle **Impostazioni**.
 
-Se qualcosa non va, [apri una segnalazione](https://github.com/Neferion/GamingCenter-Windows/issues) e allega il diario, `diario.txt`: lo trovi in **Impostazioni**, alla voce **Diario**, premendo **Apri la cartella**. Prima dagli un'occhiata: può contenere nomi di cartelle del tuo PC.
+Se qualcosa non va, [apri una segnalazione](https://github.com/Neferion/GamingCenter-Windows/issues) e allega il diario, `diario.txt`: lo trovi in **Impostazioni**, alla voce **Diario**, premendo **Apri la cartella**. Prima dagli un'occhiata: può contenere nomi di cartelle del tuo PC e di giochi che hai.
 
 ### L'avviso di Windows
 

@@ -17,12 +17,15 @@ GIORNO = 86400
 INSTALLATI = [
     (39210, "FINAL FANTASY XIV Online", 4, 118, 214380, 0.3, ""),
     (1086940, "Baldur's Gate 3", 4, 146, 7320, 1, ""),
-    (1091500, "Cyberpunk 2077", 6, 92, 5460, 3, ""),
+    (1091500, "Cyberpunk 2077", 6, 92, 5460, 3, '"buildid" "19430000"\n\t"TargetBuildID" "19440000"\n\t"BytesToDownload" "2147483648"\n\t"BytesDownloaded" "0"'),
     (1245620, "ELDEN RING", 4, 61, 8940, 9, ""),
     (1286830, "STAR WARS™: The Old Republic™", 4, 74, 38220, 12, ""),
     (2694490, "Path of Exile 2", 1026, 98, 0, 0, '"BytesToDownload" "104857600000"\n\t"BytesDownloaded" "39845888000"'),
     (413150, "Stardew Valley", 4, 1, 4080, 40, ""),
     (1174180, "Red Dead Redemption 2", 4, 121, 3300, 75, ""),
+    (311290, "SpellForce 3 Reforced", 4, 48, 2520, 26, '"SharedDepots"\n\t{\n\t\t"1416261" "1416260"\n\t}'),
+    # Gli presta i file e basta: per Steam non è installato, anche se ha una scheda con il segno dell'aggiornamento
+    (1416260, "SpellForce 3 Versus Edition", 70, 0, 2520, 26, '"LastOwner" "0"\n\t"InstalledDepots"\n\t{\n\t\t"1416261" { "manifest" "1" "size" "1" }\n\t}'),
     (228980, "Steamworks Common Redistributables", 4, 1, 0, 0, ""),
 ]
 # giocati ma non più installati

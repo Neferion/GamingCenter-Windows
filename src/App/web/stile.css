@@ -461,6 +461,7 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 .regola div { flex: 1; }
 .regola b { font-weight: 600; }
 .regola p { font-size: 13.5px; color: var(--testo-piano); overflow-wrap: anywhere; }
+.regola > button + button { margin-left: -14px; }
 .regola .scelta { flex: none; }
 .regola .scelta button { padding: 0 12px; }
 .interruttore { position: relative; flex: none; width: 44px; height: 24px; border-radius: 12px; background: var(--piano-su); transition: background-color .15s; }

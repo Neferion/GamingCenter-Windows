@@ -91,5 +91,5 @@ Da **Actions**, con **Run workflow**, si lanciano anche a mano:
 ## Far uscire una versione
 
 1. Il numero nuovo va in `Directory.Build.props`, `src/App/app.manifest` e `src/Motore/Centro.cs`: una prova controlla che sia uguale dappertutto.
-2. Le note vanno in `novita/NUMERO.md`, in inglese e in italiano.
+2. Le note vanno in `novita/NUMERO.md`, in inglese e in italiano, e la versione nuova va in cima a `CHANGELOG.md` e a `CHANGELOG.it.md`.
 3. Da **Actions**, **Costruisci e prova**, si preme **Run workflow** con la spunta su «Se le prove vanno tutte bene, fa uscire questa versione».

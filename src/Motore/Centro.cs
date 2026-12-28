@@ -52,7 +52,7 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "1.0.3";
+    public const string Versione = "1.0.4";
 
     private readonly string cartella;
     private readonly ISistema sistema;
@@ -279,6 +279,7 @@ public sealed class Centro : IDisposable
 
         ["scelte"] = d => Subito(Scegli(d)),
         ["progetto"] = _ => Fatto(() => sistema.Apri(Proprio.Pagina)),
+        ["progetto.novita"] = _ => Fatto(() => sistema.Apri($"{Proprio.Pagina}/blob/main/{(InInglese ? "CHANGELOG.md" : "CHANGELOG.it.md")}")),
         ["progetto.scarica"] = _ => Fatto(() => sistema.Apri($"{Proprio.Pagina}/releases/latest")),
         ["diario"] = _ => Fatto(() => sistema.ApriCartella(cartella)),
         ["finestra"] = d => Fatto(() => PerLaFinestra?.Invoke(Parola(d, "cosa"))),

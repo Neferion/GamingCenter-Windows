@@ -50,6 +50,18 @@ public class ProveCatalogo
         Assert.Contains($"version=\"{completa}\"", Leggi("src/App/app.manifest"), StringComparison.Ordinal);
     }
 
+    /// <summary>I due changelog raccontano le stesse versioni, dall'ultima alla prima, e nessuna uscita ne resta fuori.</summary>
+    [Fact]
+    public void Il_changelog_arriva_a_questa_versione_nelle_due_lingue()
+    {
+        static List<string> Versioni(string file) => [.. Regex.Matches(Leggi(file), @"^## (\S+) \(", RegexOptions.Multiline).Select(m => m.Groups[1].Value)];
+        var versioni = Versioni("CHANGELOG.md");
+        Assert.Equal(versioni, Versioni("CHANGELOG.it.md"));
+        Assert.Equal(versioni.OrderByDescending(Version.Parse), versioni);
+        Assert.Equal((Centro.Versione, "0.1"), (versioni[0], versioni[^1]));
+        Assert.All(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "../../../../novita"), "*.md"), n => Assert.Contains(Path.GetFileNameWithoutExtension(n), versioni));
+    }
+
     /// <summary>Chi aggiunge un programma legge lì cosa vuol dire ogni campo. Se ne nasce uno nuovo, va spiegato nelle due lingue.</summary>
     [Theory]
     [InlineData("CONTRIBUTING.it.md")]

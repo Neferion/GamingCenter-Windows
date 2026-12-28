@@ -37,6 +37,15 @@ public sealed class Steam(string cartella)
 
     private const long ZeroDegliAccount = 76561197960265728;
 
+    // I pezzi di StateFlags che servono qui, con i nomi che Steam gli dà
+    private const long UpdateRequired = 2;
+    private const long FullyInstalled = 4;
+    private const long SharedOnly = 64;
+    private const long UpdatePaused = 512;
+    private const long UpdateStarted = 1024;
+
+    private static readonly string[] DellAggiornamento = ["buildid", "TargetBuildID", "ScheduledAutoUpdate", "BytesToDownload", "BytesDownloaded"];
+
     private (long Quando, IReadOnlyDictionary<int, Partite> Cosa)? partiteLette;
 
     public string Cartella { get; } = cartella;
@@ -61,12 +70,13 @@ public sealed class Steam(string cartella)
         return [.. trovate.Select(p => Path.Combine(Path.GetFullPath(p), "steamapps")).Distinct(confronto).Where(Directory.Exists)];
     }
 
-    public IReadOnlyList<Installato> Installati()
+    /// <summary>I giochi su questo PC. Racconta riceve il perché di quelli da aggiornare, e di quelli lasciati fuori.</summary>
+    public IReadOnlyList<Installato> Installati(Action<string>? racconta = null)
     {
         var giochi = new Dictionary<int, Installato>();
         foreach (var file in Manifesti())
         {
-            if (LeggiManifesto(file) is { } gioco)
+            if (LeggiManifesto(file, racconta) is { } gioco)
             {
                 giochi[gioco.Id] = gioco;
             }
@@ -242,7 +252,7 @@ public sealed class Steam(string cartella)
         }
     }
 
-    private static Installato? LeggiManifesto(string file)
+    private static Installato? LeggiManifesto(string file, Action<string>? racconta)
     {
         var campi = Vdf.DaFile(file)?["AppState"];
         var id = (int)(campi?.Numero("appid") ?? 0);
@@ -250,7 +260,18 @@ public sealed class Steam(string cartella)
         {
             return null;
         }
-        var stato = Stato(campi.Numero("StateFlags"));
+        var somma = campi.Numero("StateFlags");
+        var stato = Stato(somma, CeUnAggiornamento(campi));
+        if (stato is StatoGioco.Assente)
+        {
+            racconta?.Invoke($"{id} {campi.Testo("name")}: presta solo dei file a un altro gioco, StateFlags {somma}");
+            return null;
+        }
+        if ((somma & UpdateRequired) != 0 && stato is StatoGioco.DaAggiornare or StatoGioco.Pronto)
+        {
+            racconta?.Invoke($"{id} {campi.Testo("name")}: {(stato is StatoGioco.Pronto ? "ha il segno dell'aggiornamento ma niente da scaricare" : "da aggiornare")}, " +
+                string.Join(", ", DellAggiornamento.Prepend("StateFlags").Select(c => $"{c} {campi.Numero(c)}")));
+        }
         double? avanzamento = null;
         if (stato is StatoGioco.InArrivo or StatoGioco.InPausa && campi.Numero("BytesToDownload") is > 0 and var tutti)
         {
@@ -261,15 +282,26 @@ public sealed class Steam(string cartella)
         return new Installato(id, nome, stato, avanzamento, campi.Numero("SizeOnDisk"), dove, campi.Numero("LastPlayed"));
     }
 
-    /// <summary>StateFlags è una somma: 2 serve un aggiornamento, 4 installato, 512 in pausa, 1024 lavoro in corso.</summary>
-    public static StatoGioco Stato(long somma) => somma switch
+    /// <summary>
+    /// StateFlags è una somma. Un gioco che presta soltanto dei file a un altro ha una scheda anche lui, ma per Steam non è installato: succede
+    /// a FINAL FANTASY XIV quando c'è solo la prova gratuita. E il segno dell'aggiornamento da solo non basta, perché può restare acceso
+    /// quando non c'è niente da scaricare.
+    /// </summary>
+    public static StatoGioco Stato(long somma, bool ceUnAggiornamento) => somma switch
     {
-        _ when (somma & 512) != 0 => StatoGioco.InPausa,
-        _ when (somma & 1024) != 0 => StatoGioco.InArrivo,
-        _ when (somma & 6) == 6 => StatoGioco.DaAggiornare,
-        _ when (somma & 4) != 0 => StatoGioco.Pronto,
-        _ => StatoGioco.InArrivo,
+        _ when (somma & SharedOnly) != 0 => StatoGioco.Assente,
+        _ when (somma & UpdatePaused) != 0 => StatoGioco.InPausa,
+        _ when (somma & UpdateStarted) != 0 => StatoGioco.InArrivo,
+        _ when (somma & FullyInstalled) == 0 => StatoGioco.InArrivo,
+        _ when (somma & UpdateRequired) != 0 && ceUnAggiornamento => StatoGioco.DaAggiornare,
+        _ => StatoGioco.Pronto,
     };
+
+    /// <summary>Un aggiornamento che c'è davvero ha una versione da raggiungere, un'ora fissata o qualcosa ancora da scaricare.</summary>
+    private static bool CeUnAggiornamento(Vdf campi) =>
+        (campi.Numero("TargetBuildID") is not 0 and var nuova && nuova != campi.Numero("buildid")) ||
+        campi.Numero("ScheduledAutoUpdate") > 0 ||
+        campi.Numero("BytesToDownload") > campi.Numero("BytesDownloaded");
 
     private static uint NumeroDi(Vdf utente) =>
         long.TryParse(utente.Nome, out var lungo) && lungo > ZeroDegliAccount ? (uint)(lungo - ZeroDegliAccount) : 0;

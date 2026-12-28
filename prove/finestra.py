@@ -577,8 +577,8 @@ def con_i_giochi(p):
     gc = Programma(p, base / "dati", base / "steam", "NVIDIA GeForce RTX 4090|610.47")
     g = gc.pagina
     segna("si apre", gc.h and g, f"{gc.avvio:.1f} secondi")
-    segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() >= 8, 30), g.locator(".fila .copertina").count())
-    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 8, 30))
+    segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() == 9, 30), g.locator(".fila .copertina").count())
+    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 9, 30))
     segna("parte il trailer", *trailer(g, 40))
     fermo = lambda: g.evaluate("document.querySelector('.palco video').paused")
     g.emulate_media(reduced_motion="reduce")
@@ -638,6 +638,11 @@ def con_i_giochi(p):
             loghi = aspetta(lambda: g.evaluate("[...document.querySelectorAll('.programma > img')].slice(0, 6).every(i => i.naturalWidth > 0)"), 20)
             segna("mod e addon, con i loghi di chi li fa", loghi and g.locator(".programma").count() == 13, g.locator(".gruppo h2").all_inner_texts())
             foto("mod")
+        if nome == "aggiornamenti":
+            # Anche SpellForce 3 Versus Edition ha il segno dell'aggiornamento, ma presta solo dei file a SpellForce 3 Reforced
+            nomi = g.locator(".gruppo", has_text="Li aggiorna Steam").locator(".nome").all_inner_texts()
+            segna("fra i giochi da aggiornare c'è solo chi ha un aggiornamento", sorted(nomi) == ["Cyberpunk 2077", "Path of Exile 2"], nomi)
+            foto("aggiornamenti")
     del_driver(gc, "NVIDIA", "610.47")
     lingue(gc)
     gc.vai("impostazioni")

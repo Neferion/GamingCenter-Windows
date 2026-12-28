@@ -8,6 +8,8 @@ Made by Neferion & Claude AI. It's the sibling of the Gaming Center in [NeferOS]
 
 **[Download Gaming Center](https://github.com/Neferion/GamingCenter-Windows/releases/latest)** (Windows 10 or 11, 64-bit)
 
+[Changelog](CHANGELOG.md): what changed in every version.
+
 ![The Tools page, with programs to install, update and open](immagini/tools.png)
 
 ## What it does
@@ -31,7 +33,7 @@ You need Windows 11, or Windows 10 version 2004 or later. You don't need winget,
 
 It starts in Italian if Windows is in Italian, and in English otherwise. You can switch in **Settings**.
 
-If something goes wrong, [open an issue](https://github.com/Neferion/GamingCenter-Windows/issues) and attach the log, `diario.txt`: in **Settings**, under **Log**, press **Open folder**. It's written in Italian. Have a look at it first: it can contain names of folders on your PC.
+If something goes wrong, [open an issue](https://github.com/Neferion/GamingCenter-Windows/issues) and attach the log, `diario.txt`: in **Settings**, under **Log**, press **Open folder**. It's written in Italian. Have a look at it first: it can contain names of folders on your PC and of games you have.
 
 ### The Windows warning
 

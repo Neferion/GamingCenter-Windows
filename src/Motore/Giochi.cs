@@ -29,6 +29,7 @@ public sealed class Giochi : IDisposable
     private readonly Diario diario;
     private readonly CancellationTokenSource chiusura = new();
     private readonly Lock chiave = new();
+    private readonly HashSet<string> raccontati = [];
     private Steam? steam;
     private string impronta = "";
     private bool completa;
@@ -100,7 +101,7 @@ public sealed class Giochi : IDisposable
         }
         var chi = qui.Chi(sistema.AccountSteam);
         var partite = qui.Partite(chi);
-        var installati = qui.Installati().ToDictionary(g => g.Id);
+        var installati = qui.Installati(Racconta).ToDictionary(g => g.Id);
         var schede = negozio.Pronti(installati.Keys.Union(qui.InLibreria(chi)));
         var giochi = new List<Gioco>();
         foreach (var gioco in installati.Values)
@@ -173,6 +174,20 @@ public sealed class Giochi : IDisposable
             Trailer = scheda?.Trailer.FirstOrDefault()?.Video,
             Assaggio = scheda?.Trailer.FirstOrDefault()?.Assaggio,
         };
+    }
+
+    /// <summary>Se un aggiornamento sembra inventato, nel diario c'è quello che ha scritto Steam. Ogni cosa si dice una volta sola.</summary>
+    private void Racconta(string cosa)
+    {
+        bool nuova;
+        lock (chiave)
+        {
+            nuova = raccontati.Add(cosa);
+        }
+        if (nuova)
+        {
+            diario.Scrivi("steam", cosa);
+        }
     }
 
     public static string LogoDi(int id) => $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/logo.png";

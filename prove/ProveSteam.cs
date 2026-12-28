@@ -33,9 +33,10 @@ public sealed class SteamFinto : IDisposable
             } } } } }
             """);
         Gioco(Radice, 730, "Counter-Strike 2", 4, "\"SizeOnDisk\" \"35000000000\"");
-        Gioco(Altro, 1091500, "Cyberpunk 2077", 6);
+        Gioco(Altro, 1091500, "Cyberpunk 2077", 6, "\"buildid\" \"16\" \"TargetBuildID\" \"17\"");
         Gioco(Altro, 570, "Dota 2", 1026, "\"BytesToDownload\" \"1000\" \"BytesDownloaded\" \"250\"");
         Gioco(Radice, 228980, "Steamworks Common Redistributables", 4);
+        Gioco(Radice, 1416260, "SpellForce 3 Versus Edition", 70, "\"LastOwner\" \"0\" \"buildid\" \"16\" \"TargetBuildID\" \"17\"");
         File.WriteAllText(Path.Combine(Altro, "steamapps", "appmanifest_999.acf"), "\"AppState\" { \"appid\" \"999\"");
         Scrivi("appcache/librarycache/1091500/abc123/library_600x900.jpg", "x");
         Scrivi("appcache/librarycache/1091500/abc123/logo.png", "x");
@@ -87,15 +88,40 @@ public class ProveSteam
 
     [Theory]
     [InlineData(4, StatoGioco.Pronto)]
-    [InlineData(68, StatoGioco.Pronto)]
     [InlineData(6, StatoGioco.DaAggiornare)]
+    [InlineData(14, StatoGioco.DaAggiornare)]
     [InlineData(2, StatoGioco.InArrivo)]
     [InlineData(1026, StatoGioco.InArrivo)]
     [InlineData(1030, StatoGioco.InArrivo)]
     [InlineData(1048576 + 1026, StatoGioco.InArrivo)]
     [InlineData(518, StatoGioco.InPausa)]
     [InlineData(1538, StatoGioco.InPausa)]
-    public void Capisce_lo_stato(long somma, StatoGioco atteso) => Assert.Equal(atteso, Steam.Stato(somma));
+    // Chi presta solo dei file: FINAL FANTASY XIV sotto la prova gratuita, Half-Life sotto un suo server, SpellForce 3 Versus Edition
+    [InlineData(66, StatoGioco.Assente)]
+    [InlineData(68, StatoGioco.Assente)]
+    [InlineData(70, StatoGioco.Assente)]
+    public void Capisce_lo_stato(long somma, StatoGioco atteso) => Assert.Equal(atteso, Steam.Stato(somma, ceUnAggiornamento: true));
+
+    [Theory]
+    // Satisfactory con un aggiornamento programmato
+    [InlineData("13812009", "14519683", "1717388325", "417135344", "0", StatoGioco.DaAggiornare)]
+    // Skyrim con «Aggiorna questo gioco solo quando lo avvio»: l'ora non c'è, la versione sì
+    [InlineData("7736861", "9521833", "0", "0", "0", StatoGioco.DaAggiornare)]
+    // Una scheda di qualche anno fa, quando la versione da raggiungere non si scriveva
+    [InlineData("7736861", "", "0", "29939932", "0", StatoGioco.DaAggiornare)]
+    // Il segno è rimasto acceso e basta: in Steam non c'è niente in coda
+    [InlineData("8965612", "8965612", "0", "1209823344", "1209823344", StatoGioco.Pronto)]
+    [InlineData("8965612", "0", "0", "0", "0", StatoGioco.Pronto)]
+    public void Un_aggiornamento_c_e_solo_se_steam_ha_qualcosa_da_scaricare(string questa, string nuova, string quando, string tutti, string presi, StatoGioco atteso)
+    {
+        using var finto = new SteamFinto();
+        SteamFinto.Gioco(finto.Radice, 526870, "Satisfactory", 6, $"""
+            "buildid" "{questa}" "TargetBuildID" "{nuova}" "ScheduledAutoUpdate" "{quando}" "BytesToDownload" "{tutti}" "BytesDownloaded" "{presi}"
+            """);
+        var righe = new List<string>();
+        Assert.Equal(atteso, new Steam(finto.Radice).Installati(righe.Add).Single(g => g.Id == 526870).Stato);
+        Assert.Contains(righe, r => r.StartsWith("526870 Satisfactory: ", StringComparison.Ordinal) && r.Contains($"buildid {questa}", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void Sa_chi_gioca_e_quanto()

@@ -91,5 +91,5 @@ From **Actions**, with **Run workflow**, you can also start them by hand:
 ## Putting out a release
 
 1. The new number goes in `Directory.Build.props`, `src/App/app.manifest` and `src/Motore/Centro.cs`: a test checks that it's the same everywhere.
-2. The notes go in `novita/NUMBER.md`, in English and Italian.
+2. The notes go in `novita/NUMBER.md`, in English and Italian, and the new version goes at the top of `CHANGELOG.md` and `CHANGELOG.it.md`.
 3. From **Actions**, **Costruisci e prova**, press **Run workflow** with the box ticked next to "Se le prove vanno tutte bene, fa uscire questa versione" (if all the tests pass, put out this release).
