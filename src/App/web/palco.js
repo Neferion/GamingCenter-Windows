@@ -183,11 +183,9 @@ export class Palco {
         const si = this.#trailer && !this.#finito && stato.scelte.trailer && !calma.matches && this.#visibile
             && !document.hidden && !stato.acceso && !cinemaAperto();
         clearTimeout(this.#orologio);
-        if (!si) {
-            this.#video?.pause();
-        } else if (this.#lettore) {
-            this.#video.play().catch(() => { });
-        } else {
+        if (this.#lettore) {
+            this.#lettore.muovi(si);
+        } else if (si) {
             this.#orologio = setTimeout(() => this.#comincia(), ATTESA);
         }
     }
@@ -206,7 +204,7 @@ export class Palco {
             this.#smetti();
         });
         this.scena.append(video);
-        this.#lettore = suona(video, this.#trailer, { muto: this.#muto, da: 6, guasto: () => { this.#finito = true; this.#smetti(); } });
+        this.#lettore = suona(video, this.#trailer, { muto: this.#muto, da: 6, prove: 3, guasto: () => { this.#finito = true; this.#smetti(); } });
     }
 
     #smetti() {
