@@ -733,7 +733,7 @@ export function impostazioni() {
     return {
         nodo: el("div", { class: "dentro" }, titolo(t`Impostazioni`), el("div", { class: "regole" },
             rigaLingua(),
-            interruttore(t`Trailer in sottofondo`, t`Partono da soli, senza audio, dietro al gioco scelto. Consumano un po' di connessione.`, "trailer"),
+            interruttore(t`Trailer in sottofondo`, t`Partono da soli, senza audio, dietro al gioco scelto, se in Windows le animazioni sono accese. Consumano un po' di connessione.`, "trailer"),
             interruttore(t`Riduci la finestra quando parte un gioco`, t`Torna da sola quando chiudi il gioco.`, "riduci"),
             bivio(t`Quando riduci la finestra`, t`In background sparisco dalla barra delle applicazioni e resto vicino all'orologio.`, "riducendo",
                 [["chiedi", t`Chiedi`], ["sfondo", t`In background`], ["normale", t`Nella barra`]]),

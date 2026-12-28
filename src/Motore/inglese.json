@@ -194,7 +194,7 @@
     "Lingua": "Language",
     "Vale per la finestra, le notifiche e le descrizioni dei giochi.": "It applies to the window, notifications and game descriptions.",
     "Trailer in sottofondo": "Background trailers",
-    "Partono da soli, senza audio, dietro al gioco scelto. Consumano un po' di connessione.": "They start on their own, muted, behind the selected game. They use some of your bandwidth.",
+    "Partono da soli, senza audio, dietro al gioco scelto, se in Windows le animazioni sono accese. Consumano un po' di connessione.": "They start on their own, muted, behind the selected game, if animations are on in Windows. They use some of your bandwidth.",
     "Riduci la finestra quando parte un gioco": "Minimize when a game starts",
     "Torna da sola quando chiudi il gioco.": "The window comes back on its own when you close the game.",
     "Quando riduci la finestra": "When you minimize the window",
