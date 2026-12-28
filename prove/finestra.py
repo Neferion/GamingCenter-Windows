@@ -492,6 +492,44 @@ def aggiorna_e_togli(p):
     return gc
 
 
+def trailer(g, secondi):
+    """Parte il trailer dietro al gioco scelto? Se no dice cosa si sa: se è stato chiesto alla rete, e se la pagina si crede in vista."""
+    va = aspetta(lambda: g.evaluate("""(() => { const v = document.querySelector('.palco video');
+        return v && v.currentTime > 7 && v.videoWidth ? `${v.videoWidth}x${v.videoHeight}, secondo ${v.currentTime.toFixed(1)}` : ''; })()"""), secondi)
+    return (True, va) if va else (False, g.evaluate("""async () => {
+        const palco = document.querySelector('.palco'), video = palco.querySelector('video'), cose = performance.getEntriesByType('resource');
+        const visto = await new Promise(dice => {
+            const occhio = new IntersectionObserver(voci => { occhio.disconnect(); dice(voci.map(v => v.intersectionRatio)); });
+            occhio.observe(palco);
+            setTimeout(() => dice('niente'), 3000);
+        });
+        return { visto, pagina: document.visibilityState, fermo: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            video: video && [video.currentTime, video.readyState, video.error?.message ?? ''], ora: Math.round(performance.now()), arrivate: cose.length,
+            chieste: cose.filter(c => c.name.includes('store_trailers')).map(c => [c.name.split('?')[0].split('/').at(-1), Math.round(c.startTime), Math.round(c.duration), c.responseStatus]).slice(0, 20) };
+    }"""))
+
+
+def primi_avvii(p, volte):
+    """La prima volta la cartella è vuota: nomi, copertine e trailer arrivano mentre la pagina si disegna. Il trailer deve partire lo stesso.
+
+    Si lancia da GitHub scrivendo «avvii 15» al posto dei programmi da provare."""
+    print(f"\n== Il primo avvio, {volte} volte")
+    base = CASA / "gc-primo"
+    subprocess.run([sys.executable, str(QUI / "steam_finto.py"), str(base / "steam")], check=True)
+    for volta in range(1, volte + 1):
+        gc = Programma(p, base / f"dati-{volta}", base / "steam")
+        bene, come = trailer(gc.pagina, 25)
+        if not bene:
+            foto(f"30-primo-avvio-{volta}")
+            for alto in (900, 0):
+                gc.pagina.evaluate("y => { document.getElementById('pagina').scrollTop = y; }", alto)
+                time.sleep(1)
+            come["e dopo aver fatto scorrere la pagina"] = trailer(gc.pagina, 12)[0]
+        segna(f"primo avvio {volta}, parte il trailer", bene, come)
+        gc.scelte(chiudendo="normale")
+        gc.chiudi()
+
+
 def da_quella_di_prima(p):
     """Chi ha già la versione uscita prima, aperta in background, apre l'installatore nuovo. Il flusso di GitHub la mette nella cartella «prima»."""
     di_prima = next((QUI.parent / "prima").glob("*.exe"), None)
@@ -529,8 +567,7 @@ def con_i_giochi(p):
     segna("si apre", gc.h and g, f"{gc.avvio:.1f} secondi")
     segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() >= 8, 30), g.locator(".fila .copertina").count())
     segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 8, 30))
-    segna("parte il trailer", aspetta(lambda: g.evaluate("(() => { const v = document.querySelector('.palco video'); return v && v.currentTime > 7 && v.videoWidth; })()"), 40),
-          g.evaluate("(() => { const v = document.querySelector('.palco video'); return v ? `${v.videoWidth}x${v.videoHeight}, secondo ${v.currentTime.toFixed(1)}` : 'niente video'; })()"))
+    segna("parte il trailer", *trailer(g, 40))
     time.sleep(1)
     foto("1-inizio")
 
@@ -1063,7 +1100,7 @@ with sync_playwright() as p:
         subprocess.run(["taskkill", "/IM", f"{INSTALLATORE.stem}*", "/F"], capture_output=True)
         Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
     quali = os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0"
-    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q: programmi(p, *q.split())) for q in quali.split(",")),
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q.split(): primi_avvii(p, int(q[1])) if q[0] == "avvii" else programmi(p, *q)) for q in quali.split(",")),
                                  ("installatore", lambda: aggiorna_e_togli(p)), ("prima", lambda: da_quella_di_prima(p))) if solo in ("", n)]:
         try:
             if gc := prova():
