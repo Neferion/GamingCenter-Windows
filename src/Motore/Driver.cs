@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.Motore;
 
@@ -29,7 +30,7 @@ public sealed record StatoDriver(string Marca, string Scheda, string Installato)
     public string? App { get; init; }
 
     /// <summary>Perché non si sa qual è l'ultimo.</summary>
-    public string? Guaio { get; init; }
+    public Detto? Guaio { get; init; }
 }
 
 /// <summary>
@@ -50,11 +51,12 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
     /// <summary>Dopo un tentativo andato male, quanto si aspetta prima di riprovare.</summary>
     public TimeSpan Pazienza { get; init; } = TimeSpan.FromMinutes(5);
 
-    private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
+    // Le date NVIDIA le manda in italiano, perché la domanda qui sotto è in italiano: vale anche quando la finestra è in inglese
+    private static readonly CultureInfo ComeNvidia = CultureInfo.GetCultureInfo("it-IT");
 
     private readonly SemaphoreSlim unoAllaVolta = new(1, 1);
     private Saputo saputo = Dati.Leggi<Saputo>(Path.Combine(cartella, "driver.json")) ?? new Saputo("");
-    private string? guaio;
+    private Detto? guaio;
     private string visto = "";
     private long tentato;
 
@@ -94,13 +96,20 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
                 Sicuro = sicuro,
                 Novita = qui.Novita is not null,
                 App = qui.App,
-                Guaio = qui.Ultimo is not null ? null : guaio ?? (qui.Chiesto == default ? null : $"{Chi(pc)} non ha questa scheda nel suo elenco."),
+                Guaio = qui.Ultimo is not null ? null : guaio ?? (qui.Chiesto == default ? null : Dico($"{Chi(pc)} non ha questa scheda nel suo elenco.")),
             };
         }
     }
 
     /// <summary>Dove si prende il driver.</summary>
-    public string Pagina => (saputo.Scheda == sistema.Pc.SchedaVideo ? saputo.Pagina : null) ?? (sistema.Pc.Marca == "amd" ? DriverAmd : DriverNvidia);
+    public string Pagina
+    {
+        get
+        {
+            var pagina = (saputo.Scheda == sistema.Pc.SchedaVideo ? saputo.Pagina : null) ?? (sistema.Pc.Marca == "amd" ? DriverAmd : DriverNvidia);
+            return InInglese ? pagina.Replace("nvidia.com/it-it/", "nvidia.com/en-us/", StringComparison.Ordinal) : pagina;
+        }
+    }
 
     public string? Novita => saputo.Scheda == sistema.Pc.SchedaVideo ? saputo.Novita : null;
 
@@ -130,7 +139,7 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or XmlException or InvalidOperationException or FormatException && !stop.IsCancellationRequested)
         {
             diario.Scrivi("driver", e);
-            guaio = $"{Chi(pc)} non mi dice qual è l'ultimo driver.";
+            guaio = Dico($"{Chi(pc)} non risponde, quindi non so qual è l'ultimo.");
         }
         finally
         {
@@ -181,7 +190,7 @@ public sealed partial class Driver(HttpClient rete, ISistema sistema, Diario dia
         {
             Chiave = chiave,
             Ultimo = Dice(ultimo, "Version"),
-            Quando = DateTime.TryParseExact(Dice(ultimo, "ReleaseDateTime"), "yyyy MMMM d", Italiano, DateTimeStyles.None, out var giorno) ? Mezzogiorno(giorno) : 0,
+            Quando = DateTime.TryParseExact(Dice(ultimo, "ReleaseDateTime"), "yyyy MMMM d", ComeNvidia, DateTimeStyles.None, out var giorno) ? Mezzogiorno(giorno) : 0,
             Pagina = Dice(ultimo, "DetailsURL") is { Length: > 0 } pagina && pagina.StartsWith("https://www.nvidia.com/", StringComparison.Ordinal) ? pagina : DriverNvidia,
             App = app,
         };

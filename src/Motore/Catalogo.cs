@@ -16,6 +16,9 @@ public sealed record Programma
     /// <summary>L'identificativo su winget. Senza, il programma si prende dal suo sito o dal Microsoft Store.</summary>
     public string? Winget { get; init; }
 
+    /// <summary>I pacchetti delle altre regioni, con i loro Paesi, quando chi lo fa ne ha uno per regione.</summary>
+    public Dictionary<string, string>? Regioni { get; init; }
+
     /// <summary>Il numero sul Microsoft Store, per quello che winget non può installare.</summary>
     public string? Negozio { get; init; }
 
@@ -59,6 +62,10 @@ public sealed record Programma
 
     /// <summary>Si mostra solo a chi ha una scheda video di questa marca: nvidia, amd o intel.</summary>
     public string? Scheda { get; init; }
+
+    /// <summary>Lo stesso programma, con il pacchetto della regione di chi lo usa.</summary>
+    internal Programma Di(string paese) =>
+        Regioni?.FirstOrDefault(r => r.Value.Split(' ').Contains(paese)).Key is { } suo ? this with { Winget = suo } : this;
 }
 
 /// <summary>Un gruppo di programmi. Con Driver, prima di loro c'è il driver della scheda video di questo PC.</summary>
@@ -82,14 +89,18 @@ public sealed class Catalogo
 
     public Programma? Trova(string id) => programmi.GetValueOrDefault(id);
 
-    public static Catalogo Carica()
+    public static Catalogo Carica(string? paese = null)
     {
         using var flusso = typeof(Catalogo).Assembly.GetManifestResourceStream("catalogo.json")!;
-        return Leggi(flusso);
+        return Leggi(flusso, paese);
     }
 
-    public static Catalogo Leggi(Stream flusso) =>
-        new(JsonSerializer.Deserialize<Contenuto>(flusso, Dati.Json)!.Sezioni);
+    public static Catalogo Leggi(Stream flusso, string? paese = null)
+    {
+        paese ??= Lingua.Paese;
+        var scritte = JsonSerializer.Deserialize<Contenuto>(flusso, Dati.Json)!.Sezioni;
+        return new([.. scritte.Select(s => s with { Gruppi = [.. s.Gruppi.Select(g => g with { Programmi = [.. g.Programmi.Select(p => p.Di(paese))] })] })]);
+    }
 
     /// <summary>
     /// Da "fortnite" a Epic Games e GeForce NOW. Conta prima il nome, poi le parole chiave, poi la descrizione.
@@ -101,6 +112,7 @@ public sealed class Catalogo
         {
             return [];
         }
+        // Si trova anche con le parole dell'altra lingua: chi ha la finestra in inglese può cercare in italiano, e il contrario
         return [.. Tutti
             .Select(p => (Programma: p, Punti: parole.Select(parola => Punti(p, parola)).DefaultIfEmpty(0).Min()))
             .Where(x => x.Punti > 0)
@@ -156,7 +168,7 @@ public sealed class Catalogo
             : cerca.Contains($" {parola} ", StringComparison.Ordinal) ? 4
             : nome.Contains($" {parola}", StringComparison.Ordinal) ? 3
             : cerca.Contains($" {parola}", StringComparison.Ordinal) ? 2
-            : parola.Length > 3 && $" {Semplice(p.Testo)}".Contains($" {parola}", StringComparison.Ordinal) ? 1 : 0;
+            : parola.Length > 3 && $" {Semplice(p.Testo)} {Semplice(Lingua.Dico(p.Testo).Inglese)}".Contains($" {parola}", StringComparison.Ordinal) ? 1 : 0;
     }
 
     private sealed record Contenuto(Sezione[] Sezioni);

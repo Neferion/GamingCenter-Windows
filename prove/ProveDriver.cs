@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using GamingCenter.Motore;
 
@@ -124,7 +125,8 @@ public sealed class ProveDriver : IDisposable
         windows.Pc = Con("NVIDIA GeForce RTX 9999", "700.10");
         var driver = Nuovo();
         await driver.Controlla();
-        Assert.Equal((null, "NVIDIA non ha questa scheda nel suo elenco."), (driver.Stato!.Ultimo, driver.Stato.Guaio));
+        Assert.Null(driver.Stato!.Ultimo);
+        Assert.Equal("NVIDIA non ha questa scheda nel suo elenco.", driver.Stato.Guaio?.Italiano);
     }
 
     [Fact]
@@ -134,7 +136,8 @@ public sealed class ProveDriver : IDisposable
         var driver = Nuovo();
         rete.Staccata = true;
         await driver.Controlla();
-        Assert.Equal((null, "NVIDIA non mi dice qual è l'ultimo driver."), (driver.Stato!.Ultimo, driver.Stato.Guaio));
+        Assert.Null(driver.Stato!.Ultimo);
+        Assert.Equal("NVIDIA non risponde, quindi non so qual è l'ultimo.", driver.Stato.Guaio?.Italiano);
         // Tornando alla finestra si riprova, ma non a ogni clic
         rete.Staccata = false;
         await driver.Riguarda();
@@ -190,10 +193,10 @@ public sealed class ProveDriver : IDisposable
 /// <summary>Una rete con poche pagine, trovate da come comincia l'indirizzo.</summary>
 internal sealed class Pagine : HttpMessageHandler
 {
-    private readonly Dictionary<string, string> pagine = [];
+    private readonly ConcurrentDictionary<string, string> pagine = [];
 
     public string this[string inizio] { set => pagine[inizio] = value; }
-    public List<string> Chieste { get; } = [];
+    public ConcurrentQueue<string> Chieste { get; } = [];
     public bool Staccata { get; set; }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage domanda, CancellationToken stop)
@@ -203,7 +206,7 @@ internal sealed class Pagine : HttpMessageHandler
             throw new HttpRequestException("Rete staccata");
         }
         var indirizzo = domanda.RequestUri!.AbsoluteUri;
-        Chieste.Add(indirizzo);
+        Chieste.Enqueue(indirizzo);
         var trovata = pagine.Where(p => indirizzo.StartsWith(p.Key, StringComparison.Ordinal)).Select(p => p.Value).FirstOrDefault();
         return Task.FromResult(trovata is null ? new HttpResponseMessage(HttpStatusCode.NotFound) : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(trovata) });
     }

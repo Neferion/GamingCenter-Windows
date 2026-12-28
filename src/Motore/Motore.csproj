@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="catalogo.json" LogicalName="catalogo.json" />
+    <EmbeddedResource Include="inglese.json" LogicalName="inglese.json" />
   </ItemGroup>
 </Project>

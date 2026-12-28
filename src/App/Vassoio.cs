@@ -1,4 +1,5 @@
 using GamingCenter.Motore;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.App;
 
@@ -52,9 +53,14 @@ internal sealed class Vassoio : IDisposable
     /// <summary>Passandoci sopra si legge a che punto è l'installazione.</summary>
     public void Racconta(Lavoro lavoro)
     {
-        var come = lavoro.Cosa switch { Cosa.Installa => "installo", Cosa.Aggiorna => "aggiorno", _ => "disinstallo" };
+        var cosa = lavoro.Cosa switch
+        {
+            Cosa.Installa => Dico($"installo {lavoro.Nome}"),
+            Cosa.Aggiorna => Dico($"aggiorno {lavoro.Nome}"),
+            _ => Dico($"disinstallo {lavoro.Nome}"),
+        };
         var quanto = lavoro is { Fase: Fase.Scarico, Tutti: > 0 } ? $", {100 * lavoro.Fatti / lavoro.Tutti}%" : "";
-        var testo = lavoro.InCorso ? $"{Nome}: {come} {lavoro.Nome}{quanto}" : Nome;
+        var testo = lavoro.InCorso ? $"{Nome}: {cosa}{quanto}" : Nome;
         if (icona.Text != testo)
         {
             icona.Text = Corto(testo, 127);
@@ -75,24 +81,24 @@ internal sealed class Vassoio : IDisposable
             vecchia.Dispose();
         }
         menu.Items.Clear();
-        Voce("Apri Gaming Center", () => apri("")).Font = new Font(menu.Font, FontStyle.Bold);
+        Voce(Dico("Apri Gaming Center"), () => apri("")).Font = new Font(menu.Font, FontStyle.Bold);
         var giochi = centro.Giochi.Recenti.Take(Giochi).ToList();
         if (giochi.Count > 0)
         {
             menu.Items.Add(new ToolStripSeparator());
             foreach (var gioco in giochi)
             {
-                Voce(gioco.Acceso ? $"{gioco.Nome} è aperto" : $"Gioca a {gioco.Nome}", () => Gioca(gioco)).Enabled = !gioco.Acceso;
+                Voce(gioco.Acceso ? Dico($"{gioco.Nome} è aperto") : Dico($"Gioca a {gioco.Nome}"), () => Gioca(gioco)).Enabled = !gioco.Acceso;
             }
         }
         var nuovi = centro.Programmi.Elenco().Count(p => p.Presenza == Presenza.DaAggiornare);
         if (nuovi > 0)
         {
             menu.Items.Add(new ToolStripSeparator());
-            Voce(nuovi == 1 ? "C'è un aggiornamento" : $"Ci sono {nuovi} aggiornamenti", () => apri("aggiornamenti"));
+            Voce(nuovi == 1 ? Dico("C'è un aggiornamento") : Dico($"Ci sono {nuovi} aggiornamenti"), () => apri("aggiornamenti"));
         }
         menu.Items.Add(new ToolStripSeparator());
-        Voce("Chiudi tutto", spegni);
+        Voce(Dico("Chiudi tutto"), spegni);
     }
 
     private ToolStripMenuItem Voce(string testo, Action fai)
@@ -111,7 +117,7 @@ internal sealed class Vassoio : IDisposable
         }
         catch (Problema p)
         {
-            Fumetto(new Avviso($"{gioco.Nome} non parte", p.Message, ""), () => apri(""));
+            Fumetto(new Avviso(Dico($"{gioco.Nome} non parte"), p.Testo, ""), () => apri(""));
         }
     }
 

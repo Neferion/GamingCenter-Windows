@@ -1,6 +1,7 @@
 using GamingCenter.Motore;
 using Microsoft.Management.Deployment;
 using Windows.Foundation;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.App;
 
@@ -59,12 +60,12 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
                 {
                     diario.Scrivi("winget", $"{numero}: prima serve {prima.Id}");
                     var suoi = new Subito<Passo>(p => passi.Report(p with { Prima = prima.Name }));
-                    riavvio |= Bene(prima.Id, await Fai(gestore, prima, false, Scelte(), suoi, stop), $"Gli serve {prima.Name}, che non si è installato. ", stop);
+                    riavvio |= Bene(prima.Id, await Fai(gestore, prima, false, Scelte(), suoi, stop), Dico($"Gli serve {prima.Name}, che non si è installato. "), stop);
                 }
                 scelte.SkipDependencies = true;
                 esito = await Fai(gestore, pacchetto, aggiorna, scelte, passi, stop);
             }
-            return Bene(numero, esito, "", stop) || riavvio;
+            return Bene(numero, esito, Detto.Nome(""), stop) || riavvio;
         });
 
     public async Task<bool> Togli(string numero, IProgress<Passo> passi, CancellationToken stop) =>
@@ -81,7 +82,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
             var codice = esito.ExtendedErrorCode?.HResult ?? 0;
             diario.Scrivi("winget", $"{numero}: {esito.Status}, 0x{codice:X8}, disinstallatore {esito.UninstallerErrorCode}");
             throw new Problema(esito.UninstallerErrorCode != 0
-                ? $"Il programma non si è lasciato togliere: errore {esito.UninstallerErrorCode}. Riprova dalle Impostazioni di Windows, in App installate."
+                ? Dico($"La disinstallazione si è fermata con l'errore {esito.UninstallerErrorCode}. Riprova dalle Impostazioni di Windows, in App installate.")
                 : Perche(esito.Status.ToString(), codice, 0));
         });
 
@@ -98,7 +99,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         }), stop);
 
     /// <summary>Vero se per finire va riavviato il PC. Se è andata male dice perché.</summary>
-    private bool Bene(string numero, InstallResult esito, string premessa, CancellationToken stop)
+    private bool Bene(string numero, InstallResult esito, Detto premessa, CancellationToken stop)
     {
         if (esito.Status == InstallResultStatus.Ok)
         {
@@ -178,7 +179,7 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
     }
 
     private async Task<CatalogPackage> Uno(PackageManager gestore, string numero, CancellationToken stop) =>
-        (await Cerca(gestore, [numero], stop)).FirstOrDefault() ?? throw new Problema("Winget non trova più questo programma. Prendilo dal suo sito.");
+        (await Cerca(gestore, [numero], stop)).FirstOrDefault() ?? throw new Problema("Winget non trova più questo programma. Scaricalo dal suo sito.");
 
     private async Task<List<CatalogPackage>> Cerca(PackageManager gestore, IReadOnlyCollection<string> numeri, CancellationToken stop)
     {
@@ -230,8 +231,8 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
         {
             gestore = null;
             throw new Problema((uint)e.HResult is 0x8A15003A
-                ? "Le regole di chi gestisce questo PC non permettono di usare winget."
-                : $"Winget si è fermato con l'errore 0x{e.HResult:X8}. Riprova. Se succede ancora, i dettagli sono nel diario: lo apri da Impostazioni.", e);
+                ? Dico("Le regole di chi gestisce questo PC non permettono di usare winget.")
+                : Dico($"Winget si è fermato con l'errore 0x{e.HResult:X8}. Riprova. Se succede ancora, i dettagli sono nel diario: lo apri dalle Impostazioni."), e);
         }
         finally
         {
@@ -241,26 +242,26 @@ internal sealed class PacchettiWinget(Diario diario) : IWinget
 
     private static string? Versione(string testo) => testo is "" or "Unknown" ? null : testo;
 
-    private static string Perche(string stato, int codice, uint installatore) => (uint)codice switch
+    private static Detto Perche(string stato, int codice, uint installatore) => (uint)codice switch
     {
-        0x8A150008 or 0x8A150086 or 0x80072EE7 or 0x80072EFD or 0x8A150107 => "Il download non è riuscito. Controlla la connessione e riprova.",
-        0x80190194 or 0x8A15002E => "Chi lo fa ha spostato il file, e il catalogo di winget non lo sa ancora. Prendilo dal suo sito.",
-        0x8A150011 => "Il file scaricato non è quello che winget si aspettava, quindi non l'ho installato. Riprova fra qualche ora, o prendilo dal suo sito.",
-        0x8A15002D => "Windows ha giudicato il file poco sicuro, quindi non l'ho installato.",
-        0x8A15002B or 0x8A15004F => "È già all'ultima versione.",
-        0x8A15008E => "La versione nuova si installa in un altro modo: disinstalla quella che hai e poi installala da qui.",
-        0x8A150010 or 0x8A150113 => "Non c'è una versione adatta a questo PC.",
-        0x8A150101 or 0x8A150103 or 0x8A150111 => "Il programma è aperto. Chiudilo, anche vicino all'orologio, e riprova.",
-        0x8A150102 or 0x80070652 => "Windows sta già installando qualcos'altro. Aspetta che finisca e riprova.",
-        0x8A150105 or 0x80070070 => "Non c'è abbastanza spazio sul disco.",
-        SenzaQuelloChePrimaServe => "Non sono riuscito a installare quello che gli serve per funzionare. Riavvia il PC e riprova, oppure prendilo dal suo sito.",
-        0x8A15010A => "Prima va riavviato il PC.",
-        0x8A15010B => "Il PC si sta riavviando per finire l'installazione.",
-        0x8A15010C or 0x800704C7 => "L'installazione è stata annullata.",
-        0x8A15010D or 0x8A150061 => "È già installato.",
-        0x8A15010E => "Ne hai già una versione più nuova.",
-        0x8A15003A or 0x8A15010F => "Le regole di chi gestisce questo PC non permettono di installarlo.",
-        _ when installatore != 0 => $"Il suo programma di installazione si è fermato con l'errore {installatore}. Riavvia il PC e riprova, oppure prendilo dal suo sito.",
-        _ => $"Winget si è fermato ({stato}, 0x{codice:X8}). Riprova, oppure prendilo dal suo sito.",
+        0x8A150008 or 0x8A150086 or 0x80072EE7 or 0x80072EFD or 0x8A150107 => Dico("Il download non è riuscito. Controlla la connessione e riprova."),
+        0x80190194 or 0x8A15002E => Dico("Chi pubblica il programma ha spostato il file, e il catalogo di winget non lo sa ancora. Scaricalo dal suo sito."),
+        0x8A150011 => Dico("Il file scaricato non è quello che winget si aspettava, quindi non l'ho installato. Riprova fra qualche ora, o scaricalo dal suo sito."),
+        0x8A15002D => Dico("Windows ha giudicato il file poco sicuro, quindi non l'ho installato."),
+        0x8A15002B or 0x8A15004F => Dico("È già all'ultima versione."),
+        0x8A15008E => Dico("La versione nuova si installa in un altro modo: disinstalla quella che hai e poi installala da qui."),
+        0x8A150010 or 0x8A150113 => Dico("Non c'è una versione adatta a questo PC."),
+        0x8A150101 or 0x8A150103 or 0x8A150111 => Dico("Il programma è aperto. Chiudilo, anche dalla sua icona vicino all'orologio, e riprova."),
+        0x8A150102 or 0x80070652 => Dico("Windows sta già installando qualcos'altro. Aspetta che finisca e riprova."),
+        0x8A150105 or 0x80070070 => Dico("Non c'è abbastanza spazio sul disco."),
+        SenzaQuelloChePrimaServe => Dico("Non sono riuscito a installare quello che gli serve per funzionare. Riavvia il PC e riprova, oppure scaricalo dal suo sito."),
+        0x8A15010A => Dico("Prima bisogna riavviare il PC."),
+        0x8A15010B => Dico("Il PC si sta riavviando per finire l'installazione."),
+        0x8A15010C or 0x800704C7 => Dico("L'installazione è stata annullata."),
+        0x8A15010D or 0x8A150061 => Dico("È già installato."),
+        0x8A15010E => Dico("Ne hai già una versione più nuova."),
+        0x8A15003A or 0x8A15010F => Dico("Le regole di chi gestisce questo PC non permettono di installarlo."),
+        _ when installatore != 0 => Dico($"Il suo programma di installazione si è fermato con l'errore {installatore}. Riavvia il PC e riprova, oppure scaricalo dal suo sito."),
+        _ => Dico($"Winget si è fermato ({stato}, 0x{codice:X8}). Riprova, oppure scarica il programma dal suo sito."),
     };
 }

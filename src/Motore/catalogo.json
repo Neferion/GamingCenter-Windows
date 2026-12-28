@@ -3,30 +3,30 @@
     {
       "id": "negozi",
       "titolo": "Negozi e launcher",
-      "testo": "Installa quelli dove hai i giochi. Poi li apri da qui.",
+      "testo": "Installa quelli in cui hai i giochi, poi li apri da qui.",
       "gruppi": [
         {
           "titolo": "Dove hai comprato i giochi",
           "programmi": [
-            { "id": "steam", "nome": "Steam", "testo": "Il negozio più grande. I tuoi giochi di Steam li trovi già nel Gaming Center.", "winget": "Valve.Steam", "perdi": "Si porta via anche i giochi installati nella sua cartella, e i salvataggi che non sono nel cloud di Steam.", "avvio": ["Steam"], "cerca": "valve counter strike dota", "sito": "https://store.steampowered.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.valvesoftware.Steam.png" },
-            { "id": "epic", "nome": "Epic Games", "testo": "Fortnite, Rocket League, e ogni settimana un gioco in regalo.", "winget": "EpicGames.EpicGamesLauncher", "avvio": ["Epic Games Launcher"], "cerca": "fortnite rocket league fall guys epic launcher gratis", "sito": "https://store.epicgames.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.epicgames.launcher.png" },
-            { "id": "gog", "nome": "GOG Galaxy", "testo": "Giochi senza protezioni, anche i classici di una volta.", "winget": "GOG.Galaxy", "avvio": ["GOG GALAXY"], "cerca": "gog witcher cyberpunk drm classici", "sito": "https://www.gog.com", "logo": "https://store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-180x180.png" },
+            { "id": "steam", "nome": "Steam", "testo": "Il negozio più grande. I tuoi giochi di Steam li trovi già nel Gaming Center.", "winget": "Valve.Steam", "perdi": "Con lui spariscono anche i giochi installati nella sua cartella e i salvataggi che non sono nel cloud di Steam.", "avvio": ["Steam"], "cerca": "valve counter strike dota", "sito": "https://store.steampowered.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.valvesoftware.Steam.png" },
+            { "id": "epic", "nome": "Epic Games", "testo": "Fortnite, Rocket League e ogni settimana un gioco in regalo.", "winget": "EpicGames.EpicGamesLauncher", "avvio": ["Epic Games Launcher"], "cerca": "fortnite rocket league fall guys epic launcher gratis free", "sito": "https://store.epicgames.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.epicgames.launcher.png" },
+            { "id": "gog", "nome": "GOG Galaxy", "testo": "Giochi senza DRM, compresi i classici di una volta.", "winget": "GOG.Galaxy", "avvio": ["GOG GALAXY"], "cerca": "gog witcher cyberpunk drm classici classics", "sito": "https://www.gog.com", "logo": "https://store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-180x180.png" },
             { "id": "battlenet", "nome": "Battle.net", "testo": "World of Warcraft, Diablo, Overwatch, Hearthstone.", "winget": "Blizzard.BattleNet", "cartella": "%ProgramFiles(x86)%\\Battle.net", "avvio": ["Battle.net"], "cerca": "blizzard wow world of warcraft diablo overwatch starcraft hearthstone", "sito": "https://www.battle.net" },
             { "id": "ea", "nome": "EA app", "testo": "The Sims, Mass Effect, EA SPORTS FC, It Takes Two.", "winget": "ElectronicArts.EADesktop", "daSolo": true, "avvio": ["EA", "EA app"], "cerca": "origin electronic arts sims mass effect dragon age need for speed battlefield it takes two fifa", "sito": "https://www.ea.com/ea-app" },
             { "id": "ubisoft", "nome": "Ubisoft Connect", "testo": "Assassin's Creed, Far Cry, Anno, Rainbow Six.", "winget": "Ubisoft.Connect", "avvio": ["Ubisoft Connect"], "cerca": "uplay assassin creed far cry anno the division rainbow six siege", "sito": "https://www.ubisoft.com" },
             { "id": "rockstar", "nome": "Rockstar Games Launcher", "testo": "GTA e Red Dead Redemption.", "winget": "RockstarGames.Launcher", "avvio": ["Rockstar Games Launcher"], "cerca": "gta grand theft auto red dead redemption rdr2", "sito": "https://www.rockstargames.com", "logo": "https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png" },
             { "id": "xbox", "nome": "Xbox", "testo": "Game Pass e i giochi del Microsoft Store. Di solito Windows ce l'ha già.", "negozio": "9MV0B5HZVK9Z", "avvio": ["Xbox"], "cerca": "game pass microsoft store halo forza minecraft", "sito": "https://www.xbox.com", "logo": "https://cms-assets.xboxservices.com/assets/73/60/73601350-03f6-4fe5-a213-bce56aefff33.png" },
-            { "id": "itch", "nome": "itch", "testo": "Giochi indipendenti, tanti gratuiti.", "winget": "ItchIo.Itch", "avvio": ["itch"], "cerca": "indie indipendenti gratis", "sito": "https://itch.io", "logo": "https://static.itch.io/images/app-icon.png" },
+            { "id": "itch", "nome": "itch", "testo": "Giochi indipendenti, molti gratuiti.", "winget": "ItchIo.Itch", "avvio": ["itch"], "cerca": "indie indipendenti gratis free", "sito": "https://itch.io", "logo": "https://static.itch.io/images/app-icon.png" },
             { "id": "heroic", "nome": "Heroic", "testo": "Epic, GOG e Amazon in un programma solo, leggero e senza pubblicità.", "winget": "HeroicGamesLauncher.HeroicGamesLauncher", "avvio": ["Heroic", "Heroic Games Launcher"], "cerca": "epic gog amazon prime gaming open source", "sito": "https://heroicgameslauncher.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.heroicgameslauncher.hgl.png" }
           ]
         },
         {
           "titolo": "Giochi con un launcher tutto loro",
           "programmi": [
-            { "id": "lol", "nome": "League of Legends", "testo": "Con il Riot Client, dal server dell'Europa occidentale.", "winget": "RiotGames.LeagueOfLegends.EUW", "daSolo": true, "avvio": ["League of Legends"], "cerca": "riot games teamfight tactics tft arcane", "sito": "https://www.leagueoflegends.com", "logo": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/content_organization_live/fe7ae6c859e8c5a66324d6eea597f23bdc1f354a-104x104.png" },
-            { "id": "valorant", "nome": "VALORANT", "testo": "Con il Riot Client. Chiede Secure Boot e TPM accesi.", "winget": "RiotGames.Valorant.EU", "daSolo": true, "avvio": ["VALORANT"], "cerca": "riot games vanguard sparatutto", "sito": "https://playvalorant.com", "logo": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/cbf4460132cdfeb2a97fad5f9dd25ba0bc058f76-128x128.png" },
+            { "id": "lol", "nome": "League of Legends", "testo": "Con il Riot Client, dal server della tua regione.", "winget": "RiotGames.LeagueOfLegends.EUW", "regioni": { "RiotGames.LeagueOfLegends.NA": "US CA", "RiotGames.LeagueOfLegends.EUNE": "PL CZ SK HU RO BG GR HR RS SI BA ME MK AL EE LV LT MD SE NO DK FI IS", "RiotGames.LeagueOfLegends.BR": "BR", "RiotGames.LeagueOfLegends.LA1": "MX GT HN SV NI CR PA CU DO CO VE EC PE", "RiotGames.LeagueOfLegends.LA2": "AR CL UY PY BO", "RiotGames.LeagueOfLegends.OC1": "AU NZ", "RiotGames.LeagueOfLegends.JP": "JP", "RiotGames.LeagueOfLegends.KR": "KR", "RiotGames.LeagueOfLegends.TR": "TR", "RiotGames.LeagueOfLegends.RU": "RU", "RiotGames.LeagueOfLegends.SG2": "SG MY ID PH TH", "RiotGames.LeagueOfLegends.TW2": "TW HK MO", "RiotGames.LeagueOfLegends.VN2": "VN" }, "daSolo": true, "avvio": ["League of Legends"], "cerca": "riot games teamfight tactics tft arcane", "sito": "https://www.leagueoflegends.com", "logo": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/content_organization_live/fe7ae6c859e8c5a66324d6eea597f23bdc1f354a-104x104.png" },
+            { "id": "valorant", "nome": "VALORANT", "testo": "Con il Riot Client. Vuole Secure Boot e TPM attivi.", "winget": "RiotGames.Valorant.EU", "regioni": { "RiotGames.Valorant.NA": "US CA", "RiotGames.Valorant.BR": "BR", "RiotGames.Valorant.LATAM": "MX GT HN SV NI CR PA CU DO CO VE EC PE AR CL UY PY BO", "RiotGames.Valorant.KR": "KR", "RiotGames.Valorant.AP": "JP AU NZ SG MY ID PH TH TW HK MO VN IN" }, "daSolo": true, "avvio": ["VALORANT"], "cerca": "riot games vanguard sparatutto shooter fps", "sito": "https://playvalorant.com", "logo": "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/cbf4460132cdfeb2a97fad5f9dd25ba0bc058f76-128x128.png" },
             { "id": "minecraft", "nome": "Minecraft Launcher", "testo": "Quello ufficiale, per Java e Bedrock.", "winget": "Mojang.MinecraftLauncher", "avvio": ["Minecraft Launcher", "Minecraft"], "cerca": "mojang java bedrock dungeons", "sito": "https://www.minecraft.net", "logo": "https://www.minecraft.net/etc.clientlibs/minecraftnet/clientlibs/clientlib-site/resources/android-icon-192x192.png" },
-            { "id": "prism", "nome": "Prism Launcher", "testo": "Minecraft Java con mod e modpack, ognuno per conto suo.", "winget": "PrismLauncher.PrismLauncher", "avvio": ["Prism Launcher"], "cerca": "minecraft java forge fabric modpack curseforge modrinth", "sito": "https://prismlauncher.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.prismlauncher.PrismLauncher.png" },
+            { "id": "prism", "nome": "Prism Launcher", "testo": "Minecraft Java con mod e modpack, ognuno separato dagli altri.", "winget": "PrismLauncher.PrismLauncher", "avvio": ["Prism Launcher"], "cerca": "minecraft java forge fabric modpack curseforge modrinth", "sito": "https://prismlauncher.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.prismlauncher.PrismLauncher.png" },
             { "id": "roblox", "nome": "Roblox", "testo": "Si scarica dal suo sito.", "avvio": ["Roblox Player", "Roblox"], "cerca": "roblox", "sito": "https://www.roblox.com/download", "logo": "https://images.rbxcdn.com/905bd722ee0a6ceda3caacde54c0b081.png" }
           ]
         }
@@ -35,41 +35,41 @@
     {
       "id": "mod",
       "titolo": "Mod e addon",
-      "testo": "Quello che si aggiunge ai giochi. Se per l'account c'è un rischio, lo trovi scritto.",
+      "testo": "Quello che si aggiunge ai giochi. Se l'account corre un rischio, lo trovi scritto.",
       "gruppi": [
         {
           "titolo": "Final Fantasy XIV",
           "testo": "Square Enix vieta i programmi non suoi: può sospendere chi li usa.",
           "programmi": [
             { "id": "xivlauncher", "nome": "XIVLauncher", "testo": "Accesso rapido e plugin, con Dalamud. Non è ufficiale.", "winget": "goatcorp.XIVLauncher", "avvio": ["XIVLauncher"], "cerca": "final fantasy xiv ffxiv ff14 dalamud penumbra square enix", "sito": "https://goatcorp.github.io", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/dev.goats.xivlauncher.png" },
-            { "id": "act", "nome": "Advanced Combat Tracker", "testo": "ACT misura danni e cure. FFXIV Plugin, OverlayPlugin e Cactbot si prendono dal suo Get Plugins: la guida è nei tre puntini.", "avvio": ["Advanced Combat Tracker*"], "cerca": "act ffxiv ff14 dps meter misuratore danni overlayplugin overlay cactbot parser", "sito": "https://advancedcombattracker.com/download.php", "guida": "https://overlayplugin.github.io/docs/setup/", "logo": "https://advancedcombattracker.com/favicon.ico" },
-            { "id": "gshade", "nome": "GShade", "testo": "Filtri e colori per la grafica, con centinaia di preset pronti. Nasce da ReShade.", "avvio": ["GShade Control Panel"], "file": "%ProgramFiles%\\GShade\\GShade Control Panel.exe", "cerca": "ffxiv ff14 reshade shader preset filtri gpose foto grafica", "sito": "https://gshade.org/en/download", "logo": "https://gshade.org/user/themes/x-corporation/img/gsfavicon.png" },
-            { "id": "textools", "nome": "TexTools", "testo": "Le mod per l'aspetto di personaggi e oggetti. Si scarica dal suo sito.", "avvio": ["FFXIV TexTools", "TexTools"], "cerca": "final fantasy xiv ffxiv ff14 mod modpack ttmp", "sito": "https://github.com/TexTools/FFXIV_TexTools_UI/releases/latest" }
+            { "id": "act", "nome": "Advanced Combat Tracker", "testo": "Misura danni e cure. FFXIV Plugin, OverlayPlugin e Cactbot si aggiungono dal suo pulsante Get Plugins: la guida è nei tre puntini.", "avvio": ["Advanced Combat Tracker*"], "cerca": "act ffxiv ff14 dps meter misuratore danni overlayplugin overlay cactbot parser damage meter", "sito": "https://advancedcombattracker.com/download.php", "guida": "https://overlayplugin.github.io/docs/setup/", "logo": "https://advancedcombattracker.com/favicon.ico" },
+            { "id": "gshade", "nome": "GShade", "testo": "Filtri e colori per la grafica, con centinaia di preset pronti. Nasce da ReShade.", "avvio": ["GShade Control Panel"], "file": "%ProgramFiles%\\GShade\\GShade Control Panel.exe", "cerca": "ffxiv ff14 reshade shader preset filtri gpose foto grafica filters photo graphics", "sito": "https://gshade.org/en/download", "logo": "https://gshade.org/user/themes/x-corporation/img/gsfavicon.png" },
+            { "id": "textools", "nome": "TexTools", "testo": "Mod per l'aspetto di personaggi e oggetti. Si scarica dal suo sito.", "avvio": ["FFXIV TexTools", "TexTools"], "cerca": "final fantasy xiv ffxiv ff14 mod modpack ttmp", "sito": "https://github.com/TexTools/FFXIV_TexTools_UI/releases/latest" }
           ]
         },
         {
           "titolo": "World of Warcraft",
           "testo": "Gli addon qui sono ammessi: Blizzard ha regole apposta per chi li fa.",
           "programmi": [
-            { "id": "curseforge", "nome": "CurseForge", "testo": "Il catalogo di addon più grande, con il suo programma. Vale anche per Minecraft.", "winget": "Overwolf.CurseForge", "avvio": ["CurseForge"], "cerca": "wow world of warcraft addon addons mod modpack minecraft overwolf", "sito": "https://www.curseforge.com/download/app", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.overwolf.curseforge.png" },
-            { "id": "wowupcf", "nome": "WowUp con CurseForge", "testo": "Gli stessi addon, in un programma a codice aperto fatto solo per WoW.", "winget": "WowUp.CF", "avvio": ["WowUp-CF"], "cerca": "wow world of warcraft addon addons curseforge", "sito": "https://wowup.io", "logo": "https://wowup.io/assets/icons/apple-touch-icon.png" },
-            { "id": "wowup", "nome": "WowUp con Wago", "testo": "Lo stesso programma, ma con gli addon di Wago, TukUI e GitHub. Fa a meno di CurseForge.", "winget": "WowUp.Wowup", "avvio": ["WowUp"], "cerca": "wow world of warcraft addon addons wago elvui tukui", "sito": "https://wowup.io", "logo": "https://wowup.io/assets/icons/apple-touch-icon.png" }
+            { "id": "curseforge", "nome": "CurseForge", "testo": "Il catalogo di addon più grande, con il suo programma. Va bene anche per Minecraft.", "winget": "Overwolf.CurseForge", "avvio": ["CurseForge"], "cerca": "wow world of warcraft addon addons mod modpack minecraft overwolf", "sito": "https://www.curseforge.com/download/app", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.overwolf.curseforge.png" },
+            { "id": "wowupcf", "nome": "WowUp (CurseForge)", "testo": "Gli stessi addon, in un programma a codice aperto fatto solo per WoW.", "winget": "WowUp.CF", "avvio": ["WowUp-CF"], "cerca": "wow world of warcraft addon addons curseforge", "sito": "https://wowup.io", "logo": "https://wowup.io/assets/icons/apple-touch-icon.png" },
+            { "id": "wowup", "nome": "WowUp (Wago)", "testo": "Lo stesso programma, ma con gli addon di Wago, TukUI e GitHub. Fa a meno di CurseForge.", "winget": "WowUp.Wowup", "avvio": ["WowUp"], "cerca": "wow world of warcraft addon addons wago elvui tukui", "sito": "https://wowup.io", "logo": "https://wowup.io/assets/icons/apple-touch-icon.png" }
           ]
         },
         {
           "titolo": "Aion 2",
-          "testo": "Per i tuoi danni il gioco ha già il suo misuratore: Ctrl+X. Quelli qui vedono tutto il gruppo, ma NCSOFT non ne ha autorizzato nessuno e può bloccare l'account.",
+          "testo": "Per i tuoi danni il gioco ha già un misuratore: Ctrl+X. Questi vedono tutto il gruppo, ma NCSOFT non ne ha autorizzato nessuno e può bloccarti l'account.",
           "programmi": [
             { "id": "purple", "nome": "PURPLE", "testo": "Il launcher di NCSOFT, per chi non gioca da Steam.", "winget": "NCSoft.Purple", "avvio": ["PURPLE"], "cerca": "aion 2 ncsoft nc plaync lineage throne and liberty launcher", "sito": "https://purple.plaync.com/download", "logo": "https://assets.playnccdn.com/purple/resources/favicon/purple-192x192.ico" },
-            { "id": "npcap", "nome": "Npcap", "testo": "Fa leggere il traffico di rete ai misuratori di danni. Installalo prima di loro, e lascia le opzioni come sono.", "traccia": "%SystemRoot%\\System32\\Npcap\\wpcap.dll", "cerca": "aion 2 dps meter misuratore danni rete", "sito": "https://npcap.com/#download" },
-            { "id": "loxin", "nome": "LOXIN", "testo": "Danni e cure di tutto il gruppo, con la storia dei combattimenti. È in beta, e vuole Npcap.", "avvio": ["LOXIN"], "cerca": "aion 2 dps meter misuratore danni overlay", "sito": "https://loxin.gg/download/", "logo": "https://loxin.gg/icon.png" },
-            { "id": "a2tools", "nome": "A2Tools DPS Meter", "testo": "Fa lo stesso, ma è a codice aperto e firmato. Vuole Npcap, e si apre da amministratore.", "avvio": ["A2Tools DPS Meter"], "cerca": "aion 2 dps meter misuratore danni overlay obs", "sito": "https://a2tools.app", "logo": "https://raw.githubusercontent.com/taengu/A2Tools-DPS-Meter/main/src-tauri/icons/128x128.png" },
-            { "id": "aion2hub", "nome": "AION2 Hub", "testo": "Orari degli eventi, mappe, oggetti e build. Si apre nel browser, in inglese.", "pagina": "https://aion2hub.me/en", "cerca": "aion 2 mappa build database timer fratture boss", "sito": "https://aion2hub.me/en", "logo": "https://aion2hub.me/api/og/icon.png" }
+            { "id": "npcap", "nome": "Npcap", "testo": "Fa leggere il traffico di rete ai misuratori di danni. Installalo prima di loro e lascia le opzioni come sono.", "traccia": "%SystemRoot%\\System32\\Npcap\\wpcap.dll", "cerca": "aion 2 dps meter misuratore danni rete damage meter network", "sito": "https://npcap.com/#download" },
+            { "id": "loxin", "nome": "LOXIN", "testo": "Danni e cure di tutto il gruppo, con lo storico dei combattimenti. È in beta e ha bisogno di Npcap.", "avvio": ["LOXIN"], "cerca": "aion 2 dps meter misuratore danni overlay damage meter", "sito": "https://loxin.gg/download/", "logo": "https://loxin.gg/icon.png" },
+            { "id": "a2tools", "nome": "A2Tools DPS Meter", "testo": "Fa lo stesso, ma è a codice aperto e firmato. Ha bisogno di Npcap e si apre come amministratore.", "avvio": ["A2Tools DPS Meter"], "cerca": "aion 2 dps meter misuratore danni overlay obs damage meter", "sito": "https://a2tools.app", "logo": "https://raw.githubusercontent.com/taengu/A2Tools-DPS-Meter/main/src-tauri/icons/128x128.png" },
+            { "id": "aion2hub", "nome": "AION2 Hub", "testo": "Orari degli eventi, mappe, oggetti e build. Si apre nel browser, in inglese.", "pagina": "https://aion2hub.me/en", "cerca": "aion 2 mappa build database timer fratture boss maps timers rifts", "sito": "https://aion2hub.me/en", "logo": "https://aion2hub.me/api/og/icon.png" }
           ]
         },
         {
           "titolo": "Giochi in solitaria",
-          "testo": "Online le mod possono costare l'account: usale nei giochi da soli.",
+          "testo": "Online le mod possono costarti l'account: usale solo nei giochi in solitaria.",
           "programmi": [
             { "id": "vortex", "nome": "Vortex", "testo": "Le mod di Nexus Mods: le scarica, le mette in ordine e le toglie quando non le vuoi più.", "winget": "NexusMods.Vortex", "avvio": ["Vortex"], "cerca": "nexus mods nexusmods mod skyrim fallout witcher cyberpunk stardew baldurs gate", "sito": "https://www.nexusmods.com/about/vortex/", "logo": "https://raw.githubusercontent.com/Nexus-Mods/Vortex/master/assets/images/vortex.png" }
           ]
@@ -79,19 +79,19 @@
     {
       "id": "strumenti",
       "titolo": "Strumenti",
-      "testo": "Amici, dirette, scheda video, rete e periferiche.",
+      "testo": "Amici, dirette, scheda video, rete, periferiche e Windows.",
       "gruppi": [
         {
           "titolo": "Con gli amici",
           "programmi": [
-            { "id": "discord", "nome": "Discord", "testo": "Voce, chat e schermo condiviso.", "winget": "Discord.Discord", "daSolo": true, "avvio": ["Discord"], "cerca": "chat voce amici server", "sito": "https://discord.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.discordapp.Discord.png" },
-            { "id": "teamspeak", "nome": "TeamSpeak", "testo": "Voce con pochissimo ritardo, sui server del tuo gruppo.", "winget": "TeamSpeakSystems.TeamSpeakClient", "avvio": ["TeamSpeak 3 Client", "TeamSpeak*"], "cerca": "chat voce ts3", "sito": "https://www.teamspeak.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.teamspeak.TeamSpeak3.png" }
+            { "id": "discord", "nome": "Discord", "testo": "Voce, chat e schermo condiviso.", "winget": "Discord.Discord", "daSolo": true, "avvio": ["Discord"], "cerca": "chat voce amici server voice friends", "sito": "https://discord.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.discordapp.Discord.png" },
+            { "id": "teamspeak", "nome": "TeamSpeak", "testo": "Voce con pochissimo ritardo, sui server del tuo gruppo.", "winget": "TeamSpeakSystems.TeamSpeakClient", "avvio": ["TeamSpeak 3 Client", "TeamSpeak*"], "cerca": "chat voce ts3 voice friends", "sito": "https://www.teamspeak.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.teamspeak.TeamSpeak3.png" }
           ]
         },
         {
           "titolo": "Registrare e trasmettere",
           "programmi": [
-            { "id": "obs", "nome": "OBS Studio", "testo": "Dirette su Twitch e YouTube, e registrazioni.", "winget": "OBSProject.OBSStudio", "avvio": ["OBS Studio", "OBS Studio (64bit)"], "cerca": "streaming twitch youtube diretta registra", "sito": "https://obsproject.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.obsproject.Studio.png" }
+            { "id": "obs", "nome": "OBS Studio", "testo": "Dirette su Twitch e YouTube, e registrazioni.", "winget": "OBSProject.OBSStudio", "avvio": ["OBS Studio", "OBS Studio (64bit)"], "cerca": "streaming twitch youtube diretta registra live stream record recording", "sito": "https://obsproject.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.obsproject.Studio.png" }
           ]
         },
         {
@@ -100,37 +100,52 @@
           "programmi": [
             { "id": "nvidia", "nome": "NVIDIA App", "testo": "Driver, DLSS, impostazioni dei giochi e registrazione. Si scarica dal sito di NVIDIA.", "avvio": ["NVIDIA App"], "cerca": "driver geforce experience shadowplay dlss rtx", "sito": "https://www.nvidia.com/it-it/software/nvidia-app/", "scheda": "nvidia" },
             { "id": "amd", "nome": "AMD Software", "testo": "Driver, FSR e impostazioni dei giochi. Si scarica dal sito di AMD.", "avvio": ["AMD Software*"], "cerca": "driver radeon adrenalin fsr", "sito": "https://www.amd.com/it/support/download/drivers.html", "scheda": "amd" },
-            { "id": "intel", "nome": "Intel Driver e Supporto", "testo": "Trova e aggiorna i driver delle schede Intel.", "winget": "Intel.IntelDriverAndSupportAssistant", "avvio": ["Intel Driver & Support Assistant", "Intel*Driver*Support*"], "cerca": "driver arc intel", "sito": "https://www.intel.it/content/www/it/it/support/detect.html", "scheda": "intel" },
-            { "id": "afterburner", "nome": "MSI Afterburner", "testo": "Ventole, frequenze e contatore degli FPS, per schede di ogni marca.", "winget": "Guru3D.Afterburner", "avvio": ["MSI Afterburner"], "cerca": "overclock undervolt ventole gpu fps contatore overlay rivatuner rtss", "sito": "https://www.msi.com/Landing/afterburner/graphics-cards" },
-            { "id": "scskiller", "nome": "SCSKiller", "testo": "Compila gli shader prima di giocare, così il gioco non si ferma a farlo. Con l'anti-cheat lascia spento il registratore.", "winget": "BlueHeisenberg.SCSKiller", "avvio": ["SCSKiller"], "cerca": "shader compilazione stutter scatti unreal engine ue4 ue5 aion 2 scs killer fluidità", "sito": "https://scskiller.com", "logo": "https://raw.githubusercontent.com/BlueHeisenberg/SCSKiller/main/.github/assets/logo.png" },
-            { "id": "ddu", "nome": "Display Driver Uninstaller", "testo": "Toglie ogni traccia del driver video, quando un aggiornamento va storto.", "winget": "Wagnardsoft.DisplayDriverUninstaller", "avvio": ["Display Driver Uninstaller"], "cerca": "ddu driver pulizia nvidia amd", "sito": "https://www.wagnardsoft.com", "logo": "https://www.wagnardsoft.com/sites/default/files/untitled.ico" }
+            { "id": "intel", "nome": "Intel Driver & Support", "testo": "Trova e aggiorna i driver delle schede Intel.", "winget": "Intel.IntelDriverAndSupportAssistant", "avvio": ["Intel Driver & Support Assistant", "Intel*Driver*Support*"], "cerca": "driver arc intel", "sito": "https://www.intel.it/content/www/it/it/support/detect.html", "scheda": "intel" },
+            { "id": "afterburner", "nome": "MSI Afterburner", "testo": "Ventole, frequenze e contatore degli FPS, per schede di ogni marca.", "winget": "Guru3D.Afterburner", "avvio": ["MSI Afterburner"], "cerca": "overclock undervolt ventole gpu fps contatore overlay rivatuner rtss fans counter", "sito": "https://www.msi.com/Landing/afterburner/graphics-cards" },
+            { "id": "scskiller", "nome": "SCSKiller", "testo": "Compila gli shader prima di giocare, così il gioco non si ferma a farlo. Con l'anti-cheat lascia spento il registratore.", "winget": "BlueHeisenberg.SCSKiller", "avvio": ["SCSKiller"], "cerca": "shader compilazione stutter scatti unreal engine ue4 ue5 aion 2 scs killer fluidità stuttering smoothness compilation", "sito": "https://scskiller.com", "logo": "https://raw.githubusercontent.com/BlueHeisenberg/SCSKiller/main/.github/assets/logo.png" },
+            { "id": "ddu", "nome": "Display Driver Uninstaller", "testo": "Toglie ogni traccia del driver video quando un aggiornamento va storto.", "winget": "Wagnardsoft.DisplayDriverUninstaller", "avvio": ["Display Driver Uninstaller"], "cerca": "ddu driver pulizia nvidia amd clean remove cleanup", "sito": "https://www.wagnardsoft.com", "logo": "https://www.wagnardsoft.com/sites/default/files/untitled.ico" }
           ]
         },
         {
-          "titolo": "Controllare il PC",
+          "titolo": "DLSS, FSR e XeSS",
+          "testo": "Cambiano i file di DLSS, FSR e XeSS dentro i giochi. Fallo solo in quelli in solitaria: online un anti-cheat può bloccarti l'account.",
           "programmi": [
-            { "id": "hwinfo", "nome": "HWiNFO", "testo": "Temperature, consumi e frequenze di ogni pezzo.", "winget": "REALiX.HWiNFO", "avvio": ["HWiNFO® 64", "HWiNFO*64"], "cerca": "temperature sensori cpu gpu ram monitor", "sito": "https://www.hwinfo.com", "logo": "https://www.hwinfo.com/favicon.ico" },
-            { "id": "capframex", "nome": "CapFrameX", "testo": "Misura gli FPS e la fluidità di un gioco, con i grafici.", "winget": "CXWorld.CapFrameX", "avvio": ["CapFrameX"], "cerca": "benchmark fps frametime grafici", "sito": "https://www.capframex.com", "logo": "https://www.capframex.com/assets/icons/apple-touch-icon.png" }
+            { "id": "dlssswapper", "nome": "DLSS Swapper", "testo": "Scegli tu la versione di DLSS, FSR o XeSS di ogni gioco. Se qualcosa non va, rimetti l'originale.", "winget": "beeradmoore.dlss-swapper", "avvio": ["DLSS Swapper"], "cerca": "dlss fsr xess dll versione version upscaling frame generation nvidia rtx", "sito": "https://github.com/beeradmoore/dlss-swapper", "logo": "https://raw.githubusercontent.com/beeradmoore/dlss-swapper/main/docs/logo_250.png" },
+            { "id": "dlssupdater", "nome": "DLSS Updater", "testo": "Porta DLSS, FSR e XeSS all'ultima versione in tutti i giochi insieme, dopo averne fatto una copia.", "winget": "Recol.DLSSUpdater", "avvio": ["DLSS Updater"], "cerca": "dlss fsr xess dll aggiornare update upscaling frame generation nvidia rtx", "sito": "https://github.com/Recol/DLSS-Updater", "logo": "https://raw.githubusercontent.com/Recol/DLSS-Updater/main/dlss_updater/icons/dlss_updater.png" },
+            { "id": "dlss5swapper", "nome": "DLSS 5 Swapper", "testo": "Aggiunge DLSS 5 ai giochi che non ce l'hanno: serve una GeForce RTX 50. È la versione a codice aperto di SmarterGamers.", "avvio": ["SmarterGamers DLSS 5 Swapper*", "DLSS 5 Swapper*"], "cerca": "dlss 5 dlss5 neurale neural rendering optiscaler renodx frame generation nvidia rtx", "sito": "https://github.com/SmarterGamers/SmarterGamers-DLSS5-Swapper/releases/latest", "logo": "https://raw.githubusercontent.com/SmarterGamers/SmarterGamers-DLSS5-Swapper/main/src/renderer/icon.png" }
+          ]
+        },
+        {
+          "titolo": "Tenere d'occhio il PC",
+          "programmi": [
+            { "id": "hwinfo", "nome": "HWiNFO", "testo": "Temperature, consumi e frequenze di ogni componente.", "winget": "REALiX.HWiNFO", "avvio": ["HWiNFO® 64", "HWiNFO*64"], "cerca": "temperature sensori cpu gpu ram monitor temperatures sensors", "sito": "https://www.hwinfo.com", "logo": "https://www.hwinfo.com/favicon.ico" },
+            { "id": "capframex", "nome": "CapFrameX", "testo": "Misura gli FPS e la fluidità di un gioco, con i grafici.", "winget": "CXWorld.CapFrameX", "avvio": ["CapFrameX"], "cerca": "benchmark fps frametime grafici smoothness charts", "sito": "https://www.capframex.com", "logo": "https://www.capframex.com/assets/icons/apple-touch-icon.png" }
           ]
         },
         {
           "titolo": "VPN e rete",
-          "testo": "Una VPN protegge la connessione, ma di solito allunga la strada. Per il ping c'è ExitLag, che vuole la VPN spenta.",
+          "testo": "Una VPN protegge la connessione, ma di solito alza un po' il ping. Per abbassarlo c'è ExitLag, che vuole la VPN spenta.",
           "programmi": [
-            { "id": "protonvpn", "nome": "Proton VPN", "testo": "A codice aperto, con un piano gratuito senza limiti di traffico.", "winget": "Proton.ProtonVPN", "avvio": ["Proton VPN"], "cerca": "protonvpn vpn privacy rete", "sito": "https://protonvpn.com/it", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.protonvpn.www.png" },
-            { "id": "nordvpn", "nome": "NordVPN", "testo": "In abbonamento, con server in tutto il mondo.", "winget": "NordSecurity.NordVPN", "avvio": ["NordVPN"], "cerca": "nord vpn privacy rete", "sito": "https://nordvpn.com/it/", "logo": "https://nordvpn.com/apple-touch-icon-180x180.png" },
-            { "id": "bitdefendervpn", "nome": "Bitdefender VPN", "testo": "In abbonamento, di chi fa l'antivirus. Si scarica dal suo sito.", "avvio": ["Bitdefender VPN"], "cerca": "bitdefender vpn privacy rete", "sito": "https://www.bitdefender.com/it-it/consumer/vpn", "logo": "https://www.bitdefender.com/content/dam/bitdefender/favicon/apple-icon-144x144.png" },
-            { "id": "exitlag", "nome": "ExitLag", "testo": "Cerca la strada più corta fino ai server del gioco, per abbassare il ping. In abbonamento, con una prova gratuita.", "avvio": ["ExitLag"], "cerca": "ping lag latenza rete connessione aion 2 wow ffxiv", "sito": "https://www.exitlag.com", "logo": "https://www.exitlag.com/favicon.ico" }
+            { "id": "protonvpn", "nome": "Proton VPN", "testo": "A codice aperto, con un piano gratuito senza limiti di traffico.", "winget": "Proton.ProtonVPN", "avvio": ["Proton VPN"], "cerca": "protonvpn vpn privacy rete network free gratis", "sito": "https://protonvpn.com/it", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.protonvpn.www.png" },
+            { "id": "nordvpn", "nome": "NordVPN", "testo": "In abbonamento, con server in tutto il mondo.", "winget": "NordSecurity.NordVPN", "avvio": ["NordVPN"], "cerca": "nord vpn privacy rete network", "sito": "https://nordvpn.com/it/", "logo": "https://nordvpn.com/apple-touch-icon-180x180.png" },
+            { "id": "bitdefendervpn", "nome": "Bitdefender VPN", "testo": "In abbonamento, di chi fa l'antivirus. Si scarica dal suo sito.", "avvio": ["Bitdefender VPN"], "cerca": "bitdefender vpn privacy rete network", "sito": "https://www.bitdefender.com/it-it/consumer/vpn", "logo": "https://www.bitdefender.com/content/dam/bitdefender/favicon/apple-icon-144x144.png" },
+            { "id": "exitlag", "nome": "ExitLag", "testo": "Cerca la strada più corta fino ai server del gioco, per abbassare il ping. In abbonamento, con una prova gratuita.", "avvio": ["ExitLag"], "cerca": "ping lag latenza rete connessione aion 2 wow ffxiv latency network connection", "sito": "https://www.exitlag.com", "logo": "https://www.exitlag.com/favicon.ico" }
+          ]
+        },
+        {
+          "titolo": "Windows",
+          "programmi": [
+            { "id": "powertoys", "nome": "PowerToys", "testo": "Tanti strumenti di Microsoft in uno: finestre in ordine, tasti da rimappare, file da rinominare in blocco, testo copiato dalle immagini.", "winget": "Microsoft.PowerToys", "avvio": ["PowerToys*"], "cerca": "power toys microsoft fancyzones finestre windows tasti keyboard rinominare rename ocr colori color picker utility", "sito": "https://github.com/microsoft/PowerToys", "logo": "https://raw.githubusercontent.com/microsoft/PowerToys/main/doc/images/icons/PowerToys%20icon/PNG/PowerToysAppList.targetsize-144.png" }
           ]
         },
         {
           "titolo": "Mouse, tastiere, volanti e luci",
           "programmi": [
-            { "id": "ghub", "nome": "Logitech G HUB", "testo": "Mouse, tastiere, cuffie e volanti Logitech G.", "winget": "Logitech.GHUB", "avvio": ["LGHUB", "Logitech G HUB"], "cerca": "mouse dpi volante g29 g923 rgb luci", "sito": "https://www.logitechg.com", "logo": "https://www.logitechg.com/favicon-gaming.ico" },
-            { "id": "synapse", "nome": "Razer Synapse", "testo": "Tasti, macro e luci dei dispositivi Razer.", "winget": "RazerInc.RazerInstaller.Synapse4", "avvio": ["Razer Synapse*"], "cerca": "razer mouse tastiera rgb luci chroma", "sito": "https://www.razer.com/synapse-4", "logo": "https://www.razer.com/favicon.png" },
-            { "id": "steelseries", "nome": "SteelSeries GG", "testo": "Cuffie, mouse e tastiere SteelSeries, e l'equalizzatore Sonar.", "winget": "SteelSeries.GG", "avvio": ["SteelSeries GG"], "cerca": "cuffie arctis sonar mouse rgb", "sito": "https://steelseries.com/gg" },
-            { "id": "icue", "nome": "Corsair iCUE", "testo": "Periferiche, ventole e luci Corsair.", "winget": "Corsair.iCUE.5", "daSolo": true, "avvio": ["iCUE", "Corsair iCUE*"], "file": "%ProgramFiles%\\Corsair\\Corsair iCUE5 Software\\iCUE Launcher.exe", "cerca": "corsair ventole rgb luci raffreddamento", "sito": "https://www.corsair.com/icue" },
-            { "id": "openrgb", "nome": "OpenRGB", "testo": "Le luci di ogni marca in un programma solo.", "winget": "OpenRGB.OpenRGB", "avvio": ["OpenRGB"], "cerca": "rgb luci led asus aura msi corsair", "sito": "https://openrgb.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.openrgb.OpenRGB.png" }
+            { "id": "ghub", "nome": "Logitech G HUB", "testo": "Mouse, tastiere, cuffie e volanti Logitech G.", "winget": "Logitech.GHUB", "avvio": ["LGHUB", "Logitech G HUB"], "cerca": "mouse dpi volante g29 g923 rgb luci wheel lights keyboard headset", "sito": "https://www.logitechg.com", "logo": "https://www.logitechg.com/favicon-gaming.ico" },
+            { "id": "synapse", "nome": "Razer Synapse", "testo": "Tasti, macro e luci dei dispositivi Razer.", "winget": "RazerInc.RazerInstaller.Synapse4", "avvio": ["Razer Synapse*"], "cerca": "razer mouse tastiera rgb luci chroma keyboard lights", "sito": "https://www.razer.com/synapse-4", "logo": "https://www.razer.com/favicon.png" },
+            { "id": "steelseries", "nome": "SteelSeries GG", "testo": "Cuffie, mouse e tastiere SteelSeries, e l'equalizzatore Sonar.", "winget": "SteelSeries.GG", "avvio": ["SteelSeries GG"], "cerca": "cuffie arctis sonar mouse rgb headset headphones keyboard", "sito": "https://steelseries.com/gg" },
+            { "id": "icue", "nome": "Corsair iCUE", "testo": "Periferiche, ventole e luci Corsair.", "winget": "Corsair.iCUE.5", "daSolo": true, "avvio": ["iCUE", "Corsair iCUE*"], "file": "%ProgramFiles%\\Corsair\\Corsair iCUE5 Software\\iCUE Launcher.exe", "cerca": "corsair ventole rgb luci raffreddamento fans lights cooling keyboard", "sito": "https://www.corsair.com/icue" },
+            { "id": "openrgb", "nome": "OpenRGB", "testo": "Le luci di ogni marca in un programma solo.", "winget": "OpenRGB.OpenRGB", "avvio": ["OpenRGB"], "cerca": "rgb luci led asus aura msi corsair lights", "sito": "https://openrgb.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.openrgb.OpenRGB.png" }
           ]
         }
       ]
@@ -144,7 +159,7 @@
           "titolo": "Tutto in uno",
           "programmi": [
             { "id": "retroarch", "nome": "RetroArch", "testo": "Decine di console in un programma. Più libertà, più impostazioni.", "winget": "Libretro.RetroArch", "avvio": ["RetroArch"], "cerca": "emulatore nes snes megadrive gameboy retro", "sito": "https://www.retroarch.com", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.libretro.RetroArch.png" },
-            { "id": "esde", "nome": "ES-DE", "testo": "La vetrina per i tuoi giochi emulati, da sfogliare con il controller. Si scarica dal suo sito.", "avvio": ["ES-DE"], "cerca": "emulationstation frontend copertine", "sito": "https://es-de.org" }
+            { "id": "esde", "nome": "ES-DE", "testo": "La vetrina per i tuoi giochi emulati, da sfogliare con il controller. Si scarica dal suo sito.", "avvio": ["ES-DE"], "cerca": "emulationstation frontend copertine covers", "sito": "https://es-de.org" }
           ]
         },
         {
@@ -156,7 +171,7 @@
             { "id": "ppsspp", "nome": "PPSSPP", "testo": "PSP.", "winget": "PPSSPPTeam.PPSSPP", "avvio": ["PPSSPP*"], "file": "%ProgramFiles%\\PPSSPP\\PPSSPPWindows64.exe", "cerca": "psp emulatore", "sito": "https://www.ppsspp.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.ppsspp.PPSSPP.png" },
             { "id": "dolphin", "nome": "Dolphin", "testo": "GameCube e Wii. Su winget c'è una versione vecchia: meglio il suo sito.", "avvio": ["Dolphin*"], "cerca": "gamecube wii emulatore", "sito": "https://dolphin-emu.org/download/", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.DolphinEmu.dolphin-emu.png" },
             { "id": "cemu", "nome": "Cemu", "testo": "Wii U.", "winget": "Cemu.Cemu", "avvio": ["Cemu"], "comando": "cemu", "cerca": "wii u emulatore", "sito": "https://cemu.info", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/info.cemu.Cemu.png" },
-            { "id": "scummvm", "nome": "ScummVM", "testo": "Le avventure punta e clicca, come Monkey Island.", "winget": "ScummVM.ScummVM", "avvio": ["ScummVM"], "cerca": "monkey island lucasarts avventure grafiche", "sito": "https://www.scummvm.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.scummvm.ScummVM.png" },
+            { "id": "scummvm", "nome": "ScummVM", "testo": "Le avventure punta e clicca, come Monkey Island.", "winget": "ScummVM.ScummVM", "avvio": ["ScummVM"], "cerca": "monkey island lucasarts avventure grafiche adventures point and click", "sito": "https://www.scummvm.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.scummvm.ScummVM.png" },
             { "id": "dosbox", "nome": "DOSBox Staging", "testo": "I giochi per DOS.", "winget": "DOSBoxStaging.DOSBoxStaging", "avvio": ["DOSBox Staging"], "cerca": "dos msdos emulatore", "sito": "https://www.dosbox-staging.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/io.github.dosbox-staging.png" }
           ]
         }
@@ -172,7 +187,7 @@
           "programmi": [
             { "id": "geforcenow", "nome": "GeForce NOW", "testo": "I giochi che hai già su Steam, Epic e altri, su un PC NVIDIA a distanza.", "winget": "Nvidia.GeForceNow", "avvio": ["NVIDIA GeForce NOW", "GeForce NOW"], "cerca": "nvidia gfn streaming fortnite", "sito": "https://www.nvidia.com/it-it/geforce-now/", "logo": "https://play.geforcenow.com/apple-touch-icon.png" },
             { "id": "xcloud", "nome": "Xbox Cloud Gaming", "testo": "Il catalogo di Game Pass, senza scaricare niente. Si apre nel browser.", "pagina": "https://www.xbox.com/it-IT/play", "cerca": "game pass xcloud microsoft", "sito": "https://www.xbox.com/it-IT/cloud-gaming", "logo": "https://cms-assets.xboxservices.com/assets/73/60/73601350-03f6-4fe5-a213-bce56aefff33.png" },
-            { "id": "luna", "nome": "Amazon Luna", "testo": "Una scelta di giochi compresa in Prime. Si apre nel browser.", "pagina": "https://luna.amazon.it/", "cerca": "amazon prime gaming", "sito": "https://luna.amazon.it", "logo": "https://m.media-amazon.com/images/G/01/T/TC05316420/A07531864/brand/Round_Icon_128x128.png" },
+            { "id": "luna", "nome": "Amazon Luna", "testo": "Una selezione di giochi compresa in Prime. Si apre nel browser.", "pagina": "https://luna.amazon.it/", "cerca": "amazon prime gaming", "sito": "https://luna.amazon.it", "logo": "https://m.media-amazon.com/images/G/01/T/TC05316420/A07531864/brand/Round_Icon_128x128.png" },
             { "id": "boosteroid", "nome": "Boosteroid", "testo": "I giochi che hai già, su un PC a distanza. Si apre nel browser.", "pagina": "https://cloud.boosteroid.com/", "cerca": "streaming", "sito": "https://boosteroid.com" },
             { "id": "shadow", "nome": "Shadow PC", "testo": "Un PC Windows intero a distanza, con i giochi che ci metti tu.", "winget": "Shadow.Shadow", "avvio": ["Shadow PC"], "cerca": "shadowpc shadow tech windows", "sito": "https://shadow.tech", "logo": "https://shadow.tech/app/themes/wpz/static//favicon/apple-touch-icon.png" }
           ]
@@ -180,10 +195,10 @@
         {
           "titolo": "Da casa tua",
           "programmi": [
-            { "id": "sunshine", "nome": "Sunshine", "testo": "Fa giocare gli altri schermi di casa con questo PC.", "winget": "LizardByte.Sunshine", "avvio": ["Sunshine"], "cerca": "moonlight gamestream server streaming locale", "sito": "https://app.lizardbyte.dev/Sunshine", "logo": "https://raw.githubusercontent.com/LizardByte/Sunshine/master/sunshine.png" },
-            { "id": "moonlight", "nome": "Moonlight", "testo": "Gioca qui con un altro PC che ha Sunshine.", "winget": "MoonlightGameStreamingProject.Moonlight", "avvio": ["Moonlight"], "cerca": "sunshine gamestream streaming locale", "sito": "https://moonlight-stream.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.moonlight_stream.Moonlight.png" },
-            { "id": "steamlink", "nome": "Steam Link", "testo": "I giochi di Steam di un altro PC, su questo schermo.", "winget": "Valve.SteamLink", "avvio": ["Steam Link"], "cerca": "remote play streaming locale", "sito": "https://store.steampowered.com/remoteplay", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.valvesoftware.SteamLink.png" },
-            { "id": "psremote", "nome": "PS Remote Play", "testo": "La tua PlayStation 4 o 5 a distanza. È quello di Sony.", "winget": "PlayStation.PSRemotePlay", "avvio": ["PS Remote Play", "Riproduzione remota PS", "PS*Remote*"], "cerca": "playstation ps5 ps4 riproduzione remota sony", "sito": "https://remoteplay.dl.playstation.net/remoteplay/lang/it/", "logo": "https://remoteplay.dl.playstation.net/remoteplay/favicon.ico" },
+            { "id": "sunshine", "nome": "Sunshine", "testo": "Porta i giochi di questo PC sugli altri schermi di casa.", "winget": "LizardByte.Sunshine", "avvio": ["Sunshine"], "cerca": "moonlight gamestream server streaming locale local", "sito": "https://app.lizardbyte.dev/Sunshine", "logo": "https://raw.githubusercontent.com/LizardByte/Sunshine/master/sunshine.png" },
+            { "id": "moonlight", "nome": "Moonlight", "testo": "Porta qui i giochi di un altro PC che ha Sunshine.", "winget": "MoonlightGameStreamingProject.Moonlight", "avvio": ["Moonlight"], "cerca": "sunshine gamestream streaming locale local", "sito": "https://moonlight-stream.org", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.moonlight_stream.Moonlight.png" },
+            { "id": "steamlink", "nome": "Steam Link", "testo": "I giochi di Steam di un altro PC, su questo schermo.", "winget": "Valve.SteamLink", "avvio": ["Steam Link"], "cerca": "remote play streaming locale local", "sito": "https://store.steampowered.com/remoteplay", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/com.valvesoftware.SteamLink.png" },
+            { "id": "psremote", "nome": "PS Remote Play", "testo": "La tua PlayStation 4 o 5 a distanza. È quello di Sony.", "winget": "PlayStation.PSRemotePlay", "avvio": ["PS Remote Play", "Riproduzione remota PS", "PS*Remote*"], "cerca": "playstation ps5 ps4 riproduzione remota sony remote play", "sito": "https://remoteplay.dl.playstation.net/remoteplay/lang/it/", "logo": "https://remoteplay.dl.playstation.net/remoteplay/favicon.ico" },
             { "id": "chiaki", "nome": "chiaki-ng", "testo": "PlayStation a distanza con più impostazioni. Non è di Sony.", "winget": "StreetPea.chiaki-ng", "avvio": ["chiaki-ng"], "cerca": "playstation remote play ps5 ps4", "sito": "https://streetpea.github.io/chiaki-ng", "logo": "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/io.github.streetpea.Chiaki4deck.png" }
           ]
         }
@@ -198,10 +213,10 @@
           "titolo": "Le app ufficiali",
           "testo": "Ognuna con il suo account. Quello che scrivi va sui server di chi le fa.",
           "programmi": [
-            { "id": "claude", "nome": "Claude", "testo": "L'assistente di Anthropic, con Claude Code.", "winget": "Anthropic.Claude", "avvio": ["Claude"], "cerca": "anthropic ai ia intelligenza artificiale assistente chat code", "sito": "https://claude.com/download", "logo": "https://claude.ai/apple-touch-icon.png" },
-            { "id": "chatgpt", "nome": "ChatGPT", "testo": "L'assistente di OpenAI, con Codex.", "winget": "OpenAI.ChatGPT", "avvio": ["ChatGPT"], "cerca": "openai gpt codex ai ia intelligenza artificiale assistente chat", "sito": "https://chatgpt.com/download", "logo": "https://openai.com/apple-icon.png" },
-            { "id": "gemini", "nome": "Gemini", "testo": "L'assistente di Google.", "winget": "Google.GeminiDesktop", "avvio": ["Gemini", "Google Gemini"], "cerca": "google bard ai ia intelligenza artificiale assistente chat", "sito": "https://gemini.google/desktop/", "logo": "https://gemini.google/apple-touch-icon.png" },
-            { "id": "copilot", "nome": "Copilot", "testo": "L'assistente di Microsoft. Spesso Windows ce l'ha già.", "winget": "Microsoft.Copilot", "avvio": ["Copilot"], "cerca": "microsoft bing ai ia intelligenza artificiale assistente chat", "sito": "https://copilot.microsoft.com", "logo": "https://res.cdn.office.net/officehub/images/content/images/unauth-copilotcom/favicon-copilot-brand-refresh-23392c1f66.ico" }
+            { "id": "claude", "nome": "Claude", "testo": "L'assistente di Anthropic, con Claude Code.", "winget": "Anthropic.Claude", "avvio": ["Claude"], "cerca": "anthropic ai ia intelligenza artificiale assistente chat code artificial intelligence assistant", "sito": "https://claude.com/download", "logo": "https://claude.ai/apple-touch-icon.png" },
+            { "id": "chatgpt", "nome": "ChatGPT", "testo": "L'assistente di OpenAI, con Codex.", "winget": "OpenAI.ChatGPT", "avvio": ["ChatGPT"], "cerca": "openai gpt codex ai ia intelligenza artificiale assistente chat artificial intelligence assistant", "sito": "https://chatgpt.com/download", "logo": "https://openai.com/apple-icon.png" },
+            { "id": "gemini", "nome": "Gemini", "testo": "L'assistente di Google.", "winget": "Google.GeminiDesktop", "avvio": ["Gemini", "Google Gemini"], "cerca": "google bard ai ia intelligenza artificiale assistente chat artificial intelligence assistant", "sito": "https://gemini.google/desktop/", "logo": "https://gemini.google/apple-touch-icon.png" },
+            { "id": "copilot", "nome": "Copilot", "testo": "L'assistente di Microsoft. Spesso Windows ce l'ha già.", "winget": "Microsoft.Copilot", "avvio": ["Copilot"], "cerca": "microsoft bing ai ia intelligenza artificiale assistente chat artificial intelligence assistant", "sito": "https://copilot.microsoft.com", "logo": "https://res.cdn.office.net/officehub/images/content/images/unauth-copilotcom/favicon-copilot-brand-refresh-23392c1f66.ico" }
           ]
         }
       ]

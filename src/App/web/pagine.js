@@ -1,6 +1,7 @@
 // Le pagine. Ognuna dà un nodo da mostrare, e sa rifarsi quando arriva una notizia dal motore.
 
 import { chiedi } from "./ponte.js";
+import { codice, luogo, t } from "./lingua.js";
 import { barra, bottone, conta, data, dataIntera, el, figura, maiuscola, menu, ore, quandoFu, segno, spazio } from "./pezzi.js";
 import { claude } from "./claude.js";
 import { Palco } from "./palco.js";
@@ -66,8 +67,8 @@ function scaffale(titolo, testo, azione) {
     return { nodo, fila };
 }
 
-const segnoDi = gioco => stato.acceso === gioco.id ? ["avvia", "In corso"]
-    : { daAggiornare: ["rombo-mezzo", "Da aggiornare"], inArrivo: ["installa", "In arrivo"], inPausa: ["pausa", "In pausa"] }[gioco.stato];
+const segnoDi = gioco => stato.acceso === gioco.id ? ["avvia", t`In gioco`]
+    : { daAggiornare: ["rombo-mezzo", t`Da aggiornare`], inArrivo: ["installa", t`In download`], inPausa: ["pausa", t`In pausa`] }[gioco.stato];
 
 const firmaCopertina = g => [g.nome, g.stato, Math.round((g.avanzamento ?? 0) * 100), g.copertina, stato.acceso === g.id, g.minuti, g.ultima].join();
 
@@ -83,10 +84,10 @@ function copertina(gioco, { sotto, ...proprieta }) {
 
 function prezzo(articolo) {
     if (articolo.mio) {
-        return el("span", { class: "prezzo" }, articolo.mio === "assente" ? "Ce l'hai" : "Installato");
+        return el("span", { class: "prezzo" }, articolo.mio === "assente" ? t`Nella tua libreria` : t`Installato`);
     }
     if (articolo.gratis) {
-        return el("span", { class: "prezzo" }, articolo.atteso ? "In arrivo" : "Gratis");
+        return el("span", { class: "prezzo" }, articolo.atteso ? t`In uscita` : t`Gratis`);
     }
     if (articolo.atteso && articolo.uscita) {
         return el("span", { class: "prezzo" }, data(articolo.uscita));
@@ -172,26 +173,26 @@ export function inizio() {
             metti(giochi);
             scegli(scelto);
         } else if (!stato.giochi.ceSteam) {
-            palco.mostraMessaggio("Cosa giochi oggi?", "Su questo PC Steam non c'è ancora. Installalo da qui, entra con il tuo account, e i tuoi giochi compaiono in questa pagina.",
+            palco.mostraMessaggio(t`A cosa giochi oggi?`, t`Su questo PC manca Steam. Installalo da qui ed entra con il tuo account: i tuoi giochi compariranno in questa pagina.`,
                 () => bottoniDi("steam"), firmaDi("steam"));
         } else {
-            palco.mostraMessaggio("Cosa giochi oggi?", "Steam c'è, ma non ha ancora giochi. Aprilo ed entra con il tuo account, oppure guarda cosa va forte in questi giorni.",
-                () => [...bottoniDi("steam"), bottone("Scopri", () => vai("scopri"), { icona: "guida" })], firmaDi("steam"));
+            palco.mostraMessaggio(t`A cosa giochi oggi?`, t`Steam c'è, ma è ancora senza giochi. Aprilo ed entra con il tuo account, oppure guarda cosa va forte in questi giorni.`,
+                () => [...bottoniDi("steam"), bottone(t`Scopri`, () => vai("scopri"), { icona: "guida" })], firmaDi("steam"));
         }
         const daFare = vecchi().filter(p => !inCorso(stato.programmi.get(p.id).lavoro));
         const firma = daFare.map(p => p.id).join();
         if (firma !== notaDi) {
             notaDi = firma;
             note.replaceChildren(...[daFare.length > 0 && nota("rombo-mezzo",
-                daFare.length === 1 ? `C'è un aggiornamento per ${daFare[0].nome}.` : `Ci sono aggiornamenti per ${elenca(daFare.map(p => p.nome))}.`,
-                bottone(daFare.length === 1 ? "Aggiorna" : "Aggiorna tutto", () => prova("programmi.aggiorna")))].filter(Boolean));
+                daFare.length === 1 ? t`C'è un aggiornamento per ${daFare[0].nome}.` : t`Ci sono aggiornamenti per ${elenca(daFare.map(p => p.nome))}.`,
+                bottone(daFare.length === 1 ? t`Aggiorna` : t`Aggiorna tutto`, () => prova("programmi.aggiorna")))].filter(Boolean));
         }
     }
 
     chiediVetrine().then(arrivate => {
         const scelte = stato.giochi.giochi.length ? arrivate.slice(0, 1) : arrivate;
         altro.replaceChildren(...scelte.map(v => {
-            const s = scaffale(v.titolo, v.testo, bottone("Scopri", () => vai("scopri"), { tipo: "nudo" }));
+            const s = scaffale(v.titolo, v.testo, bottone(t`Scopri`, () => vai("scopri"), { tipo: "nudo" }));
             s.fila.append(...v.giochi.map(locandina));
             return s.nodo;
         }));
@@ -207,23 +208,23 @@ const firmaDi = id => `${stato.programmi.get(id)?.presenza} ${inCorso(stato.prog
 function bottoniDi(id) {
     const programma = stato.programmi.get(id);
     if (inCorso(programma?.lavoro)) {
-        return [bottone("Lo sto installando", () => vai("negozi"), { tipo: "oro", icona: "installa" })];
+        return [bottone(t`Lo sto installando`, () => vai("negozi"), { tipo: "oro", icona: "installa" })];
     }
     return programma?.presenza === "assente"
-        ? [bottone("Installa Steam", () => prova("programma.installa", { id }), { tipo: "oro", icona: "installa" })]
-        : [bottone("Apri Steam", () => prova("programma.apri", { id }), { tipo: "oro", icona: "avvia" })];
+        ? [bottone(t`Installa Steam`, () => prova("programma.installa", { id }), { tipo: "oro", icona: "installa" })]
+        : [bottone(t`Apri Steam`, () => prova("programma.apri", { id }), { tipo: "oro", icona: "avvia" })];
 }
 
 // --- I tuoi giochi ------------------------------------------------------------------------------------
 
 const inViaggio = gioco => gioco.stato === "inArrivo" || gioco.stato === "inPausa";
-const FILTRI = { tutti: "Tutti", qui: "Installati", altrove: "Da installare" };
+const FILTRI = { tutti: t`Tutti`, qui: t`Installati`, altrove: t`Da installare` };
 const ORDINI = {
-    // Quelli in arrivo davanti: sono i più recenti di tutti
-    ultimi: ["Giocati di recente", (a, b) => inViaggio(b) - inViaggio(a) || b.ultima - a.ultima || a.nome.localeCompare(b.nome, "it")],
-    nome: ["Nome", (a, b) => a.nome.localeCompare(b.nome, "it", { numeric: true })],
-    ore: ["Tempo di gioco", (a, b) => b.minuti - a.minuti],
-    spazio: ["Spazio su disco", (a, b) => b.spazio - a.spazio],
+    // Quelli in download davanti: sono i più recenti di tutti
+    ultimi: [t`Giocati di recente`, (a, b) => inViaggio(b) - inViaggio(a) || b.ultima - a.ultima || a.nome.localeCompare(b.nome, luogo)],
+    nome: [t`Nome`, (a, b) => a.nome.localeCompare(b.nome, luogo, { numeric: true })],
+    ore: [t`Tempo di gioco`, (a, b) => b.minuti - a.minuti],
+    spazio: [t`Spazio su disco`, (a, b) => b.spazio - a.spazio],
 };
 let filtro = "tutti";
 let ordine = "ultimi";
@@ -233,11 +234,11 @@ export function giochi() {
     const riassunto = el("p");
     const vuoto = el("div", { class: "vuoto-pagina", hidden: true });
     let firmaVuoto = "";
-    const filtri = el("div", { class: "scelta", role: "group", "aria-label": "Quali giochi" }, Object.entries(FILTRI).map(([id, nome]) =>
+    const filtri = el("div", { class: "scelta", role: "group", "aria-label": t`Quali giochi` }, Object.entries(FILTRI).map(([id, nome]) =>
         el("button", { dati: { id }, onclick: () => { filtro = id; aggiorna(); } }, nome)));
     const scelta = el("select", { onchange: e => { ordine = e.target.value; aggiorna(); } },
         Object.entries(ORDINI).map(([id, [nome]]) => el("option", { value: id, selected: id === ordine }, nome)));
-    const strumenti = el("div", { class: "strumenti" }, filtri, el("label", null, "Ordina per", scelta));
+    const strumenti = el("div", { class: "strumenti" }, filtri, el("label", null, t`Ordina per`, scelta));
     const metti = vivo(griglia, g => g.id, g => `${firmaCopertina(g)} ${ordine}`, gioco => copertina(gioco, { sotto: sottotitolo(gioco), onclick: () => vai(`gioco/${gioco.id}`) }));
 
     function aggiorna() {
@@ -246,8 +247,10 @@ export function giochi() {
         const scelti = (filtro === "qui" ? qui : filtro === "altrove" ? tutti.filter(g => g.stato === "assente") : [...tutti]).sort(ORDINI[ordine][1]);
         filtri.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === filtro)));
         const peso = qui.reduce((somma, g) => somma + g.spazio, 0);
-        riassunto.textContent = tutti.length === 0 ? "" : `${qui.length === 1 ? "Uno installato" : `${conta(qui.length)} installati`}, che occupano ${spazio(peso)}. `
-            + `In tutto ne conosco ${conta(tutti.length)}.${stato.giochi.completa ? "" : " Sto ancora chiedendo a Steam nomi e copertine."}`;
+        riassunto.textContent = tutti.length === 0 ? "" : [
+            qui.length === 0 ? t`Nessun gioco installato.` : qui.length === 1 ? t`Un gioco installato, che occupa ${spazio(peso)}.` : t`${conta(qui.length)} giochi installati, che occupano ${spazio(peso)}.`,
+            tutti.length > qui.length && t`In libreria ne vedo ${conta(tutti.length)}.`,
+            !stato.giochi.completa && t`Sto ancora chiedendo a Steam nomi e copertine.`].filter(Boolean).join(" ");
         strumenti.hidden = tutti.length === 0;
         metti(scelti);
         const firma = scelti.length ? "" : `${tutti.length > 0} ${stato.giochi.ceSteam} ${firmaDi("steam")}`;
@@ -260,25 +263,25 @@ export function giochi() {
 
     function seVuoto(filtrati) {
         if (filtrati) {
-            return [el("p", null, "Con questo filtro non resta nessun gioco."), bottone("Mostra tutti", () => { filtro = "tutti"; aggiorna(); })];
+            return [el("p", null, t`Nessun gioco con questo filtro.`), bottone(t`Mostra tutti`, () => { filtro = "tutti"; aggiorna(); })];
         }
-        return [el("p", null, stato.giochi.ceSteam ? "Steam c'è, ma non ha ancora giochi. Aprilo ed entra con il tuo account."
-            : "I giochi arrivano da Steam, che su questo PC non c'è ancora."), ...bottoniDi("steam")];
+        return [el("p", null, stato.giochi.ceSteam ? t`Steam c'è, ma è ancora senza giochi. Aprilo ed entra con il tuo account.`
+            : t`I giochi arrivano da Steam, che su questo PC non c'è ancora.`), ...bottoniDi("steam")];
     }
 
     aggiorna();
     return {
-        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, "I tuoi giochi"), riassunto), strumenti, griglia, vuoto),
+        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, t`I tuoi giochi`), riassunto), strumenti, griglia, vuoto),
         notizie: { giochi: aggiorna, acceso: aggiorna, programmi: aggiorna },
     };
 }
 
 function sottotitolo(gioco) {
     if (gioco.stato === "inArrivo") {
-        return gioco.avanzamento ? `In arrivo, ${Math.round(gioco.avanzamento * 100)}%` : "In arrivo";
+        return gioco.avanzamento ? t`In download, ${Math.round(gioco.avanzamento * 100)}%` : t`In download`;
     }
     if (gioco.stato === "inPausa") {
-        return "Download in pausa";
+        return t`Download in pausa`;
     }
     if (ordine === "spazio" && gioco.spazio) {
         return spazio(gioco.spazio);
@@ -286,7 +289,7 @@ function sottotitolo(gioco) {
     if (ordine === "ore" && gioco.minuti) {
         return ore(gioco.minuti);
     }
-    return gioco.ultima ? maiuscola(quandoFu(gioco.ultima)) : gioco.stato === "assente" ? "Mai giocato" : "Mai aperto";
+    return gioco.ultima ? maiuscola(quandoFu(gioco.ultima)) : t`Mai giocato`;
 }
 
 // --- La scheda di un gioco --------------------------------------------------------------------------------
@@ -329,7 +332,7 @@ export function gioco(id) {
         if (trovaGioco(id)) {
             corpo.replaceChildren(nota("attenzione", errore.message));
         } else {
-            palco.mostraMessaggio("Questo gioco non si trova", errore.message, () => [bottone("Torna indietro", () => history.back(), { icona: "indietro" })]);
+            palco.mostraMessaggio(t`Non trovo questo gioco`, errore.message, () => [bottone(t`Torna indietro`, () => history.back(), { icona: "indietro" })]);
         }
     });
 
@@ -348,8 +351,8 @@ function media(id, pezzi) {
         el("button", { onclick: () => apriCinema(id, i), "aria-label": p.nome, title: p.nome },
             figura([i === 0 ? p.fermo ?? p.foto : p.fermo ?? p.piccola]), p.video && el("span", { class: "gioca" }, segno("avvia")))));
     metti(PRIMI);
-    const resto = pezzi.length > PRIMI && bottone(`Mostra tutti e ${pezzi.length}`, () => { metti(pezzi.length); resto.remove(); }, { tipo: "nudo" });
-    return el("section", null, el("h2", null, pezzi[0].video ? "Trailer e foto" : "Foto"), griglia, resto);
+    const resto = pezzi.length > PRIMI && bottone(t`Mostra tutto (${pezzi.length})`, () => { metti(pezzi.length); resto.remove(); }, { tipo: "nudo" });
+    return el("section", null, el("h2", null, pezzi[0].video ? t`Trailer e immagini` : t`Immagini`), griglia, resto);
 }
 
 function novita(id) {
@@ -359,7 +362,7 @@ function novita(id) {
             return;
         }
         posto.hidden = false;
-        posto.append(el("h2", null, "Le ultime notizie di chi lo fa"), el("div", { class: "novita" }, arrivate.map(n =>
+        posto.append(el("h2", null, t`Ultime notizie dagli sviluppatori`), el("div", { class: "novita" }, arrivate.map(n =>
             el("button", { onclick: () => prova("gioco.annuncio", { indirizzo: n.indirizzo }) },
                 el("b", null, n.titolo), el("small", null, dataIntera(n.quando)), el("p", null, n.testo)))));
     }).catch(() => { });
@@ -371,14 +374,14 @@ function dati(mio, articolo) {
     const { giudizio, sviluppatori = [], editori = [] } = articolo ?? {};
     const soliti = sviluppatori.join() === editori.join();
     return el("dl", { class: "fatti" },
-        mio?.minuti > 0 && voce("Tempo di gioco", ore(mio.minuti), mio.recenti > 0 && `, di cui ${ore(mio.recenti)} nelle ultime due settimane`),
-        mio?.spazio > 0 && voce("Spazio su disco", spazio(mio.spazio)),
-        !mio && articolo && voce("Prezzo", prezzo(articolo)),
-        giudizio && voce("Recensioni", giudizio.percento > 0 ? `${giudizio.testo}: ${giudizio.percento}% su ${conta(giudizio.quanti)}` : giudizio.testo),
-        articolo?.uscita > 0 && voce(articolo.atteso ? "Uscita prevista" : "Uscito il", dataIntera(articolo.uscita)),
-        sviluppatori.length > 0 && voce(soliti ? "Lo fa" : "Sviluppato da", elenca(sviluppatori)),
-        !soliti && editori.length > 0 && voce("Pubblicato da", elenca(editori)),
-        articolo?.etichette.length > 0 && voce("Genere", el("span", { class: "etichette" }, articolo.etichette.map(e => el("span", null, e)))));
+        mio?.minuti > 0 && voce(t`Tempo di gioco`, ore(mio.minuti), mio.recenti > 0 && t`, di cui ${ore(mio.recenti)} nelle ultime due settimane`),
+        mio?.spazio > 0 && voce(t`Spazio su disco`, spazio(mio.spazio)),
+        !mio && articolo && voce(t`Prezzo`, prezzo(articolo)),
+        giudizio && voce(t`Recensioni`, giudizio.percento > 0 ? t`${giudizio.testo}: ${giudizio.percento}% su ${conta(giudizio.quanti)}` : giudizio.testo),
+        articolo?.uscita > 0 && voce(articolo.atteso ? t`Uscita prevista` : t`Data di uscita`, dataIntera(articolo.uscita)),
+        sviluppatori.length > 0 && voce(soliti ? t`Sviluppatore ed editore` : t`Sviluppatore`, elenca(sviluppatori)),
+        !soliti && editori.length > 0 && voce(t`Editore`, elenca(editori)),
+        articolo?.etichette.length > 0 && voce(t`Genere`, el("span", { class: "etichette" }, articolo.etichette.map(e => el("span", null, e)))));
 }
 
 // --- Scopri -------------------------------------------------------------------------------------------------
@@ -386,16 +389,16 @@ function dati(mio, articolo) {
 export function scopri() {
     const corpo = el("div");
     const riempi = () => {
-        corpo.replaceChildren(el("p", { class: "dentro" }, "Chiedo a Steam cosa va forte."));
+        corpo.replaceChildren(el("p", { class: "dentro" }, t`Chiedo a Steam cosa va forte.`));
         chiediVetrine().then(arrivate => corpo.replaceChildren(...arrivate.map(v => {
             const s = scaffale(v.titolo, v.testo);
             s.fila.append(...v.giochi.map(locandina));
             return s.nodo;
-        }))).catch(errore => corpo.replaceChildren(el("div", { class: "dentro vuoto-pagina" }, el("p", null, errore.message), bottone("Riprova", riempi, { icona: "aggiorna" }))));
+        }))).catch(errore => corpo.replaceChildren(el("div", { class: "dentro vuoto-pagina" }, el("p", null, errore.message), bottone(t`Riprova`, riempi, { icona: "aggiorna" }))));
     };
     riempi();
     return {
-        nodo: el("div", { class: "strisce" }, el("div", { class: "dentro testa-scopri" }, titolo("Scopri", "Cosa va forte su Steam. Passaci sopra per vedere un assaggio, aprilo per il trailer intero.")), corpo),
+        nodo: el("div", { class: "strisce" }, el("div", { class: "dentro testa-scopri" }, titolo(t`Scopri`, t`Quello che va forte su Steam. Passa sopra un gioco per vederne un assaggio, aprilo per il trailer intero.`)), corpo),
     };
 }
 
@@ -405,20 +408,22 @@ const RISERVA = { negozi: "negozio-blu", mod: "mod", strumenti: "strumento", emu
 const inCorso = lavoro => lavoro && ["attesa", "scarico", "installo", "tolgo"].includes(lavoro.fase);
 
 export function comeVa(lavoro) {
-    const scarico = lavoro.tutti > 0 ? `carico ${Math.round(lavoro.fatti / 1e6)} di ${Math.round(lavoro.tutti / 1e6)} MB` : "carico";
-    if (lavoro.prima) {
+    const { prima, fase, cosa } = lavoro;
+    const [fatti, tutti] = [lavoro.fatti, lavoro.tutti].map(byte => conta(Math.round(byte / 1e6)));
+    const siSa = lavoro.tutti > 0;
+    if (prima) {
         // Windows chiede il permesso anche per questo: meglio che si sappia da dove arriva
-        return `Prima gli serve ${lavoro.prima}: ${lavoro.fase === "scarico" ? `s${scarico}` : "lo installo"}`;
+        return fase !== "scarico" ? t`Prima gli serve ${prima}: lo installo` : siSa ? t`Prima gli serve ${prima}: scarico ${fatti} di ${tutti} MB` : t`Prima gli serve ${prima}: lo scarico`;
     }
-    switch (lavoro.fase) {
+    switch (fase) {
         case "attesa":
-            return "In fila";
+            return t`In coda`;
         case "scarico":
-            return `S${scarico}`;
+            return siSa ? t`Scarico ${fatti} di ${tutti} MB` : t`Scarico`;
         case "tolgo":
-            return "Disinstallo";
+            return t`Disinstallo`;
         default:
-            return lavoro.cosa === "aggiorna" ? "Aggiorno" : "Installo";
+            return cosa === "aggiorna" ? t`Aggiorno` : t`Installo`;
     }
 }
 
@@ -467,10 +472,10 @@ function riga(programma, sezione) {
             avanza.metti(quanto(lavoro));
         }
         testo.classList.toggle("male", lavoro?.fase === "fallito");
-        testo.textContent = lavora ? comeVa(lavoro) + (lavoro.fase === "tolgo" ? ". Se si apre una finestra, finisci da lì." : "")
+        testo.textContent = lavora ? lavoro.fase === "tolgo" ? t`Disinstallo. Se si apre una finestra, finisci da lì.` : comeVa(lavoro)
             : lavoro?.fase === "fallito" ? lavoro.messaggio
                 : lavoro?.fase === "finito" && lavoro.messaggio ? lavoro.messaggio
-                    : s.presenza === "daAggiornare" ? `Hai la ${s.versione}, è uscita la ${s.ultima}.` : racconta(programma, s);
+                    : s.presenza === "daAggiornare" ? t`Hai la versione ${s.versione}, è uscita la ${s.ultima}.` : racconta(programma, s);
         if (figuraMessa !== installato) {
             figuraMessa = installato;
             const nuova = icona(programma, sezione);
@@ -482,7 +487,7 @@ function riga(programma, sezione) {
             return;
         }
         firma = adesso;
-        const marca = { presente: ["rombo-pieno", "Installato"], daAggiornare: ["rombo-mezzo", "Da aggiornare"], assente: ["rombo-vuoto", "Non installato"] }[s.presenza];
+        const marca = { presente: ["rombo-pieno", t`Installato`], daAggiornare: ["rombo-mezzo", t`Da aggiornare`], assente: ["rombo-vuoto", t`Non installato`] }[s.presenza];
         intitola(nome, programma.nome, marca, s.presenza === "assente");
         const aFuoco = fare.contains(document.activeElement);
         fare.replaceChildren(...bottoni(s, lavoro, lavora, installato).filter(Boolean));
@@ -493,29 +498,29 @@ function riga(programma, sezione) {
 
     function bottoni(s, lavoro, lavora, installato) {
         if (lavora) {
-            return [lavoro.fase === "attesa" || lavoro.fase === "scarico" ? bottone("Annulla", fai("programma.annulla"), { tipo: "nudo" }) : null];
+            return [lavoro.fase === "attesa" || lavoro.fase === "scarico" ? bottone(t`Annulla`, fai("programma.annulla"), { tipo: "nudo" }) : null];
         }
         if (lavoro?.fase === "fallito") {
-            return [bottone("Riprova", fai(`programma.${lavoro.cosa}`)), menu([
-                ["Vai al sito", "fuori", fai("programma.sito")],
-                ["Nascondi l'errore", "ferma", fai("programma.scorda")]])];
+            return [bottone(t`Riprova`, fai(`programma.${lavoro.cosa}`)), menu([
+                [t`Vai al sito`, "fuori", fai("programma.sito")],
+                [t`Nascondi l'errore`, "ferma", fai("programma.scorda")]])];
         }
-        const sito = ["Vai al sito", "fuori", fai("programma.sito")];
-        const guida = programma.guida && ["Come si prepara", "guida", fai("programma.guida")];
+        const sito = [t`Vai al sito`, "fuori", fai("programma.sito")];
+        const guida = programma.guida && [t`Come si configura`, "guida", fai("programma.guida")];
         if (s.presenza === "pagina") {
-            return [bottone("Apri", fai("programma.apri"), { icona: "fuori" }), menu([sito])];
+            return [bottone(t`Apri`, fai("programma.apri"), { icona: "fuori" }), menu([sito])];
         }
         if (!installato) {
-            return programma.installabile ? [bottone("Installa", fai("programma.installa")), menu([sito])]
-                : [bottone(programma.negozio ? "Apri lo Store" : "Vai al sito", fai("programma.sito"), { icona: "fuori" }), guida && menu([guida])];
+            return programma.installabile ? [bottone(t`Installa`, fai("programma.installa")), menu([sito])]
+                : [bottone(programma.negozio ? t`Apri lo Store` : t`Vai al sito`, fai("programma.sito"), { icona: "fuori" }), guida && menu([guida])];
         }
-        const togli = async () => await chiediConferma(`Disinstallare ${programma.nome}?`, programma.perdi ?? "Le sue impostazioni di solito restano. I giochi installati con lui potrebbero non partire più.", "Disinstalla")
+        const togli = async () => await chiediConferma(t`Disinstallare ${programma.nome}?`, programma.perdi ?? t`Di solito le sue impostazioni restano. I giochi installati con questo programma potrebbero non partire più.`, t`Disinstalla`)
             && prova("programma.togli", { id: programma.id });
         return [
-            s.presenza === "daAggiornare" && bottone("Aggiorna", fai("programma.aggiorna"), { tipo: "oro" }),
-            s.siApre && bottone("Apri", fai("programma.apri")),
+            s.presenza === "daAggiornare" && bottone(t`Aggiorna`, fai("programma.aggiorna"), { tipo: "oro" }),
+            s.siApre && bottone(t`Apri`, fai("programma.apri")),
             // Chi winget non riconosce si toglie da Windows: ACT, GShade, e tutto quello che si installa a mano
-            menu([sito, guida, s.siToglie ? ["Disinstalla", "togli", togli] : ["Disinstalla da Windows", "togli", fai("programma.daWindows")]]),
+            menu([sito, guida, s.siToglie ? [t`Disinstalla`, "togli", togli] : [t`Disinstalla da Windows`, "togli", fai("programma.daWindows")]]),
         ];
     }
 
@@ -529,9 +534,9 @@ function racconta(programma, s) {
         return programma.testo;
     }
     if (s.presenza === "assente") {
-        return `${programma.testo} Adesso è alla ${s.ultima}.`;
+        return `${programma.testo} ${t`L'ultima versione è la ${s.ultima}.`}`;
     }
-    return !s.versione ? programma.testo : piuVecchia(s.versione, s.ultima) ? `Hai la ${s.versione}, è uscita la ${s.ultima}: aprila e si aggiorna da sola.` : `Hai l'ultima, la ${s.versione}.`;
+    return !s.versione ? programma.testo : piuVecchia(s.versione, s.ultima) ? t`Hai la versione ${s.versione}, è uscita la ${s.ultima}: apri il programma e si aggiorna da solo.` : t`Hai l'ultima versione, la ${s.versione}.`;
 }
 
 /** Numero per numero: la 11.0.9 viene prima della 11.0.10. */
@@ -540,7 +545,6 @@ function piuVecchia(mia, sua) {
     const dove = b.findIndex((n, i) => n !== (a[i] ?? 0));
     return dove >= 0 && (a[dove] ?? 0) < b[dove];
 }
-
 
 /** Il driver della scheda video. Qui non si installa: si va dal programma di chi la fa, o dal suo sito. */
 function rigaDriver() {
@@ -563,15 +567,15 @@ function rigaDriver() {
             return;
         }
         firma = adesso;
-        const marca = d.vecchio ? ["rombo-mezzo", "Da aggiornare"] : d.ultimo && d.sicuro && d.installato ? ["rombo-pieno", "Aggiornato"] : null;
+        const marca = d.vecchio ? ["rombo-mezzo", t`Da aggiornare`] : d.ultimo && d.sicuro && d.installato ? ["rombo-pieno", t`Aggiornato`] : null;
         intitola(nome, nomeDriver(d), marca);
         testo.textContent = comeSta(d);
         const sito = () => prova("driver.sito");
-        const novita = d.novita && ["Cosa cambia", "novita", () => prova("driver.novita")];
+        const novita = d.novita && [t`Novità`, "novita", () => prova("driver.novita")];
         const aFuoco = fare.contains(document.activeElement);
         fare.replaceChildren(...(d.vecchio && siApre
-            ? [bottone(`Apri ${suo.nome}`, () => prova("programma.apri", { id: d.marca }), { tipo: "oro" }), menu([["Scaricalo dal sito", "fuori", sito], novita])]
-            : [bottone(d.vecchio ? "Scaricalo dal sito" : "Vai al sito", sito, { icona: "fuori", tipo: d.vecchio ? "oro" : "" }), novita && menu([novita])]).filter(Boolean));
+            ? [bottone(t`Apri ${suo.nome}`, () => prova("programma.apri", { id: d.marca }), { tipo: "oro" }), menu([[t`Scarica dal sito`, "fuori", sito], novita])]
+            : [bottone(d.vecchio ? t`Scarica dal sito` : t`Vai al sito`, sito, { icona: "fuori", tipo: d.vecchio ? "oro" : "" }), novita && menu([novita])]).filter(Boolean));
         if (aFuoco) {
             fare.querySelector("button").focus({ preventScroll: true });
         }
@@ -581,28 +585,30 @@ function rigaDriver() {
     return nodo;
 }
 
-export const nomeDriver = d => `Driver ${d.marca === "amd" ? "AMD" : "NVIDIA"}`;
+export const nomeDriver = d => t`Driver ${d.marca === "amd" ? "AMD" : "NVIDIA"}`;
 
 /** Quello che si dice di un driver, in una riga. */
 export function comeSta(d) {
-    const hai = d.installato && `hai il ${d.installato}`;
-    const uscito = d.quando ? `${d.ultimo} del ${data(d.quando)}` : d.ultimo;
+    const { scheda, installato: mio } = d;
+    const hai = mio ? t`${scheda}: hai il ${mio}.` : `${scheda}.`;
+    const uscito = d.quando ? t`${d.ultimo} del ${data(d.quando)}` : d.ultimo;
     if (!d.ultimo) {
-        return `${d.scheda}${hai ? `: ${hai}` : ""}. ${d.guaio ?? `Chiedo ${d.marca === "amd" ? "ad AMD" : "a NVIDIA"} qual è l'ultimo.`}`;
+        return `${hai} ${d.guaio ?? (d.marca === "amd" ? t`Chiedo ad AMD qual è l'ultimo.` : t`Chiedo a NVIDIA qual è l'ultimo.`)}`;
     }
     if (!d.sicuro) {
-        return `${d.scheda}${hai ? `: ${hai}` : ""}. L'ultimo di AMD è il ${uscito}, ma questa scheda non è nel suo elenco: potrebbe non essere per lei.`;
+        return `${hai} ${t`L'ultimo di AMD è il ${uscito}, ma questa scheda non è nel suo elenco: potrebbe non essere quello giusto.`}`;
     }
-    if (!hai) {
-        return `${d.scheda}: l'ultimo è il ${uscito}.`;
+    if (!mio) {
+        return t`${scheda}: l'ultimo è il ${uscito}.`;
     }
-    return `${d.scheda}: ${d.vecchio ? `${hai}, è uscito il ${uscito}` : d.installato === d.ultimo ? `hai l'ultimo, il ${uscito}` : `${hai}. L'ultimo pubblicato è il ${uscito}`}.`;
+    return d.vecchio ? t`${scheda}: hai il ${mio}, è uscito il ${uscito}.`
+        : mio === d.ultimo ? t`${scheda}: hai l'ultimo, il ${uscito}.` : `${hai} ${t`L'ultimo pubblicato è il ${uscito}.`}`;
 }
 
 const righe = nodo => nodo.querySelectorAll(".programma").forEach(r => r.aggiorna());
 
 function avvisoWinget(posto) {
-    posto.replaceChildren(...[stato.guaio && nota("attenzione", stato.guaio, bottone("Riprova", async e => {
+    posto.replaceChildren(...[stato.guaio && nota("attenzione", stato.guaio, bottone(t`Riprova`, async e => {
         e.target.disabled = true;
         await prova("programmi.controlla");
         e.target.disabled = false;
@@ -625,34 +631,40 @@ export function sezione(id) {
 // --- Aggiornamenti ------------------------------------------------------------------------------------------------
 
 export function aggiornamenti() {
+    const mio = el("div");
     const guaio = el("div");
     const programmi = el("div", { class: "righe" });
     const giochiVecchi = el("div", { class: "righe" });
-    const tutto = bottone("Aggiorna tutto", () => prova("programmi.aggiorna"), { tipo: "oro", icona: "aggiorna" });
-    const controlla = bottone("Controlla adesso", async () => {
+    const tutto = bottone(t`Aggiorna tutto`, () => prova("programmi.aggiorna"), { tipo: "oro", icona: "aggiorna" });
+    const controlla = bottone(t`Controlla adesso`, async () => {
         controlla.disabled = true;
         await prova("programmi.controlla");
         controlla.disabled = false;
         if (!quantiVecchi() && !stato.guaio) {
-            avvisa(stato.driver?.ultimo ? "Programmi e driver sono tutti aggiornati." : "I programmi sono tutti aggiornati.");
+            avvisa(stato.driver?.ultimo ? t`Programmi e driver sono tutti aggiornati.` : t`I programmi sono tutti aggiornati.`);
         }
     }, { icona: "aggiorna" });
     const riassunto = el("p");
     const daSoli = el("p", { class: "da-soli" });
-    const parteProgrammi = el("section", { class: "gruppo" }, el("h2", null, "Programmi"), programmi);
-    const parteDriver = el("section", { class: "gruppo" }, el("h2", null, "Scheda video"), el("div", { class: "righe" }, rigaDriver()));
-    const parteGiochi = el("section", { class: "gruppo" }, el("h2", null, "Giochi"), el("p", null, "Li scarica Steam, quando il gioco è chiuso."), giochiVecchi);
+    const parteProgrammi = el("section", { class: "gruppo" }, el("h2", null, t`Programmi`), programmi);
+    const parteDriver = el("section", { class: "gruppo" }, el("h2", null, t`Scheda video`), el("div", { class: "righe" }, rigaDriver()));
+    const parteGiochi = el("section", { class: "gruppo" }, el("h2", null, t`Giochi`), el("p", null, t`Li aggiorna Steam, quando il gioco è chiuso.`), giochiVecchi);
     const visti = new Set();
 
     const metti = vivo(programmi, p => p.id, () => "", p => riga(p, p.sezione));
     const mettiGiochi = vivo(giochiVecchi, g => g.id, g => `${g.stato} ${Math.round((g.avanzamento ?? 0) * 100)}`, g => el("article", { class: "programma" },
         figura([...g.copertina, "icone/gioco.svg"]),
-        el("div", null, el("p", { class: "nome" }, g.nome), el("p", { class: "testo" }, g.stato === "daAggiornare" ? "Un aggiornamento è in fila." : sottotitolo(g)),
+        el("div", null, el("p", { class: "nome" }, g.nome), el("p", { class: "testo" }, g.stato === "daAggiornare" ? t`L'aggiornamento è in coda.` : sottotitolo(g)),
             g.stato !== "daAggiornare" && barra(g.avanzamento ?? null)),
-        el("div", { class: "fare" }, bottone("Vedi in Steam", () => prova("steam.scaricamenti"), { icona: "fuori" }))));
+        el("div", { class: "fare" }, bottone(t`Vedi i download`, () => prova("steam.scaricamenti"), { icona: "fuori" }))));
 
     function aggiorna() {
         avvisoWinget(guaio);
+        if (stato.nuova && mio.dataset.versione !== stato.nuova) {
+            mio.dataset.versione = stato.nuova;
+            mio.replaceChildren(nota("rombo-mezzo", t`È uscito il Gaming Center ${stato.nuova}. Tu hai la versione ${stato.versione}.`,
+                bottone(t`Scarica dal sito`, () => prova("progetto.scarica"), { tipo: "oro", icona: "fuori" })));
+        }
         // Quelli già aggiornati restano in pagina finché ci sei: sparire sotto il mouse confonde
         vecchi().forEach(p => visti.add(p.id));
         const elenco = vociCatalogo().filter(p => visti.has(p.id));
@@ -667,18 +679,20 @@ export function aggiornamenti() {
         parteProgrammi.hidden = elenco.length === 0;
         parteGiochi.hidden = inSteam.length === 0;
         daSoli.hidden = autonomi.length === 0;
-        daSoli.textContent = autonomi.length === 1 ? `${autonomi[0]} si aggiorna da solo, quindi qui non compare.` : `${elenca(autonomi)} si aggiornano da soli, quindi qui non compaiono.`;
+        daSoli.textContent = autonomi.length === 1 ? t`${autonomi[0]} si aggiorna da solo, quindi qui non compare.` : t`${elenca(autonomi)} si aggiornano da soli, quindi qui non compaiono.`;
         tutto.hidden = daFare.length < 2;
-        const nuovi = daFare.length === 1 ? "Un programma ha una versione nuova" : `${daFare.length} programmi hanno una versione nuova`;
-        riassunto.textContent = !stato.controllato ? "Chiedo a winget quali programmi hanno una versione nuova."
-            : daFare.length ? `${nuovi}${stato.driver?.vecchio ? ", e la scheda video ha un driver nuovo" : ""}.`
-                : stato.driver?.vecchio ? "La scheda video ha un driver nuovo."
-                    : stato.guaio ? "" : inSteam.length ? "I programmi sono tutti aggiornati." : "È tutto aggiornato, programmi e giochi.";
+        const quanti = daFare.length;
+        const driver = stato.driver?.vecchio;
+        riassunto.textContent = !stato.controllato ? t`Chiedo a winget quali programmi hanno una versione nuova.`
+            : quanti === 1 ? driver ? t`Un programma ha una versione nuova, e la scheda video un driver nuovo.` : t`Un programma ha una versione nuova.`
+                : quanti ? driver ? t`${quanti} programmi hanno una versione nuova, e la scheda video un driver nuovo.` : t`${quanti} programmi hanno una versione nuova.`
+                    : driver ? t`C'è un driver nuovo per la scheda video.`
+                        : stato.guaio ? "" : inSteam.length ? t`I programmi sono tutti aggiornati.` : t`È tutto aggiornato, programmi e giochi.`;
     }
 
     aggiorna();
     return {
-        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, "Aggiornamenti"), riassunto, el("div", { class: "azioni" }, tutto, controlla)), guaio, parteProgrammi, parteDriver, parteGiochi, daSoli),
+        nodo: el("div", { class: "dentro" }, el("header", { class: "titolo" }, el("h1", null, t`Aggiornamenti`), riassunto, el("div", { class: "azioni" }, tutto, controlla)), mio, guaio, parteProgrammi, parteDriver, parteGiochi, daSoli),
         notizie: { programmi: aggiorna, lavoro: aggiorna, giochi: aggiorna },
     };
 }
@@ -702,22 +716,36 @@ function bivio(nome, spiega, chiave, strade) {
     return el("div", { class: "regola" }, el("div", null, el("b", null, nome), el("p", null, spiega)), gruppo);
 }
 
+/** Accanto c'è scritto cos'è nell'altra lingua: chi non capisce questa deve poterla trovare. */
+function rigaLingua() {
+    const gruppo = el("div", { class: "scelta", role: "group", "aria-label": t`Lingua` }, [["it", "Italiano"], ["en", "English"]].map(([quale, nome]) =>
+        el("button", { lang: quale, "aria-pressed": String(quale === codice), onclick: async () => {
+            if (quale !== codice && await scegli({ lingua: quale })) {
+                location.reload();
+            }
+        } }, nome)));
+    const spiega = codice === "it" ? el("p", { lang: "en" }, "Choose the language of this window.") : el("p", { lang: "it" }, "Scegli la lingua di questa finestra.");
+    return el("div", { class: "regola" }, el("div", null, el("b", null, t`Lingua`), spiega), gruppo);
+}
+
 export function impostazioni() {
     const { pc } = stato;
-    const pezzi = [pc.processore, pc.schedaVideo && `${pc.schedaVideo}${pc.driver ? `, driver ${pc.driver}` : ""}`, pc.memoria && `${pc.memoria} GB di RAM`, pc.windows].filter(Boolean);
+    const pezzi = [pc.processore, pc.schedaVideo && (pc.driver ? t`${pc.schedaVideo}, driver ${pc.driver}` : pc.schedaVideo), pc.memoria && t`${pc.memoria} GB di RAM`, pc.windows].filter(Boolean);
     return {
-        nodo: el("div", { class: "dentro" }, titolo("Impostazioni"), el("div", { class: "regole" },
-            interruttore("Trailer in sottofondo", "Partono da soli, senza audio, dietro al gioco scelto. Consumano un po' di connessione.", "trailer"),
-            interruttore("Fatti da parte quando gioco", "Quando parte un gioco la finestra si riduce a icona, e torna quando lo chiudi.", "riduci"),
-            bivio("Quando mi riduci a icona", "In background sparisco dalla barra delle applicazioni e resto vicino all'orologio.", "riducendo",
-                [["chiedi", "Chiedi"], ["sfondo", "In background"], ["normale", "Nella barra"]]),
-            bivio("Quando mi chiudi", "In background le installazioni vanno avanti, e i giochi partono anche dalla mia icona.", "chiudendo",
-                [["chiedi", "Chiedi"], ["sfondo", "In background"], ["normale", "Chiudi tutto"]]),
-            interruttore("Avvisi dal background", "Con la finestra nascosta ti dico quando finisco di installare e, ogni sei ore, se c'è una versione nuova di un programma o del driver video.", "avvisi"),
-            pezzi.length > 0 && el("div", { class: "regola" }, el("div", null, el("b", null, "Questo PC"), pezzi.map(p => el("p", null, p)))),
-            el("div", { class: "regola" }, el("div", null, el("b", null, "Diario"), el("p", null, "Un file di testo con quello che è andato storto. Se qualcosa non funziona, dentro c'è il perché.")),
-                bottone("Apri la cartella", () => prova("diario"), { icona: "cartella" })),
-            el("div", { class: "regola" }, el("div", null, el("b", null, `Gaming Center ${stato.versione}, prototipo`),
-                el("p", null, "Fatto da Neferion & Claude AI. Immagini, trailer e prezzi vengono da Steam, i programmi da winget."))))),
+        nodo: el("div", { class: "dentro" }, titolo(t`Impostazioni`), el("div", { class: "regole" },
+            rigaLingua(),
+            interruttore(t`Trailer in sottofondo`, t`Partono da soli, senza audio, dietro al gioco scelto. Consumano un po' di connessione.`, "trailer"),
+            interruttore(t`Riduci la finestra quando parte un gioco`, t`Torna da sola quando chiudi il gioco.`, "riduci"),
+            bivio(t`Quando riduci la finestra`, t`In background sparisco dalla barra delle applicazioni e resto vicino all'orologio.`, "riducendo",
+                [["chiedi", t`Chiedi`], ["sfondo", t`In background`], ["normale", t`Nella barra`]]),
+            bivio(t`Quando chiudi la finestra`, t`In background le installazioni vanno avanti, e i giochi partono anche dalla mia icona.`, "chiudendo",
+                [["chiedi", t`Chiedi`], ["sfondo", t`In background`], ["normale", t`Chiudi tutto`]]),
+            interruttore(t`Notifiche`, t`Con la finestra nascosta ti dico quando finisco di installare e, ogni sei ore, se c'è una versione nuova di un programma o del driver video.`, "avvisi"),
+            pezzi.length > 0 && el("div", { class: "regola" }, el("div", null, el("b", null, t`Questo PC`), pezzi.map(p => el("p", null, p)))),
+            el("div", { class: "regola" }, el("div", null, el("b", null, t`Diario`), el("p", null, t`Un file di testo con gli errori. Se qualcosa non funziona, lì c'è scritto perché.`)),
+                bottone(t`Apri la cartella`, () => prova("diario"), { icona: "cartella" })),
+            el("div", { class: "regola" }, el("div", null, el("b", null, `Gaming Center ${stato.versione}`),
+                el("p", null, t`Fatto da Neferion & Claude AI. Immagini, trailer e prezzi vengono da Steam, i programmi da winget.`)),
+                bottone(t`Codice su GitHub`, () => prova("progetto"), { icona: "fuori" })))),
     };
 }

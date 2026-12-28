@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using GamingCenter.Motore;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.App;
 
@@ -92,7 +93,7 @@ internal sealed class Finestra : Form
         catch (Exception errore)
         {
             diario.Scrivi("finestra", errore);
-            MessageBox.Show(this, $"Il Gaming Center non riesce ad aprirsi.\n\n{errore.Message}\n\nI dettagli sono in {diario.File}", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Dico($"Il Gaming Center non riesce ad aprirsi.\n\n{errore.Message}\n\nI dettagli sono in {diario.File}"), Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }
     }
@@ -141,7 +142,7 @@ internal sealed class Finestra : Form
                 return;
             }
             // Qui si arriva insistendo a domanda aperta: vuol dire sì, o che la pagina si è bloccata e non si vede
-            if (lavora && MessageBox.Show(this, "C'è un'installazione in corso. Se chiudi adesso si ferma a metà.\n\nChiudere lo stesso?", Text,
+            if (lavora && MessageBox.Show(this, Dico("C'è un'installazione in corso. Se chiudi adesso si ferma a metà.\n\nVuoi chiudere lo stesso?"), Text,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {
                 e.Cancel = true;
@@ -194,7 +195,7 @@ internal sealed class Finestra : Form
     private async Task Prepara()
     {
         // GC_EDGE serve alle prove, per collegarsi alla pagina da fuori
-        var opzioni = new CoreWebView2EnvironmentOptions($"--autoplay-policy=no-user-gesture-required {Environment.GetEnvironmentVariable("GC_EDGE")}".Trim(), "it-IT");
+        var opzioni = new CoreWebView2EnvironmentOptions($"--autoplay-policy=no-user-gesture-required {Environment.GetEnvironmentVariable("GC_EDGE")}".Trim(), Modi.Name);
         ambiente = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Cartella, "edge"), opzioni);
         await vista.EnsureCoreWebView2Async(ambiente);
         var web = vista.CoreWebView2;
@@ -367,7 +368,7 @@ internal sealed class Finestra : Form
         Hide();
         if (centro.Presentati())
         {
-            Avvisa(new Avviso("Resto qui, vicino all'orologio", "Con un clic sulla mia icona torno. Se non la vedi, sta dietro la freccina ^.", ""));
+            Avvisa(new Avviso(Dico("Resto qui, vicino all'orologio"), Dico("Clicca sulla mia icona e torno. Se non la vedi, è dietro la freccina ^."), ""));
         }
     }
 
@@ -445,13 +446,13 @@ internal sealed class Finestra : Form
 
     private void SenzaMotore()
     {
-        var scarica = new TaskDialogCommandLinkButton("Scarica WebView2", "Si apre la pagina di Microsoft. Installalo e riapri il Gaming Center.");
-        var chiudi = new TaskDialogCommandLinkButton("Chiudi");
+        var scarica = new TaskDialogCommandLinkButton(Dico("Scarica WebView2"), Dico("Si apre la pagina di Microsoft. Installalo e riapri il Gaming Center."));
+        var chiudi = new TaskDialogCommandLinkButton(Dico("Chiudi"));
         var scelta = TaskDialog.ShowDialog(this, new TaskDialogPage
         {
             Caption = Text,
-            Heading = "Manca un pezzo di Windows",
-            Text = "Il Gaming Center usa WebView2, il motore di Edge, che su questo PC non c'è.",
+            Heading = Dico("Manca un pezzo di Windows"),
+            Text = Dico("Il Gaming Center usa WebView2, il motore di Edge, che su questo PC non c'è."),
             Icon = TaskDialogIcon.Information,
             Buttons = { scarica, chiudi },
         });

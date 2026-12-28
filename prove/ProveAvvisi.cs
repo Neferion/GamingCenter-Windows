@@ -13,6 +13,7 @@ public sealed class ProveAvvisi : IDisposable
     private readonly Pagine rete = new();
     private readonly Programmi programmi;
     private readonly Driver driver;
+    private readonly Proprio proprio;
     private readonly Avvisi avvisi;
     private readonly List<Avviso> arrivati = [];
     private bool voluti = true;
@@ -21,7 +22,8 @@ public sealed class ProveAvvisi : IDisposable
     {
         programmi = new Programmi(Catalogo, winget, windows, new Diario(Path.Combine(cartella, "diario.txt"))) { Pazienza = TimeSpan.Zero };
         driver = new Driver(new HttpClient(rete, disposeHandler: false), windows, new Diario(Path.Combine(cartella, "diario.txt")), cartella);
-        avvisi = new Avvisi(programmi, Catalogo, driver, windows) { Voluti = () => voluti, Ogni = TimeSpan.Zero, Passo = TimeSpan.FromMilliseconds(40) };
+        proprio = new Proprio(new HttpClient(rete, disposeHandler: false), new Diario(Path.Combine(cartella, "diario.txt")), "1.0");
+        avvisi = new Avvisi(programmi, Catalogo, driver, proprio, windows) { Voluti = () => voluti, Ogni = TimeSpan.Zero, Passo = TimeSpan.FromMilliseconds(40) };
         avvisi.Arriva += a => { lock (arrivati) { arrivati.Add(a); } };
     }
 
@@ -100,7 +102,34 @@ public sealed class ProveAvvisi : IDisposable
         avvisi.Comincia();
         await Finche(() => arrivati.Count > 0);
         await Task.Delay(200);
-        Assert.Equal(new Avviso("È uscito il driver 26.12.1", "Per la tua Radeon RX 7900 XTX hai ancora il 26.9.2.", "aggiornamenti"), Assert.Single(arrivati));
+        Assert.Equal(new Avviso("È uscito il driver 26.12.1", "La tua Radeon RX 7900 XTX ha ancora il 26.9.2.", "aggiornamenti"), Assert.Single(arrivati));
+    }
+
+    [Theory]
+    [InlineData("v1.1", "1.1")]
+    [InlineData("v1.10.2", "1.10.2")]
+    [InlineData("v1.0", null)]
+    [InlineData("v0.9", null)]
+    [InlineData("prova", null)]
+    public async Task Sa_se_e_uscita_una_versione_nuova_di_se_stesso(string ultima, string? nuova)
+    {
+        rete[Proprio.Domanda] = $$"""{"tag_name":"{{ultima}}"}""";
+        await proprio.Controlla();
+        Assert.Equal(nuova, proprio.Nuova);
+    }
+
+    [Fact]
+    public async Task Avvisa_una_volta_sola_della_sua_versione_nuova_e_senza_github_sta_zitto()
+    {
+        avvisi.Nascosta = true;
+        avvisi.Comincia();
+        await Finche(() => programmi.Controllato);
+        await Task.Delay(150);
+        Assert.Empty(arrivati);
+        rete[Proprio.Domanda] = """{"tag_name":"v1.1"}""";
+        await Finche(() => arrivati.Count > 0);
+        await Task.Delay(200);
+        Assert.Equal(new Avviso("È uscito il Gaming Center 1.1", "Si scarica dalla pagina degli aggiornamenti.", "aggiornamenti"), Assert.Single(arrivati));
     }
 
     [Fact]
@@ -125,7 +154,7 @@ public sealed class ProveAvvisi : IDisposable
     [Theory]
     [InlineData(2, 0, "Ho finito: 2 programmi a posto", "A posto: B0 e B1.")]
     [InlineData(1, 1, "Ho finito, ma non tutto è andato bene", "A posto: B0. Da riprovare: M0.")]
-    [InlineData(0, 2, "Non è andata bene con 2 programmi", "Da riprovare: M0 e M1.")]
+    [InlineData(0, 2, "Qualcosa è andato storto con 2 programmi", "Da riprovare: M0 e M1.")]
     [InlineData(7, 0, "Ho finito: 7 programmi a posto", "A posto: B0, B1, B2, B3 e altri 3.")]
     public void Il_riassunto_dice_la_verita(int bene, int male, string titolo, string testo)
     {
@@ -136,7 +165,7 @@ public sealed class ProveAvvisi : IDisposable
     [Fact]
     public void Chi_aspetta_una_risposta_non_e_ancora_installato() =>
         Assert.Equal(new Avviso("Battle.net aspetta una tua risposta", "Rispondi.", "negozi"),
-            Avvisi.Racconta([new Lavoro("battlenet", "Battle.net", Cosa.Installa, Fase.Finito) { InSospeso = true, Messaggio = "Rispondi." }], _ => "negozi"));
+            Avvisi.Racconta([new Lavoro("battlenet", "Battle.net", Cosa.Installa, Fase.Finito) { InSospeso = true, Messaggio = Detto.Nome("Rispondi.") }], _ => "negozi"));
 
     private bool Finito(string id) => programmi.Lavori().FirstOrDefault(l => l.Id == id) is { InCorso: false };
 

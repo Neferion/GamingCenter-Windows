@@ -180,7 +180,7 @@ internal sealed class SistemaWindows : ISistema
         }
         catch (Win32Exception e)
         {
-            throw new Problema("Windows non riesce ad aprirlo. Se riguarda un gioco, controlla che Steam sia installato.", e);
+            throw new Problema("Windows non riesce ad aprirlo. Se è un gioco, controlla che Steam sia installato.", e);
         }
     }
 

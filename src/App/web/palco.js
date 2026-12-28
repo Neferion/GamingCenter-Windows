@@ -1,6 +1,7 @@
 // Il palco: il gioco scelto riempie lo sfondo, e dopo un attimo parte il suo trailer.
 
-import { barra, bottone, el, figura, gemma, menu, ore, quandoFu, segno } from "./pezzi.js";
+import { t } from "./lingua.js";
+import { barra, bottone, el, figura, gemma, maiuscola, menu, ore, quandoFu, segno } from "./pezzi.js";
 import { calma, chiediConferma, prova, stato, vai } from "./stato.js";
 import { suona } from "./video.js";
 import { apriCinema, cinemaAperto } from "./cinema.js";
@@ -9,23 +10,24 @@ const ATTESA = 1300;
 
 /** Una riga su un gioco, detta come la direbbe una persona. */
 export function frase(gioco) {
-    const giocato = gioco.minuti > 0 ? `${ore(gioco.minuti)} di gioco` : "";
-    const ultima = gioco.ultima > 0 ? `l'ultima volta ${quandoFu(gioco.ultima)}` : "";
-    const storia = [giocato, ultima].filter(Boolean).join(", ");
+    const giocato = gioco.minuti > 0 && t`${ore(gioco.minuti)} di gioco`;
+    const ultima = gioco.ultima > 0 && t`l'ultima volta ${quandoFu(gioco.ultima)}`;
+    const storia = giocato || ultima ? `${maiuscola([giocato, ultima].filter(Boolean).join(", "))}.` : "";
+    const insieme = (...frasi) => frasi.filter(Boolean).join(" ");
     if (stato.acceso === gioco.id) {
-        return `È aperto adesso.${storia ? ` ${storia}.` : ""}`;
+        return insieme(t`È aperto adesso.`, storia);
     }
     switch (gioco.stato) {
         case "inArrivo":
-            return "Steam lo sta scaricando.";
+            return t`Steam lo sta scaricando.`;
         case "inPausa":
-            return "Il download è in pausa.";
+            return t`Il download è in pausa.`;
         case "daAggiornare":
-            return `C'è un aggiornamento: Steam lo scarica prima di farti giocare.${storia ? ` ${storia}.` : ""}`;
+            return insieme(t`C'è un aggiornamento: Steam lo scarica prima di farti giocare.`, storia);
         case "assente":
-            return storia ? `${storia}. Ora non è installato.` : "È nella tua libreria, ma non su questo PC.";
+            return storia ? insieme(storia, t`Ora non è installato.`) : t`È nella tua libreria, ma non su questo PC.`;
         default:
-            return storia ? `${storia}.` : "È pronto, e non l'hai ancora aperto.";
+            return storia || t`È pronto, ma non l'hai ancora aperto.`;
     }
 }
 
@@ -37,23 +39,23 @@ function principale(gioco) {
     switch (gioco.stato) {
         case "inArrivo":
         case "inPausa":
-            return gemma("Vedi il download", () => prova("steam.scaricamenti"), { icona: "installa" });
+            return gemma(t`Vedi il download`, () => prova("steam.scaricamenti"), { icona: "installa" });
         case "assente":
-            return gemma("Installa", () => prova("gioco.installa", { id: gioco.id }), { icona: "installa" });
+            return gemma(t`Installa`, () => prova("gioco.installa", { id: gioco.id }), { icona: "installa" });
         default:
             return stato.acceso === gioco.id
-                ? gemma("In corso", () => { }, { disabled: true })
-                : gemma("Gioca", () => gioca(gioco));
+                ? gemma(t`In gioco`, () => { }, { disabled: true })
+                : gemma(t`Gioca`, () => gioca(gioco));
     }
 }
 
 export function altreAzioni(gioco) {
     const sulDisco = gioco.stato !== "assente";
     return menu([
-        ["Pagina su Steam", "fuori", () => prova("gioco.negozio", { id: gioco.id })],
-        sulDisco && ["Cartella del gioco", "cartella", () => prova("gioco.cartella", { id: gioco.id })],
-        sulDisco && ["Disinstalla", "togli", async () => {
-            if (await chiediConferma(`Disinstallare ${gioco.nome}?`, "Se ne occupa Steam, che ti chiede conferma. Il gioco resta nella tua libreria.", "Vai a Steam")) {
+        [t`Pagina su Steam`, "fuori", () => prova("gioco.negozio", { id: gioco.id })],
+        sulDisco && [t`Cartella del gioco`, "cartella", () => prova("gioco.cartella", { id: gioco.id })],
+        sulDisco && [t`Disinstalla`, "togli", async () => {
+            if (await chiediConferma(t`Disinstallare ${gioco.nome}?`, t`Se ne occupa Steam, che ti chiederà conferma. Il gioco resta nella tua libreria.`, t`Vai a Steam`)) {
                 prova("gioco.togli", { id: gioco.id });
             }
         }],
@@ -98,8 +100,8 @@ export class Palco {
             this.progresso = gioco.stato === "inArrivo" || gioco.stato === "inPausa" ? barra(gioco.avanzamento ?? null) : null,
             el("div", { class: "azioni" },
                 principale(gioco),
-                gioco.trailer && bottone("Trailer", () => apriCinema(gioco.id, 0), { icona: "avvia" }),
-                this.intero ? altreAzioni(gioco) : bottone("Scheda", () => vai(`gioco/${gioco.id}`))),
+                gioco.trailer && bottone(t`Trailer`, () => apriCinema(gioco.id, 0), { icona: "avvia" }),
+                this.intero ? altreAzioni(gioco) : bottone(t`Dettagli`, () => vai(`gioco/${gioco.id}`))),
         ]);
         this.progresso?.metti(gioco.avanzamento ?? null);
     }
@@ -110,10 +112,10 @@ export class Palco {
         this.#racconta(articolo.nome, logo, "", () => [
             articolo.descrizione && !this.intero && el("p", { class: "frase" }, articolo.descrizione),
             el("div", { class: "azioni" },
-                gemma(articolo.gratis && !articolo.atteso ? "Installa" : "Vedi su Steam",
+                gemma(articolo.gratis && !articolo.atteso ? t`Installa` : t`Vedi su Steam`,
                     () => prova(articolo.gratis && !articolo.atteso && stato.giochi.ceSteam ? "gioco.installa" : "gioco.negozio", { id: articolo.id }),
                     { icona: articolo.gratis && !articolo.atteso ? "installa" : "fuori" }),
-                articolo.trailer.length > 0 && bottone("Trailer", () => apriCinema(articolo.id, 0), { icona: "avvia" })),
+                articolo.trailer.length > 0 && bottone(t`Trailer`, () => apriCinema(articolo.id, 0), { icona: "avvia" })),
         ]);
     }
 
@@ -232,7 +234,7 @@ export class Palco {
     }
 
     #segnaAudio() {
-        const nome = this.#muto ? "Accendi l'audio" : "Spegni l'audio";
+        const nome = this.#muto ? t`Attiva l'audio` : t`Disattiva l'audio`;
         this.audio.replaceChildren(segno(this.#muto ? "muto" : "audio"));
         this.audio.title = nome;
         this.audio.setAttribute("aria-label", nome);

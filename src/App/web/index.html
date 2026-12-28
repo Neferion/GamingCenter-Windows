@@ -9,27 +9,27 @@
     <script type="module" src="app.js"></script>
 </head>
 <body>
-    <nav class="lato" id="lato" aria-label="Sezioni">
+    <nav class="lato" id="lato" data-t aria-label="Sezioni">
         <div class="marchio"><img src="icone/gaming-center.svg" alt="" width="28" height="28"><span>Gaming Center</span></div>
         <div class="voci" id="voci"></div>
         <div class="lavori" id="lavori" aria-live="polite"></div>
     </nav>
 
     <header class="cima" id="cima">
-        <button class="tondo" id="indietro" aria-label="Indietro" title="Indietro" hidden><svg><use href="icone/segni.svg#indietro"/></svg></button>
-        <button class="cerca" id="cerca"><svg><use href="icone/segni.svg#cerca"/></svg><span>Cerca un gioco o un programma</span><kbd>Ctrl K</kbd></button>
+        <button class="tondo" id="indietro" data-t aria-label="Indietro" title="Indietro" hidden><svg><use href="icone/segni.svg#indietro"/></svg></button>
+        <button class="cerca" id="cerca"><svg><use href="icone/segni.svg#cerca"/></svg><span data-t>Cerca un gioco o un programma</span><kbd>Ctrl K</kbd></button>
         <div class="finestra" id="finestra">
-            <button data-cosa="riduci" aria-label="Riduci a icona" title="Riduci a icona"><svg><use href="icone/segni.svg#rombo-mezzo"/></svg></button>
-            <button data-cosa="ingrandisci" aria-label="Ingrandisci" title="Ingrandisci"><svg><use href="icone/segni.svg#rombo-vuoto"/></svg></button>
-            <button data-cosa="chiudi" aria-label="Chiudi" title="Chiudi"><svg><use href="icone/segni.svg#rombo-pieno"/></svg></button>
+            <button data-cosa="riduci" data-t aria-label="Riduci a icona" title="Riduci a icona"><svg><use href="icone/segni.svg#rombo-mezzo"/></svg></button>
+            <button data-cosa="ingrandisci" data-t aria-label="Ingrandisci" title="Ingrandisci"><svg><use href="icone/segni.svg#rombo-vuoto"/></svg></button>
+            <button data-cosa="chiudi" data-t aria-label="Chiudi" title="Chiudi"><svg><use href="icone/segni.svg#rombo-pieno"/></svg></button>
         </div>
     </header>
 
     <main id="pagina" tabindex="-1"></main>
 
     <div class="avvisi" id="avvisi" role="status" aria-live="polite"></div>
-    <dialog class="ricerca" id="ricerca" aria-label="Cerca"></dialog>
-    <dialog class="cinema" id="cinema" aria-label="Trailer e foto"></dialog>
+    <dialog class="ricerca" id="ricerca" data-t aria-label="Cerca"></dialog>
+    <dialog class="cinema" id="cinema" data-t aria-label="Trailer e immagini"></dialog>
     <dialog class="domanda" id="domanda"></dialog>
     <dialog class="domanda saluto" id="saluto" aria-labelledby="saluto-titolo"></dialog>
 </body>

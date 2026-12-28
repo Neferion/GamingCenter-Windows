@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.Motore;
 
@@ -20,6 +21,9 @@ public enum Sparendo
 /// <summary>Le scelte della persona.</summary>
 public sealed record Impostazioni
 {
+    /// <summary>it o en. Null finché la persona non sceglie: allora vale quella di Windows.</summary>
+    public string? Lingua { get; init; }
+
     /// <summary>I trailer partono da soli, senza audio, dietro al gioco scelto.</summary>
     public bool Trailer { get; init; } = true;
 
@@ -48,7 +52,7 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "0.3";
+    public const string Versione = "1.0";
 
     private readonly string cartella;
     private readonly ISistema sistema;
@@ -58,9 +62,10 @@ public sealed class Centro : IDisposable
     public Centro(string cartella, ISistema sistema, IWinget winget, HttpClient? rete = null, string anthropic = Assistente.Anthropic)
     {
         (this.cartella, this.sistema) = (cartella, sistema);
-        this.rete = rete ?? CreaRete();
         Diario = new Diario(Path.Combine(cartella, "diario.txt"));
         Scelte = Dati.Leggi<Impostazioni>(FileScelte) ?? new Impostazioni();
+        Parla(Scelte.Lingua ?? DiWindows);
+        this.rete = rete ?? CreaRete();
         Catalogo = Catalogo.Carica();
         Negozio = new Negozio(this.rete, Path.Combine(cartella, "negozio"));
         Giochi = new Giochi(sistema, Negozio, Diario);
@@ -68,13 +73,15 @@ public sealed class Centro : IDisposable
         Catture = new Catture(Giochi, Negozio, sistema);
         Figure = new Figure(Giochi, Programmi, Catture, Catalogo, sistema, this.rete, cartella);
         Driver = new Driver(this.rete, sistema, Diario, cartella);
-        Avvisi = new Avvisi(Programmi, Catalogo, Driver, sistema) { Voluti = () => Scelte.Avvisi };
+        Proprio = new Proprio(this.rete, Diario);
+        Avvisi = new Avvisi(Programmi, Catalogo, Driver, Proprio, sistema) { Voluti = () => Scelte.Avvisi };
         Assistente = new Assistente(this.rete, sistema, Giochi, Programmi, Driver, Catalogo, Negozio, Diario, cartella, anthropic);
         Giochi.Cambiati += () => Avvisa("giochi");
         Giochi.Acceso += id => Avvisa("acceso", id);
         Programmi.Cambiati += () => Avvisa("programmi");
         Programmi.Avanza += lavoro => Avvisa("lavoro", lavoro);
         Driver.Cambiato += () => Avvisa("driver");
+        Proprio.Cambiata += () => Avvisa("nuova", Proprio.Nuova);
         Assistente.Dice += cosa => Avvisa("ia", cosa);
         comandi = Comandi();
     }
@@ -90,6 +97,7 @@ public sealed class Centro : IDisposable
     public Giochi Giochi { get; }
     public Programmi Programmi { get; }
     public Driver Driver { get; }
+    public Proprio Proprio { get; }
     public Catture Catture { get; }
     public Figure Figure { get; }
     public Avvisi Avvisi { get; }
@@ -112,7 +120,7 @@ public sealed class Centro : IDisposable
             MaxResponseContentBufferSize = 32 * 1024 * 1024,
         };
         rete.DefaultRequestHeaders.UserAgent.ParseAdd($"Mozilla/5.0 (Windows NT 10.0; Win64; x64) GamingCenter/{Versione}");
-        rete.DefaultRequestHeaders.AcceptLanguage.ParseAdd("it-IT,it;q=0.9,en;q=0.5");
+        rete.DefaultRequestHeaders.AcceptLanguage.ParseAdd(InInglese ? "en-US,en;q=0.9" : "it-IT,it;q=0.9,en;q=0.5");
         return rete;
     }
 
@@ -123,6 +131,7 @@ public sealed class Centro : IDisposable
         Avvisi.Comincia();
         _ = Task.Run(() => Programmi.Controlla());
         _ = Task.Run(Driver.Comincia);
+        _ = Task.Run(() => Proprio.Controlla());
     }
 
     /// <summary>La finestra è tornata davanti: si guarda cosa è cambiato intanto.</summary>
@@ -160,7 +169,7 @@ public sealed class Centro : IDisposable
         catch (Exception e)
         {
             Diario.Scrivi(nome.Length > 0 ? nome : "finestra", e);
-            var testo = e is Problema ? e.Message : "Qualcosa è andato storto. I dettagli sono nel diario, dalle impostazioni.";
+            var testo = e is Problema p ? p.Testo : Dico(Programmi.Storto);
             return JsonSerializer.Serialize(new { n = numero, ok = false, e = testo }, Dati.Json);
         }
     }
@@ -177,6 +186,8 @@ public sealed class Centro : IDisposable
 
     private Dictionary<string, Func<JsonNode?, Task<object?>>> Comandi() => new()
     {
+        // La pagina la chiede prima di tutto il resto: le frasi le ha scritte in italiano, e se serve si porta via il dizionario
+        ["lingua"] = _ => Subito(new { codice = Codice, luogo = Modi.Name, parole = InInglese ? Parole : null }),
         ["avvio"] = _ => Subito(new
         {
             versione = Versione,
@@ -184,6 +195,7 @@ public sealed class Centro : IDisposable
             giochi = Giochi.Elenco(),
             programmi = StatoProgrammi(),
             driver = Driver.Stato,
+            nuova = Proprio.Nuova,
             scelte = Scelte,
             pc = sistema.Pc,
         }),
@@ -191,7 +203,7 @@ public sealed class Centro : IDisposable
         ["programmi"] = _ => Subito(StatoProgrammi()),
         ["programmi.controlla"] = async _ =>
         {
-            await Task.WhenAll(Programmi.Controlla(), Driver.Controlla());
+            await Task.WhenAll(Programmi.Controlla(), Driver.Controlla(), Proprio.Controlla());
             return StatoProgrammi();
         },
 
@@ -216,7 +228,7 @@ public sealed class Centro : IDisposable
             a.Gioco,
             a.Nome,
             a.Catture,
-            Da = a.Catture.GroupBy(c => c.Da).Select(g => new { Nome = g.Key, Quanti = g.Count() }),
+            Da = a.Catture.GroupBy(c => c.Da).Select(g => new { Chiave = g.Key, Nome = Catture.Posto(g.Key), Quanti = g.Count() }),
         } : null,
         ["screenshot.cartella"] = async d => MostraScreenshot((await Album(Parola(d, "album")))?.Catture.FirstOrDefault(c => c.Da == Parola(d, "da"))?.File),
         ["screenshot.mostra"] = d => Subito(MostraScreenshot(Catture.File(Parola(d, "chiave")))),
@@ -227,7 +239,7 @@ public sealed class Centro : IDisposable
             return await Screenshot();
         },
 
-        ["scopri"] = async _ => (await Negozio.Vetrine()).Select(v => new { v.Titolo, v.Testo, Giochi = Riassunti(v.Giochi) }),
+        ["scopri"] = async _ => (await Negozio.Vetrine()).Select(v => new { Titolo = Dico(v.Titolo), Testo = Dico(v.Testo), Giochi = Riassunti(v.Giochi) }),
         ["scopri.cerca"] = async d => Riassunti(await Negozio.Cerca(Parola(d, "testo"))),
 
         ["programmi.cerca"] = d => Subito(Catalogo.Cerca(Parola(d, "testo")).Where(DaMostrare).Select(p => p.Id)),
@@ -260,6 +272,8 @@ public sealed class Centro : IDisposable
         ["ia.console"] = _ => Fatto(() => sistema.Apri("https://platform.claude.com/settings/keys")),
 
         ["scelte"] = d => Subito(Scegli(d)),
+        ["progetto"] = _ => Fatto(() => sistema.Apri(Proprio.Pagina)),
+        ["progetto.scarica"] = _ => Fatto(() => sistema.Apri($"{Proprio.Pagina}/releases/latest")),
         ["diario"] = _ => Fatto(() => sistema.ApriCartella(cartella)),
         ["finestra"] = d => Fatto(() => PerLaFinestra?.Invoke(Parola(d, "cosa"))),
     };
@@ -278,16 +292,24 @@ public sealed class Centro : IDisposable
     private IEnumerable<object> Sezioni() => Catalogo.Sezioni.Select(s => new
     {
         s.Id,
-        s.Titolo,
-        s.Testo,
+        Titolo = Dico(s.Titolo),
+        Testo = Dico(s.Testo),
         Gruppi = s.Gruppi.Select(g => new
         {
-            g.Titolo,
-            g.Testo,
+            Titolo = Dico(g.Titolo),
+            Testo = g.Testo is null ? null : Dico(g.Testo),
             g.Driver,
             Programmi = g.Programmi.Where(DaMostrare).Select(p => new
             {
-                p.Id, p.Nome, p.Testo, p.Sito, Installabile = p.Winget is not null, p.DaSolo, p.Perdi, Negozio = p.Negozio is not null, Pagina = p.Pagina is not null, Guida = p.Guida is not null,
+                p.Id,
+                p.Nome,
+                Testo = Dico(p.Testo),
+                Installabile = p.Winget is not null,
+                p.DaSolo,
+                Perdi = p.Perdi is null ? null : Dico(p.Perdi),
+                Negozio = p.Negozio is not null,
+                Pagina = p.Pagina is not null,
+                Guida = p.Guida is not null,
             }),
         }),
     });
@@ -299,7 +321,7 @@ public sealed class Centro : IDisposable
     {
         var gioco = Giochi.Elenco().Giochi.FirstOrDefault(g => g.Id == id);
         Articolo? articolo = null;
-        string? guaio = null;
+        Detto? guaio = null;
         try
         {
             articolo = await Negozio.Articolo(id);
@@ -307,7 +329,7 @@ public sealed class Centro : IDisposable
         catch (Problema p) when (gioco is not null)
         {
             // Il gioco c'è: la scheda si apre lo stesso, solo più povera
-            guaio = p.Message;
+            guaio = p.Testo;
         }
         if (gioco is null && articolo is null)
         {
@@ -336,15 +358,27 @@ public sealed class Centro : IDisposable
         });
     }
 
-    private Impostazioni Scegli(JsonNode? nuove) => Tieni(Scelte with
+    private Impostazioni Scegli(JsonNode? nuove)
     {
-        Trailer = (bool?)nuove?["trailer"] ?? Scelte.Trailer,
-        Riduci = (bool?)nuove?["riduci"] ?? Scelte.Riduci,
-        Riducendo = Enum.TryParse<Sparendo>(Parola(nuove, "riducendo"), true, out var riducendo) ? riducendo : Scelte.Riducendo,
-        Chiudendo = Enum.TryParse<Sparendo>(Parola(nuove, "chiudendo"), true, out var chiudendo) ? chiudendo : Scelte.Chiudendo,
-        Avvisi = (bool?)nuove?["avvisi"] ?? Scelte.Avvisi,
-        Volume = Math.Clamp((int?)nuove?["volume"] ?? Scelte.Volume, 0, 100),
-    });
+        var scelte = Tieni(Scelte with
+        {
+            Lingua = Parola(nuove, "lingua") is Italiano or Inglese ? Parola(nuove, "lingua") : Scelte.Lingua,
+            Trailer = (bool?)nuove?["trailer"] ?? Scelte.Trailer,
+            Riduci = (bool?)nuove?["riduci"] ?? Scelte.Riduci,
+            Riducendo = Enum.TryParse<Sparendo>(Parola(nuove, "riducendo"), true, out var riducendo) ? riducendo : Scelte.Riducendo,
+            Chiudendo = Enum.TryParse<Sparendo>(Parola(nuove, "chiudendo"), true, out var chiudendo) ? chiudendo : Scelte.Chiudendo,
+            Avvisi = (bool?)nuove?["avvisi"] ?? Scelte.Avvisi,
+            Volume = Math.Clamp((int?)nuove?["volume"] ?? Scelte.Volume, 0, 100),
+        });
+        if ((scelte.Lingua ?? DiWindows) != Codice)
+        {
+            // La pagina si ricarica da sé, e la conversazione con Claude con lei: ricomincia in quella nuova
+            Parla(scelte.Lingua!);
+            Assistente.Ricomincia();
+            Giochi.Traduci();
+        }
+        return scelte;
+    }
 
     private Impostazioni Tieni(Impostazioni nuove)
     {
@@ -375,7 +409,7 @@ public sealed class Centro : IDisposable
 
     private async Task<bool> Aggiungi()
     {
-        if (await Task.Run(() => sistema.ScegliCartella("Dove tieni gli screenshot?")) is not { } cartella)
+        if (await Task.Run(() => sistema.ScegliCartella(Dico("Dove tieni gli screenshot?"))) is not { } cartella)
         {
             return false;
         }
@@ -386,7 +420,7 @@ public sealed class Centro : IDisposable
     private void Sito(string id)
     {
         var programma = Catalogo.Trova(id) ?? throw new Problema("Questo programma non è nel catalogo.");
-        sistema.Apri(programma.Negozio is null ? programma.Sito : $"ms-windows-store://pdp/?ProductId={programma.Negozio}");
+        sistema.Apri(programma.Negozio is null ? Dico(programma.Sito) : $"ms-windows-store://pdp/?ProductId={programma.Negozio}");
     }
 
     /// <summary>Dalla finestra arrivano solo indirizzi di Steam: gli altri non si aprono.</summary>

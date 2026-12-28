@@ -164,7 +164,7 @@ public sealed class ProveProgrammi : IDisposable
         winget.Guasto = "Il download non è riuscito.";
         programmi.Metti("obs", Cosa.Installa);
         await Finche(() => Stato("obs").Lavoro is { InCorso: false });
-        Assert.Equal((Fase.Fallito, "Il download non è riuscito."), (Stato("obs").Lavoro!.Fase, Stato("obs").Lavoro!.Messaggio));
+        Assert.Equal((Fase.Fallito, "Il download non è riuscito."), (Stato("obs").Lavoro!.Fase, Stato("obs").Lavoro!.Messaggio?.Italiano));
         programmi.Scorda("obs");
         Assert.Null(Stato("obs").Lavoro);
     }
@@ -175,7 +175,7 @@ public sealed class ProveProgrammi : IDisposable
         winget.Muto = "Su questo PC manca winget.";
         windows.Menu.Add("Steam");
         await programmi.Controlla();
-        Assert.Equal("Su questo PC manca winget.", programmi.Guaio);
+        Assert.Equal("Su questo PC manca winget.", programmi.Guaio?.Italiano);
         Assert.Equal(Presenza.Presente, Stato("steam").Presenza);
         winget.Muto = null;
         await programmi.Controlla();

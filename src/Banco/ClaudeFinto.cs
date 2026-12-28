@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using GamingCenter.Motore;
 
 namespace GamingCenter.Banco;
 
@@ -48,13 +49,16 @@ internal static class ClaudeFinto
                 await Fine(c, "tool_use");
                 return;
             }
-            const string risposta = "Con un'ora sola lascerei stare Baldur's Gate 3: è giusto il tempo di un combattimento.\n\n" +
+            var risposta = Lingua.InInglese ? "With only an hour I'd leave Baldur's Gate 3 alone: that's just enough for one fight.\n\n" +
+                "I'd open **Stardew Valley**. You haven't touched it since November, it's small and it suits short evenings. " +
+                "If you want something faster, Cyberpunk 2077 is fine, but Steam has to finish the update first.\n\n- Stardew Valley: calm\n- Cyberpunk 2077: lively\n- ELDEN RING: only if you're patient"
+                : "Con un'ora sola lascerei stare Baldur's Gate 3: è giusto il tempo di un combattimento.\n\n" +
                 "Io aprirei **Stardew Valley**. Non lo tocchi da novembre, pesa poco e si presta alle serate corte. " +
                 "Se invece vuoi un giro più intenso, Cyberpunk 2077 va bene, ma prima Steam deve finire l'aggiornamento.\n\n- Stardew Valley: calmo\n- Cyberpunk 2077: movimentato\n- ELDEN RING: solo se hai pazienza";
             var pezzi = risposta.Split(' ').Select(p => Delta("text_delta", "text", p + " ")).ToArray();
             if (ultima.AsArray().Any(b => ((string?)b?["content"] ?? "").Contains("sotto la risposta", StringComparison.Ordinal)))
             {
-                await Blocco(c, n++, new JsonObject { ["type"] = "text", ["text"] = "" }, Delta("text_delta", "text", "Buona serata."));
+                await Blocco(c, n++, new JsonObject { ["type"] = "text", ["text"] = "" }, Delta("text_delta", "text", Lingua.InInglese ? "Have fun." : "Buona serata."));
                 await Fine(c, "end_turn");
                 return;
             }

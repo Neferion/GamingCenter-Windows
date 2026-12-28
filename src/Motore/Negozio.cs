@@ -53,7 +53,8 @@ public sealed record Vetrina(string Titolo, string Testo, IReadOnlyList<Articolo
 /// <summary>
 /// Il negozio di Steam, dalle pagine che Steam lascia leggere a tutti: nomi, immagini, foto, trailer e giudizi.
 /// Non serve nessuna chiave e non si manda nessun account. Quello che arriva resta in una cartella, per aprirsi subito
-/// la volta dopo e per funzionare anche senza rete.
+/// la volta dopo e per funzionare anche senza rete. Descrizioni, generi e prezzi sono scritti nella lingua della finestra e per il Paese
+/// impostato in Windows: ogni lingua ha la sua cartella.
 /// </summary>
 public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvider? orologio = null)
 {
@@ -66,8 +67,6 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
 
     // Nudità, contenuti sessuali e simili: vere, ma non aiutano a scegliere un gioco
     private static readonly HashSet<int> DaTacere = [5611, 6650, 9130, 12095, 24904];
-
-    private static readonly object Contesto = new { language = "italian", country_code = "IT", steam_realm = 1 };
 
     private static readonly object Tutto = new
     {
@@ -82,9 +81,9 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
     };
 
     private readonly TimeProvider orologio = orologio ?? TimeProvider.System;
-    private readonly Dictionary<int, Articolo> noti = [];
+    private readonly Dictionary<(string Lingua, int Numero), Articolo> noti = [];
+    private readonly Dictionary<string, Dictionary<int, string>> etichette = [];
     private readonly Lock chiave = new();
-    private Dictionary<int, string>? etichette;
 
     /// <summary>
     /// Le schede di tanti giochi insieme. Quelle recenti vengono dal disco; se Steam non risponde vanno bene anche le vecchie.
@@ -142,7 +141,7 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
         {
             return [];
         }
-        var risposta = await Chiedi($"https://store.steampowered.com/api/storesearch/?l=italian&cc=IT&term={Uri.EscapeDataString(testo)}", stop);
+        var risposta = await Chiedi($"https://store.steampowered.com/api/storesearch/?l={Parlata(Lingua.Codice)}&cc={Lingua.Paese}&term={Uri.EscapeDataString(testo)}", stop);
         var numeri = Elenco(risposta?["items"]).Where(v => Parola(v["type"]) == "app").Select(v => (int)Intero(v["id"])).ToList();
         var schede = await Articoli(numeri, stop);
         return [.. numeri.Distinct().Where(schede.ContainsKey).Select(n => schede[n]).Where(a => a is { EUnGioco: true, Vietato: false })];
@@ -151,23 +150,25 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
     /// <summary>Cosa va forte adesso, per chi vuole scoprire qualcosa o ha un PC appena formattato.</summary>
     public async Task<IReadOnlyList<Vetrina>> Vetrine(CancellationToken stop = default)
     {
-        var file = Path.Combine(cartella, "vetrine.json");
+        var lingua = Lingua.Codice;
+        var file = Path.Combine(CartellaDi(lingua), "vetrine.json");
         if (Dati.Leggi<VetrineSalvate>(file) is { } pronte && Adesso - pronte.Preso < Fresco.TotalSeconds / 4 && pronte.Elenco.Count > 0)
         {
             return pronte.Elenco;
         }
-        var giocati = Classifica("ISteamChartsService/GetMostPlayedGames/v1/", new { context = Contesto }, stop);
-        var venduti = Classifica("IStoreTopSellersService/GetWeeklyTopSellers/v1/", new { country_code = "IT", context = Contesto, page_count = 40 }, stop);
-        var scontati = Interroga(new { released_only = true, type_filters = Giochi, price_filters = new { min_discount_percent = 50 } }, stop);
-        var attesi = Interroga(new { coming_soon_only = true, type_filters = Giochi }, stop);
+        var giocati = Classifica("ISteamChartsService/GetMostPlayedGames/v1/", new { context = Contesto(lingua) }, stop);
+        var venduti = Classifica("IStoreTopSellersService/GetWeeklyTopSellers/v1/", new { country_code = Lingua.Paese, context = Contesto(lingua), page_count = 40 }, stop);
+        var scontati = Interroga(lingua, new { released_only = true, type_filters = Giochi, price_filters = new { min_discount_percent = 50 } }, stop);
+        var attesi = Interroga(lingua, new { coming_soon_only = true, type_filters = Giochi }, stop);
         var vetrine = new List<Vetrina>();
         Problema? guaio = null;
+        // Restano in italiano anche nel file: si traducono quando si mostrano
         foreach (var (titolo, spiega, numeri) in new[]
         {
-            ("I più giocati", "Quelli con più persone dentro, in tutto il mondo.", giocati),
-            ("I più venduti in Italia", "La classifica di questa settimana.", venduti),
-            ("In offerta", "A metà prezzo o meno.", scontati),
-            ("In arrivo", "I più attesi fra quelli che devono ancora uscire.", attesi),
+            ("I più giocati", "Quelli con più giocatori in questo momento, in tutto il mondo.", giocati),
+            ("I più venduti", "La classifica della settimana nel tuo Paese.", venduti),
+            ("In offerta", "A metà prezzo o anche meno.", scontati),
+            ("In uscita", "I più attesi fra quelli non ancora usciti.", attesi),
         })
         {
             try
@@ -187,7 +188,7 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
         }
         if (vetrine.Count == 0)
         {
-            return Dati.Leggi<VetrineSalvate>(file)?.Elenco ?? throw guaio ?? new Problema("Steam non ha mandato nessun gioco. Riprova fra poco.");
+            return Dati.Leggi<VetrineSalvate>(file)?.Elenco ?? throw guaio ?? new Problema("Da Steam non è arrivato nessun gioco. Riprova fra poco.");
         }
         Dati.Scrivi(file, new VetrineSalvate(Adesso, vetrine));
         return vetrine;
@@ -209,6 +210,11 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
 
     private sealed record VetrineSalvate(long Preso, List<Vetrina> Elenco);
 
+    /// <summary>La lingua, come la chiama Steam.</summary>
+    private static string Parlata(string lingua) => lingua == Lingua.Italiano ? "italian" : "english";
+
+    private static object Contesto(string lingua) => new { language = Parlata(lingua), country_code = Lingua.Paese, steam_realm = 1 };
+
     private static object Giochi => new { include_games = true };
 
     private long Adesso => orologio.GetUtcNow().ToUnixTimeSeconds();
@@ -216,23 +222,28 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
     private bool Recente(Articolo? articolo) =>
         articolo is not null && Adesso - articolo.Preso < (articolo.Esiste ? Fresco : Fresco * 7).TotalSeconds;
 
-    private string FileDi(int numero) => Path.Combine(cartella, "giochi", numero.ToString(CultureInfo.InvariantCulture) + ".json");
+    private string CartellaDi(string lingua) => lingua == Lingua.Italiano ? cartella : Path.Combine(cartella, lingua);
+
+    private string FileDi(int numero, string lingua) => Path.Combine(CartellaDi(lingua), "giochi", numero.ToString(CultureInfo.InvariantCulture) + ".json");
 
     private Articolo? Noto(int numero)
     {
+        var lingua = Lingua.Codice;
         lock (chiave)
         {
-            if (noti.TryGetValue(numero, out var articolo))
+            if (noti.TryGetValue((lingua, numero), out var articolo))
             {
                 return articolo;
             }
         }
-        var letto = Dati.Leggi<Articolo>(FileDi(numero));
+        // Appena cambiata lingua c'è solo la scheda nell'altra: nome e copertina vanno bene, e intanto si richiede. Vecchia, così si rinfresca
+        var letto = Dati.Leggi<Articolo>(FileDi(numero, lingua))
+            ?? (Dati.Leggi<Articolo>(FileDi(numero, lingua == Lingua.Italiano ? Lingua.Inglese : Lingua.Italiano)) is { } altra ? altra with { Preso = 0 } : null);
         if (letto is not null)
         {
             lock (chiave)
             {
-                noti[numero] = letto;
+                noti.TryAdd((lingua, numero), letto);
             }
         }
         return letto;
@@ -240,11 +251,13 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
 
     private async Task Scarica(IReadOnlyCollection<int> numeri, CancellationToken stop)
     {
-        var nomi = await Etichette(stop);
+        // Può cambiare mentre si aspetta: si chiede, si legge e si salva tutto nella stessa
+        var lingua = Lingua.Codice;
+        var nomi = await Etichette(lingua, stop);
         var risposta = await Chiedi(Domanda("IStoreBrowseService/GetItems/v1/", new
         {
             ids = numeri.Select(n => new { appid = n }),
-            context = Contesto,
+            context = Contesto(lingua),
             data_request = Tutto,
         }), stop);
         var arrivati = Elenco(risposta?["response"]?["store_items"]);
@@ -258,9 +271,9 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
             var articolo = letti.GetValueOrDefault(numero) ?? new Articolo(numero, "") { Preso = Adesso };
             lock (chiave)
             {
-                noti[numero] = articolo;
+                noti[(lingua, numero)] = articolo;
             }
-            Dati.Scrivi(FileDi(numero), articolo);
+            Dati.Scrivi(FileDi(numero, lingua), articolo);
         }
     }
 
@@ -348,32 +361,40 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
         return new Foto($"{Immagini}{file[..punto]}.600x338{file[punto..]}", $"{Immagini}{file[..punto]}.1920x1080{file[punto..]}");
     }
 
-    private async Task<IReadOnlyDictionary<int, string>> Etichette(CancellationToken stop)
+    private async Task<IReadOnlyDictionary<int, string>> Etichette(string lingua, CancellationToken stop)
     {
-        if (etichette is not null)
+        lock (chiave)
         {
-            return etichette;
+            if (etichette.TryGetValue(lingua, out var pronte))
+            {
+                return pronte;
+            }
         }
-        var file = Path.Combine(cartella, "etichette.json");
-        etichette = Dati.Leggi<Dictionary<int, string>>(file);
-        if (etichette is null)
+        var file = Path.Combine(CartellaDi(lingua), "etichette.json");
+        var trovate = Dati.Leggi<Dictionary<int, string>>(file);
+        if (trovate is null)
         {
             try
             {
-                var risposta = await Chiedi($"{Api}IStoreService/GetTagList/v1/?language=italian", stop);
-                var arrivate = Elenco(risposta?["response"]?["tags"]).ToDictionary(t => (int)Intero(t["tagid"]), t => Parola(t["name"]));
-                if (arrivate.Count > 0)
+                var risposta = await Chiedi($"{Api}IStoreService/GetTagList/v1/?language={Parlata(lingua)}", stop);
+                trovate = Elenco(risposta?["response"]?["tags"]).ToDictionary(t => (int)Intero(t["tagid"]), t => Parola(t["name"]));
+                if (trovate.Count == 0)
                 {
-                    etichette = arrivate;
-                    Dati.Scrivi(file, arrivate);
+                    return trovate;
                 }
+                Dati.Scrivi(file, trovate);
             }
             catch (Problema)
             {
                 // Senza etichette la scheda è solo un po' più corta
+                return new Dictionary<int, string>();
             }
         }
-        return etichette ?? [];
+        lock (chiave)
+        {
+            etichette[lingua] = trovate;
+        }
+        return trovate;
     }
 
     private async Task<IReadOnlyList<int>> Classifica(string servizio, object domanda, CancellationToken stop)
@@ -383,12 +404,12 @@ public sealed partial class Negozio(HttpClient rete, string cartella, TimeProvid
     }
 
     /// <summary>12 è l'ordine per popolarità di questi giorni.</summary>
-    private async Task<IReadOnlyList<int>> Interroga(object filtri, CancellationToken stop)
+    private async Task<IReadOnlyList<int>> Interroga(string lingua, object filtri, CancellationToken stop)
     {
         var risposta = await Chiedi(Domanda("IStoreQueryService/Query/v1/", new
         {
             query = new { start = 0, count = 30, sort = 12, filters = filtri },
-            context = Contesto,
+            context = Contesto(lingua),
         }), stop);
         return [.. Elenco(risposta?["response"]?["ids"]).Select(v => (int)Intero(v["appid"])).Where(n => n > 0)];
     }

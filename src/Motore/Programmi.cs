@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Threading.Channels;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.Motore;
 
@@ -31,7 +32,7 @@ public sealed record Lavoro(string Id, string Nome, Cosa Cosa, Fase Fase)
     public string? Prima { get; init; }
 
     /// <summary>Cosa è andato storto, o cosa resta da fare.</summary>
-    public string? Messaggio { get; init; }
+    public Detto? Messaggio { get; init; }
 
     /// <summary>Winget ha finito, ma il programma di installazione sta ancora lavorando per conto suo.</summary>
     public bool InSospeso { get; init; }
@@ -55,6 +56,9 @@ public sealed record StatoProgramma(string Id, Presenza Presenza, bool SiApre)
 /// </summary>
 public sealed class Programmi : IDisposable
 {
+    /// <summary>Quando non si sa dire di meglio.</summary>
+    public const string Storto = "Qualcosa è andato storto. I dettagli sono nel diario: lo apri dalle Impostazioni.";
+
     private readonly Catalogo catalogo;
     private readonly IWinget winget;
     private readonly ISistema sistema;
@@ -69,7 +73,7 @@ public sealed class Programmi : IDisposable
     private IReadOnlyList<VoceMenu> menu = [];
     private IReadOnlyList<string> tracce = [];
     private long ultimoControllo = Environment.TickCount64;
-    private string? guaio;
+    private Detto? guaio;
     private bool controllato;
 
     public Programmi(Catalogo catalogo, IWinget winget, ISistema sistema, Diario diario)
@@ -88,7 +92,7 @@ public sealed class Programmi : IDisposable
     public event Action<Lavoro>? Avanza;
 
     /// <summary>Perché winget non risponde, o null se va tutto bene.</summary>
-    public string? Guaio
+    public Detto? Guaio
     {
         get { lock (chiave) { return guaio; } }
     }
@@ -160,7 +164,7 @@ public sealed class Programmi : IDisposable
             diario.Scrivi("winget", e);
             lock (chiave)
             {
-                (guaio, controllato) = (e is Problema ? e.Message : "Winget non risponde. I dettagli sono nel diario, dalle impostazioni.", true);
+                (guaio, controllato) = (e is Problema p ? p.Testo : Dico("Winget non risponde. I dettagli sono nel diario: lo apri dalle Impostazioni."), true);
             }
         }
         finally
@@ -242,7 +246,7 @@ public sealed class Programmi : IDisposable
         var programma = catalogo.Trova(id) ?? throw new Problema("Questo programma non è nel catalogo.");
         if (programma.Pagina is not null)
         {
-            sistema.Apri(programma.Pagina);
+            sistema.Apri(Dico(programma.Pagina));
             return;
         }
         LeggiMenu();
@@ -256,7 +260,7 @@ public sealed class Programmi : IDisposable
         }
         else
         {
-            throw new Problema($"Non trovo {programma.Nome} nel menu Start. Se l'hai appena installato, riprova fra un momento.");
+            throw new Problema($"Non trovo {programma.Nome} nel menu Start. Se l'hai appena installato, riprova fra poco.");
         }
     }
 
@@ -386,11 +390,11 @@ public sealed class Programmi : IDisposable
             {
                 Fase = Fase.Finito,
                 InSospeso = !fatto,
-                Messaggio = riavvio ? "Per finire va riavviato il PC." : fatto ? null : lavoro.Cosa switch
+                Messaggio = riavvio ? Dico("Per finire, riavvia il PC.") : fatto ? null : lavoro.Cosa switch
                 {
-                    Cosa.Togli => "Per finire rispondi nella finestra del suo programma di disinstallazione.",
-                    Cosa.Installa => "Per finire rispondi nella finestra del suo programma di installazione.",
-                    _ => "Aggiornato, ma Windows segna ancora la versione di prima. Di solito si sistema quando lo riapri.",
+                    Cosa.Togli => Dico("Per finire, rispondi nella finestra del suo programma di disinstallazione."),
+                    Cosa.Installa => Dico("Per finire, rispondi nella finestra del suo programma di installazione."),
+                    _ => Dico("Aggiornato, ma Windows segna ancora la versione di prima. Di solito si sistema quando riapri il programma."),
                 },
             };
         }
@@ -401,12 +405,12 @@ public sealed class Programmi : IDisposable
         catch (Problema p)
         {
             diario.Scrivi("winget", p);
-            return lavoro with { Fase = Fase.Fallito, Messaggio = p.Message };
+            return lavoro with { Fase = Fase.Fallito, Messaggio = p.Testo };
         }
         catch (Exception e)
         {
             diario.Scrivi("winget", e);
-            return lavoro with { Fase = Fase.Fallito, Messaggio = "Qualcosa è andato storto. I dettagli sono nel diario, dalle impostazioni." };
+            return lavoro with { Fase = Fase.Fallito, Messaggio = Dico(Storto) };
         }
     }
 

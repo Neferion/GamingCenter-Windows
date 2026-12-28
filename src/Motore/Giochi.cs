@@ -60,6 +60,9 @@ public sealed class Giochi : IDisposable
         get { lock (chiave) { return steam; } }
     }
 
+    /// <summary>È cambiata la lingua: nomi, descrizioni e generi si richiedono a Steam in quella nuova.</summary>
+    public void Traduci() => _ = Completa(chiusura.Token);
+
     /// <summary>I giochi installati a cui si è giocato per ultimi, com'erano l'ultima volta che li si è letti: qui il disco non si tocca.</summary>
     public IEnumerable<Gioco> Recenti => ultimi.Where(g => g is { Ultima: > 0, Stato: StatoGioco.Pronto or StatoGioco.DaAggiornare });
 

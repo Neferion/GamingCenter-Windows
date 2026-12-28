@@ -1,6 +1,7 @@
 // Quello che la finestra sa, e le cose che si fanno da più di una pagina.
 
 import { chiedi } from "./ponte.js";
+import { t } from "./lingua.js";
 import { el, segno } from "./pezzi.js";
 
 export const stato = {
@@ -9,6 +10,8 @@ export const stato = {
     controllato: false,
     guaio: null,
     driver: null,
+    // La versione nuova di questo programma, se è uscita
+    nuova: null,
     sezioni: [],
     scelte: { trailer: true, riduci: true, riducendo: "chiedi", chiudendo: "chiedi", avvisi: true, volume: 60 },
     pc: {},
@@ -27,12 +30,12 @@ export const vociCatalogo = () => stato.sezioni.flatMap(s => s.gruppi.flatMap(g 
 
 export const vecchi = () => vociCatalogo().filter(p => stato.programmi.get(p.id)?.presenza === "daAggiornare");
 
-/** Quante cose ci sono da aggiornare: i programmi, e il driver della scheda video. */
-export const quantiVecchi = () => vecchi().length + (stato.driver?.vecchio ? 1 : 0);
+/** Quante cose ci sono da aggiornare: i programmi, il driver della scheda video e il Gaming Center stesso. */
+export const quantiVecchi = () => vecchi().length + (stato.driver?.vecchio ? 1 : 0) + (stato.nuova ? 1 : 0);
 
 export const vai = dove => { location.hash = `#/${dove}`; };
 
-export const elenca = nomi => nomi.length < 2 ? nomi.join("") : `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}`;
+export const elenca = nomi => nomi.length < 2 ? nomi.join("") : t`${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}`;
 
 /** Cambia una scelta e la ricorda. Vero se è andata. */
 export async function scegli(nuove) {
@@ -59,7 +62,7 @@ export async function prova(comando, dati) {
 export function avvisa(testo, { male = false, dura = male ? 9000 : 5000 } = {}) {
     const chiudi = () => nodo.remove();
     const nodo = el("div", { class: `avviso${male ? " male" : ""}` }, segno(male ? "attenzione" : "fatto"), el("p", null, testo),
-        el("button", { class: "quadro", "aria-label": "Chiudi l'avviso", onclick: chiudi }, segno("ferma")));
+        el("button", { class: "quadro", "aria-label": t`Chiudi l'avviso`, onclick: chiudi }, segno("ferma")));
     const posto = document.getElementById("avvisi");
     posto.append(nodo);
     while (posto.children.length > 3) {
@@ -72,7 +75,7 @@ export function avvisa(testo, { male = false, dura = male ? 9000 : 5000 } = {}) 
 export function chiediConferma(titolo, testo, si) {
     const finestra = document.getElementById("domanda");
     return new Promise(rispondi => {
-        const bottoneNo = el("button", { class: "bottone", value: "no" }, "Lascia stare");
+        const bottoneNo = el("button", { class: "bottone", value: "no" }, t`Annulla`);
         finestra.replaceChildren(el("form", { method: "dialog" }, el("h2", null, titolo), el("p", null, testo),
             el("div", { class: "azioni" }, bottoneNo, el("button", { class: "bottone oro", value: "si" }, si))));
         finestra.returnValue = "no";

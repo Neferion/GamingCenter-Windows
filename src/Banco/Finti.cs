@@ -97,7 +97,7 @@ public sealed class WingetFinto(SistemaFinto sistema, Catalogo catalogo) : IWing
         await Uno(passi, null, stop);
         if (programma.Id == "teamspeak")
         {
-            throw new Problema("Il programma di installazione si è fermato con l'errore 1603. Riavvia il PC e riprova.");
+            throw new Problema($"Il suo programma di installazione si è fermato con l'errore {1603}. Riavvia il PC e riprova, oppure scaricalo dal suo sito.");
         }
         sistema.Installa(programma.Id);
         vecchi.Remove(programma.Id);

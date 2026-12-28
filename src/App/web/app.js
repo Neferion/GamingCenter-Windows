@@ -1,4 +1,5 @@
 import { chiedi, quando } from "./ponte.js";
+import { t } from "./lingua.js";
 import { barra, bottone, el, segno } from "./pezzi.js";
 import { avvisa, mettiProgrammi, quantiVecchi, stato, vai } from "./stato.js";
 import { aggiornamenti, comeVa, gioco, giochi, impostazioni, inizio, quanto, scopri, sezione } from "./pagine.js";
@@ -13,10 +14,10 @@ const cima = document.getElementById("cima");
 const indietro = document.getElementById("indietro");
 
 const VOCI = [
-    ["inizio", "Inizio", "casa"], ["giochi", "I tuoi giochi", "giochi"], ["screenshot", "Screenshot", "screenshot"], ["scopri", "Scopri", "guida"], null,
-    ["negozi", "Negozi e launcher", "negozi"], ["mod", "Mod e addon", "mod"], ["strumenti", "Strumenti", "strumenti"], ["emulatori", "Emulatori", "emulatori"], ["cloud", "Cloud gaming", "cloud"], null,
-    ["ia", "Assistenti IA", "ai"], null,
-    ["aggiornamenti", "Aggiornamenti", "aggiorna"], ["impostazioni", "Impostazioni", "scelte"],
+    ["inizio", t`Inizio`, "casa"], ["giochi", t`I tuoi giochi`, "giochi"], ["screenshot", t`Screenshot`, "screenshot"], ["scopri", t`Scopri`, "guida"], null,
+    ["negozi", t`Negozi e launcher`, "negozi"], ["mod", t`Mod e addon`, "mod"], ["strumenti", t`Strumenti`, "strumenti"], ["emulatori", t`Emulatori`, "emulatori"], ["cloud", t`Cloud gaming`, "cloud"], null,
+    ["ia", t`Assistenti IA`, "ai"], null,
+    ["aggiornamenti", t`Aggiornamenti`, "aggiorna"], ["impostazioni", t`Impostazioni`, "scelte"],
 ];
 
 // --- Da una pagina all'altra ------------------------------------------------------------------------
@@ -68,7 +69,7 @@ function contaAggiornamenti() {
     const voce = voci.querySelector("[data-id=aggiornamenti]");
     voce.querySelector(".conta")?.remove();
     if (quanti) {
-        voce.append(el("span", { class: "conta", "aria-label": quanti === 1 ? "1 da fare" : `${quanti} da fare` }, quanti));
+        voce.append(el("span", { class: "conta", "aria-label": quanti === 1 ? t`1 aggiornamento` : t`${quanti} aggiornamenti` }, quanti));
     }
 }
 
@@ -85,13 +86,13 @@ function disegnaLavori() {
         pannello.replaceChildren();
         return;
     }
-    const inFila = lavori.filter(l => l.fase === "attesa" && l !== attivo).length;
-    const firma = `${attivo.id} ${inFila}`;
+    const inCoda = lavori.filter(l => l.fase === "attesa" && l !== attivo).length;
+    const firma = `${attivo.id} ${inCoda}`;
     if (firma !== mostrato) {
         mostrato = firma;
         pannello.replaceChildren(el("p", null, attivo.nome), avanzamento, el("small", null, ""));
     }
-    pannello.querySelector("small").textContent = comeVa(attivo) + (inFila ? `. ${inFila === 1 ? "Un altro" : `Altri ${inFila}`} in fila` : "");
+    pannello.querySelector("small").textContent = [comeVa(attivo), inCoda && (inCoda === 1 ? t`Un altro in coda` : t`Altri ${inCoda} in coda`)].filter(Boolean).join(". ");
     avanzamento.metti(quanto(attivo));
 }
 
@@ -152,9 +153,9 @@ quando("lavoro", lavoro => {
     if (!cambiaFase) {
         return;
     }
-    const fatto = { installa: "è installato", aggiorna: "è aggiornato", togli: "non c'è più" }[lavoro.cosa];
+    const fatto = { installa: t`${lavoro.nome} è installato.`, aggiorna: t`${lavoro.nome} è aggiornato.`, togli: t`${lavoro.nome} è stato disinstallato.` }[lavoro.cosa];
     if (lavoro.fase === "finito") {
-        avvisa(lavoro.messaggio ? `${lavoro.nome}: ${lavoro.messaggio}` : `${lavoro.nome} ${fatto}.`);
+        avvisa(lavoro.messaggio ? `${lavoro.nome}: ${lavoro.messaggio}` : fatto);
     } else if (lavoro.fase === "fallito") {
         avvisa(`${lavoro.nome}: ${lavoro.messaggio}`, { male: true });
     }
@@ -167,12 +168,18 @@ quando("acceso", id => {
     notizia("acceso");
 });
 
+quando("nuova", versione => {
+    stato.nuova = versione ?? null;
+    contaAggiornamenti();
+    notizia("programmi");
+});
+
 quando("domanda", saluta);
 quando("vai", vai);
 
 quando("finestra", ({ massimizzata }) => {
     const pulsante = document.querySelector("#finestra [data-cosa=ingrandisci]");
-    const nome = massimizzata ? "Ripristina" : "Ingrandisci";
+    const nome = massimizzata ? t`Ripristina` : t`Ingrandisci`;
     pulsante.title = nome;
     pulsante.setAttribute("aria-label", nome);
 });
@@ -218,8 +225,8 @@ controller({
 });
 
 try {
-    const { giochi: raccolta, programmi, driver = null, sezioni, scelte, pc, versione } = await chiedi("avvio");
-    Object.assign(stato, { giochi: raccolta, driver, sezioni, scelte, pc, versione, acceso: raccolta.giochi.find(g => g.acceso)?.id ?? 0 });
+    const { giochi: raccolta, programmi, driver = null, nuova = null, sezioni, scelte, pc, versione } = await chiedi("avvio");
+    Object.assign(stato, { giochi: raccolta, driver, nuova, sezioni, scelte, pc, versione, acceso: raccolta.giochi.find(g => g.acceso)?.id ?? 0 });
     mettiProgrammi(programmi);
     disegnaVoci();
     contaAggiornamenti();
@@ -228,8 +235,8 @@ try {
     caricata = true;
     persi.forEach(nome => rileggi[nome]());
 } catch (errore) {
-    pagina.replaceChildren(el("div", { class: "dentro vuoto-pagina" }, el("h1", null, "Il motore non risponde"), el("p", null, errore.message),
-        bottone("Riprova", () => location.reload(), { icona: "aggiorna" })));
+    pagina.replaceChildren(el("div", { class: "dentro vuoto-pagina" }, el("h1", null, t`Il Gaming Center non risponde`), el("p", null, errore.message),
+        bottone(t`Riprova`, () => location.reload(), { icona: "aggiorna" })));
 }
 // Fin qui la finestra mostra solo il nostro segno
 requestAnimationFrame(() => chiedi("finestra", { cosa: "pronta" }));

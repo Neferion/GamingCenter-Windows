@@ -1,19 +1,21 @@
+using static GamingCenter.Motore.Lingua;
+
 namespace GamingCenter.Motore;
 
 /// <summary>Una notizia per chi non sta guardando la finestra. Pagina è quella che si apre cliccandoci sopra.</summary>
 public sealed record Avviso(string Titolo, string Testo, string Pagina);
 
 /// <summary>
-/// Quando la finestra è nascosta tiene d'occhio i programmi: dice com'è andata un'installazione, e ogni tanto chiede a winget, e a chi fa
-/// la scheda video, se è uscito qualcosa di nuovo. Mai mentre si gioca.
+/// Quando la finestra è nascosta tiene d'occhio i programmi: dice com'è andata un'installazione, e ogni tanto chiede a winget, a chi fa
+/// la scheda video e a GitHub se è uscito qualcosa di nuovo. Mai mentre si gioca.
 /// </summary>
 public sealed class Avvisi : IDisposable
 {
     private const string Aggiornamenti = "aggiornamenti";
-    private const string SuoDriver = "il driver della scheda video";
 
     private readonly Programmi programmi;
     private readonly Driver driver;
+    private readonly Proprio proprio;
     private readonly ISistema sistema;
     private readonly Catalogo catalogo;
     private readonly CancellationTokenSource chiusura = new();
@@ -22,11 +24,14 @@ public sealed class Avvisi : IDisposable
     private readonly HashSet<string> detti = [];
     private bool nascosta;
 
-    public Avvisi(Programmi programmi, Catalogo catalogo, Driver driver, ISistema sistema)
+    public Avvisi(Programmi programmi, Catalogo catalogo, Driver driver, Proprio proprio, ISistema sistema)
     {
-        (this.programmi, this.catalogo, this.driver, this.sistema) = (programmi, catalogo, driver, sistema);
+        (this.programmi, this.catalogo, this.driver, this.proprio, this.sistema) = (programmi, catalogo, driver, proprio, sistema);
         programmi.Avanza += Concluso;
     }
+
+    /// <summary>Una cosa da aggiornare: il segno che la distingue, come si chiama in un elenco, e cosa si dice quando è l'unica.</summary>
+    private sealed record Vecchio(string Segno, Detto Nome, Detto Titolo, Detto Testo, bool Programma = false);
 
     /// <summary>C'è qualcosa da dire. Arriva solo con la finestra nascosta.</summary>
     public event Action<Avviso>? Arriva;
@@ -65,7 +70,7 @@ public sealed class Avvisi : IDisposable
                 await Task.Delay(Passo, chiusura.Token);
                 if (Nascosta && Voluti() && programmi.DallUltimoControllo >= Ogni && sistema.GiocoAcceso == 0 && !programmi.Lavori().Any(l => l.InCorso))
                 {
-                    await Task.WhenAll(programmi.Controlla(chiusura.Token), driver.Controlla(chiusura.Token));
+                    await Task.WhenAll(programmi.Controlla(chiusura.Token), driver.Controlla(chiusura.Token), proprio.Controlla(chiusura.Token));
                     Nuovi();
                 }
             }
@@ -107,23 +112,20 @@ public sealed class Avvisi : IDisposable
 
     private void Nuovi()
     {
-        List<string> nuovi;
-        bool ancheIlDriver;
+        List<Vecchio> nuovi;
         lock (chiave)
         {
-            var vecchi = Vecchi().Where(v => !detti.Contains(v.Segno)).ToList();
-            detti.UnionWith(vecchi.Select(v => v.Segno));
-            nuovi = [.. vecchi.Select(v => v.Nome)];
-            ancheIlDriver = vecchi.Any(v => v.Nome == SuoDriver);
+            nuovi = [.. Vecchi().Where(v => !detti.Contains(v.Segno))];
+            detti.UnionWith(nuovi.Select(v => v.Segno));
         }
-        if (nuovi is [SuoDriver] && driver.Stato is { } stato)
+        if (nuovi is [var uno])
         {
-            Di(new Avviso($"È uscito il driver {stato.Ultimo}", $"Per la tua {stato.Scheda} hai ancora il {stato.Installato}.", Aggiornamenti));
+            Di(new Avviso(uno.Titolo, uno.Testo, Aggiornamenti));
         }
         else if (nuovi.Count > 0)
         {
-            Di(new Avviso(nuovi.Count == 1 ? $"C'è una versione nuova di {nuovi[0]}" : ancheIlDriver ? "C'è qualcosa da aggiornare" : $"{nuovi.Count} programmi hanno una versione nuova",
-                nuovi.Count == 1 ? "Si aggiorna da qui con un clic." : $"{Elenca(nuovi)}.", Aggiornamenti));
+            Di(new Avviso(nuovi.All(n => n.Programma) ? Dico($"{nuovi.Count} programmi hanno una versione nuova") : Dico("C'è qualcosa da aggiornare"),
+                Elenca([.. nuovi.Select(n => n.Nome)]) + Detto.Nome("."), Aggiornamenti));
         }
     }
 
@@ -135,15 +137,20 @@ public sealed class Avvisi : IDisposable
         }
     }
 
-    private IEnumerable<(string Segno, string Nome)> Vecchi()
+    private IEnumerable<Vecchio> Vecchi()
     {
         foreach (var s in programmi.Elenco().Where(s => s.Presenza == Presenza.DaAggiornare))
         {
-            yield return ($"{s.Id} {s.Ultima}", catalogo.Trova(s.Id)!.Nome);
+            var nome = catalogo.Trova(s.Id)!.Nome;
+            yield return new($"{s.Id} {s.Ultima}", Detto.Nome(nome), Dico($"C'è una versione nuova di {nome}"), Dico("Si aggiorna da qui con un clic."), Programma: true);
         }
         if (driver.Stato is { Vecchio: true } stato)
         {
-            yield return ($"driver {stato.Ultimo}", SuoDriver);
+            yield return new($"driver {stato.Ultimo}", Dico("il driver della scheda video"), Dico($"È uscito il driver {stato.Ultimo}"), Dico($"La tua {stato.Scheda} ha ancora il {stato.Installato}."));
+        }
+        if (proprio.Nuova is { } nuova)
+        {
+            yield return new($"gaming center {nuova}", Dico("il Gaming Center"), Dico($"È uscito il Gaming Center {nuova}"), Dico("Si scarica dalla pagina degli aggiornamenti."));
         }
     }
 
@@ -151,27 +158,37 @@ public sealed class Avvisi : IDisposable
     {
         if (lavori is [var uno])
         {
-            var (bene_, male_, pronto) = uno.Cosa switch
+            var titolo = uno switch
             {
-                Cosa.Installa => ("è installato", "non si è installato", "È pronto da aprire."),
-                Cosa.Aggiorna => ("è aggiornato", "non si è aggiornato", "È all'ultima versione."),
-                _ => ("non c'è più", "non si è disinstallato", "È stato disinstallato."),
+                { Fase: Fase.Fallito, Cosa: Cosa.Installa } => Dico($"{uno.Nome} non si è installato"),
+                { Fase: Fase.Fallito, Cosa: Cosa.Aggiorna } => Dico($"{uno.Nome} non si è aggiornato"),
+                { Fase: Fase.Fallito } => Dico($"{uno.Nome} non si è disinstallato"),
+                { InSospeso: true, Cosa: not Cosa.Aggiorna } => Dico($"{uno.Nome} aspetta una tua risposta"),
+                { Cosa: Cosa.Installa } => Dico($"{uno.Nome} è installato"),
+                { Cosa: Cosa.Aggiorna } => Dico($"{uno.Nome} è aggiornato"),
+                _ => Dico($"{uno.Nome} è stato disinstallato"),
             };
-            var esito = uno.Fase == Fase.Fallito ? male_ : uno is { InSospeso: true, Cosa: not Cosa.Aggiorna } ? "aspetta una tua risposta" : bene_;
-            return new Avviso($"{uno.Nome} {esito}", uno.Messaggio ?? pronto, sezione(uno.Id));
+            return new Avviso(titolo, uno.Messaggio ?? uno.Cosa switch
+            {
+                Cosa.Installa => Dico("È pronto da aprire."),
+                Cosa.Aggiorna => Dico("È all'ultima versione."),
+                _ => Dico("Su questo PC non c'è più."),
+            }, sezione(uno.Id));
         }
-        var bene = lavori.Where(l => l.Fase == Fase.Finito).Select(l => l.Nome).ToList();
-        var male = lavori.Where(l => l.Fase == Fase.Fallito).Select(l => l.Nome).ToList();
+        var bene = lavori.Where(l => l.Fase == Fase.Finito).Select(l => Detto.Nome(l.Nome)).ToList();
+        var male = lavori.Where(l => l.Fase == Fase.Fallito).Select(l => Detto.Nome(l.Nome)).ToList();
         return new Avviso(
-            male.Count == 0 ? $"Ho finito: {bene.Count} programmi a posto" : bene.Count == 0 ? $"Non è andata bene con {male.Count} programmi" : "Ho finito, ma non tutto è andato bene",
-            string.Join(" ", new[] { bene.Count > 0 ? $"A posto: {Elenca(bene)}." : null, male.Count > 0 ? $"Da riprovare: {Elenca(male)}." : null }.OfType<string>()),
+            male.Count == 0 ? Dico($"Ho finito: {bene.Count} programmi a posto") : bene.Count == 0 ? Dico($"Qualcosa è andato storto con {male.Count} programmi") : Dico("Ho finito, ma non tutto è andato bene"),
+            string.Join(" ", new[] { bene.Count > 0 ? Dico($"A posto: {Elenca(bene)}.") : null, male.Count > 0 ? Dico($"Da riprovare: {Elenca(male)}.") : null }.OfType<Detto>()),
             Aggiornamenti);
     }
 
-    private static string Elenca(IReadOnlyList<string> nomi) => nomi switch
+    private static Detto Elenca(IReadOnlyList<Detto> nomi) => nomi switch
     {
         [var solo] => solo,
-        { Count: > 5 } => $"{string.Join(", ", nomi.Take(4))} e altri {nomi.Count - 4}",
-        _ => $"{string.Join(", ", nomi.SkipLast(1))} e {nomi[^1]}",
+        { Count: > 5 } => Dico($"{InFila(nomi.Take(4))} e altri {nomi.Count - 4}"),
+        _ => Dico($"{InFila(nomi.SkipLast(1))} e {nomi[^1]}"),
     };
+
+    private static Detto InFila(IEnumerable<Detto> nomi) => nomi.Aggregate((prima, poi) => prima + Detto.Nome(", ") + poi);
 }

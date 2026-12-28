@@ -1,6 +1,7 @@
 // Una ricerca sola per tutto: i tuoi giochi, i programmi del catalogo e il negozio di Steam.
 
 import { chiedi } from "./ponte.js";
+import { t } from "./lingua.js";
 import { el, figura, quandoFu, segno } from "./pezzi.js";
 import { stato, vai, vociCatalogo } from "./stato.js";
 import { comeSta, icona, nomeDriver } from "./pagine.js";
@@ -14,7 +15,7 @@ export function apriRicerca() {
     if (finestra.open || document.querySelector("dialog[open]")) {
         return;
     }
-    const campo = el("input", { type: "text", placeholder: "Un gioco, un negozio, un programma", "aria-label": "Cosa cerchi", spellcheck: "false", autocomplete: "off" });
+    const campo = el("input", { type: "text", placeholder: t`Un gioco, un negozio o un programma`, "aria-label": t`Cosa cerchi`, spellcheck: "false", autocomplete: "off" });
     const esiti = el("div", { class: "esiti", role: "listbox" });
     finestra.replaceChildren(el("label", null, segno("cerca"), campo), esiti);
     let giro = 0;
@@ -37,8 +38,8 @@ export function apriRicerca() {
         clearTimeout(attesa);
         if (!parole.length) {
             const recenti = stato.giochi.giochi.filter(g => g.stato !== "assente").slice(0, 5);
-            esiti.replaceChildren(...(recenti.length ? [el("h3", null, "Giocati di recente"), ...recenti.map(delGioco)]
-                : [el("p", { class: "niente" }, "Prova con «fortnite» o «emulatore ps2».")]));
+            esiti.replaceChildren(...(recenti.length ? [el("h3", null, t`Giocati di recente`), ...recenti.map(delGioco)]
+                : [el("p", { class: "niente" }, t`Prova con «fortnite» o «emulatore ps2».`)]));
             evidenzia(0);
             return;
         }
@@ -53,17 +54,17 @@ export function apriRicerca() {
         const catalogo = new Map(vociCatalogo().map(p => [p.id, p]));
         const pezzi = [];
         if (trovati.length) {
-            pezzi.push(el("h3", null, "I tuoi giochi"), ...trovati.map(delGioco));
+            pezzi.push(el("h3", null, t`I tuoi giochi`), ...trovati.map(delGioco));
         }
         // Il driver non è un programma del catalogo, ma chi lo cerca vuole sapere se è vecchio
-        const driver = stato.driver && parole.every(p => ` driver aggiorna aggiornare aggiornamento scheda video gpu ${semplice(stato.driver.scheda)} ${stato.driver.marca}`.includes(` ${p}`))
+        const driver = stato.driver && parole.every(p => ` driver aggiorna aggiornare aggiornamento update scheda video graphics card gpu ${semplice(stato.driver.scheda)} ${stato.driver.marca}`.includes(` ${p}`))
             && parole.some(p => p.length > 2 && "driver".startsWith(p));
         if (driver || programmi.length) {
-            pezzi.push(el("h3", null, "Programmi"), driver && esito("aggiornamenti", figura(["icone/scheda.svg"]), nomeDriver(stato.driver), comeSta(stato.driver)),
+            pezzi.push(el("h3", null, t`Programmi`), driver && esito("aggiornamenti", figura(["icone/scheda.svg"]), nomeDriver(stato.driver), comeSta(stato.driver)),
                 ...programmi.slice(0, 6).map(id => catalogo.get(id)).filter(Boolean).map(p => esito(p.sezione, icona(p, p.sezione), p.nome, p.testo)));
         }
         const negozio = el("div");
-        negozio.append(el("p", { class: "niente" }, "Cerco anche su Steam."));
+        negozio.append(el("p", { class: "niente" }, t`Cerco anche su Steam.`));
         esiti.replaceChildren(...pezzi.filter(Boolean), negozio);
         evidenzia(0);
         attesa = setTimeout(async () => {
@@ -78,16 +79,16 @@ export function apriRicerca() {
                 return;
             }
             const nuovi = arrivati.filter(a => !trovati.some(g => g.id === a.id)).slice(0, 6);
-            negozio.replaceChildren(...(nuovi.length ? [el("h3", null, "Su Steam"), ...nuovi.map(a =>
-                esito(`gioco/${a.id}`, el("img", { class: "larga", src: a.manifesto, alt: "" }), a.nome, a.gratis ? "Gratis" : a.prezzo?.testo))]
+            negozio.replaceChildren(...(nuovi.length ? [el("h3", null, t`Su Steam`), ...nuovi.map(a =>
+                esito(`gioco/${a.id}`, el("img", { class: "larga", src: a.manifesto, alt: "" }), a.nome, a.gratis ? t`Gratis` : a.prezzo?.testo))]
                 : guaio ? [el("p", { class: "niente" }, guaio)]
-                    : pezzi.length ? [] : [el("p", { class: "niente" }, `Non trovo niente per «${campo.value.trim()}».`)]));
+                    : pezzi.length ? [] : [el("p", { class: "niente" }, t`Non trovo niente per «${campo.value.trim()}».`)]));
             evidenzia(scelto);
         }, 280);
     }
 
     const delGioco = g => esito(`gioco/${g.id}`, figura([...g.copertina, "icone/gioco.svg"]), g.nome,
-        g.stato === "assente" ? "Non installato" : g.ultima ? `Giocato ${quandoFu(g.ultima)}` : "Installato");
+        g.stato === "assente" ? t`Non installato` : g.ultima ? t`Giocato ${quandoFu(g.ultima)}` : t`Installato`);
 
     campo.addEventListener("input", cerca);
     finestra.onkeydown = e => {

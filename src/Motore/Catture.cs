@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using static GamingCenter.Motore.Lingua;
 
 namespace GamingCenter.Motore;
 
@@ -25,6 +26,9 @@ public sealed partial class Catture(Giochi giochi, Negozio negozio, ISistema sis
 {
     /// <summary>Dove finiscono quelli di cui non si capisce il gioco.</summary>
     public const string SenzaGioco = "Altri screenshot";
+
+    /// <summary>Quelli salvati dal gioco stesso, dove è installato.</summary>
+    public const string DelGioco = "Cartella del gioco";
 
     /// <summary>Il formato HDR di Windows, che le pagine non sanno mostrare.</summary>
     public const string Hdr = ".jxr";
@@ -58,7 +62,7 @@ public sealed partial class Catture(Giochi giochi, Negozio negozio, ISistema sis
         var album = cesta.Mucchi.Select(m => new Album(
             m.Gioco > 0 ? m.Gioco.ToString(CultureInfo.InvariantCulture) : "x" + Impronta(m.Nome)[..10],
             m.Gioco,
-            m.Gioco > 0 ? miei.GetValueOrDefault(m.Gioco) ?? schede.GetValueOrDefault(m.Gioco)?.Nome ?? $"Gioco {m.Gioco}" : m.Nome,
+            m.Gioco > 0 ? miei.GetValueOrDefault(m.Gioco) ?? schede.GetValueOrDefault(m.Gioco)?.Nome ?? Dico($"Gioco {m.Gioco}") : m.Nome == SenzaGioco ? Dico(SenzaGioco) : m.Nome,
             Ordina(m.File))).ToList();
         foreach (var cattura in album.SelectMany(a => a.Catture))
         {
@@ -66,6 +70,17 @@ public sealed partial class Catture(Giochi giochi, Negozio negozio, ISistema sis
         }
         return [.. album.OrderByDescending(a => a.Catture[0].Quando)];
     }
+
+    /// <summary>Come si chiama il posto da cui vengono: le cartelle di Windows nella lingua della persona, le altre con il loro nome.</summary>
+    public static Detto Posto(string da) => da switch
+    {
+        "Video" => Dico("Video"),
+        "Immagini" => Dico("Immagini"),
+        "Documenti" => Dico("Documenti"),
+        "Partite salvate" => Dico("Partite salvate"),
+        DelGioco => Dico(DelGioco),
+        _ => Detto.Nome(da),
+    };
 
     // --- Dove si cerca ---
 
@@ -152,7 +167,7 @@ public sealed partial class Catture(Giochi giochi, Negozio negozio, ISistema sis
         }
         foreach (var (gioco, cartella) in installati)
         {
-            cesta.Metti(Sotto(cartella).Where(c => DaScreenshot().IsMatch(c.Name)).SelectMany(c => Dentro(c.FullName)), "Cartella del gioco", gioco);
+            cesta.Metti(Sotto(cartella).Where(c => DaScreenshot().IsMatch(c.Name)).SelectMany(c => Dentro(c.FullName)), DelGioco, gioco);
         }
     }
 

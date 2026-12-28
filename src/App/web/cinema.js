@@ -1,6 +1,7 @@
-// Trailer e foto a tutta finestra.
+// Trailer e immagini a tutta finestra.
 
 import { chiedi } from "./ponte.js";
+import { t } from "./lingua.js";
 import { bottone, el } from "./pezzi.js";
 import { avvisa, stato } from "./stato.js";
 import { suona } from "./video.js";
@@ -10,10 +11,10 @@ let lettore = null;
 
 export const cinemaAperto = () => finestra.open;
 
-/** I pezzi da guardare di un gioco: prima i trailer, poi le foto. */
+/** I pezzi da guardare di un gioco: prima i trailer, poi le immagini. */
 export const pellicola = articolo => [
-    ...articolo.trailer.map(t => ({ video: t.video, fermo: t.fermo, nome: t.nome })),
-    ...articolo.foto.map((f, i) => ({ foto: f.grande, piccola: f.piccola, nome: `Foto ${i + 1}` })),
+    ...articolo.trailer.map(({ video, fermo, nome }) => ({ video, fermo, nome })),
+    ...articolo.foto.map((f, i) => ({ foto: f.grande, piccola: f.piccola, nome: t`Immagine ${i + 1}` })),
 ];
 
 export async function apriCinema(id, quale) {
@@ -21,7 +22,7 @@ export async function apriCinema(id, quale) {
         const { articolo } = await chiedi("gioco.scheda", { id });
         const pezzi = articolo ? pellicola(articolo) : [];
         if (!pezzi.length) {
-            throw new Error("Per questo gioco Steam non ha trailer né foto.");
+            throw new Error(t`Su Steam questo gioco non ha né trailer né immagini.`);
         }
         guarda(articolo.nome, pezzi, quale);
     } catch (errore) {
@@ -35,12 +36,12 @@ export function guarda(gioco, pezzi, quale) {
     const nome = el("p");
     const posto = el("small");
     const gira = di => metti((quale + di + pezzi.length) % pezzi.length);
-    const prima = bottone("", () => gira(-1), { tipo: "nudo", icona: "indietro", "aria-label": "Precedente", title: "Precedente" });
-    const dopo = bottone("", () => gira(1), { tipo: "nudo", icona: "avanti", "aria-label": "Successivo", title: "Successivo" });
+    const prima = bottone("", () => gira(-1), { tipo: "nudo", icona: "indietro", "aria-label": t`Precedente`, title: t`Precedente` });
+    const dopo = bottone("", () => gira(1), { tipo: "nudo", icona: "avanti", "aria-label": t`Successivo`, title: t`Successivo` });
     prima.hidden = dopo.hidden = pezzi.length < 2;
     finestra.replaceChildren(schermo, el("div", { class: "piede" }, nome, posto, prima, dopo,
-        pezzi[quale].mostra && bottone("Mostra nella cartella", () => pezzi[quale].mostra(), { icona: "cartella" }),
-        bottone("Chiudi", () => finestra.close(), { icona: "ferma" })));
+        pezzi[quale].mostra && bottone(t`Mostra nella cartella`, () => pezzi[quale].mostra(), { icona: "cartella" }),
+        bottone(t`Chiudi`, () => finestra.close(), { icona: "ferma" })));
 
     function metti(nuovo) {
         quale = nuovo;
@@ -48,7 +49,7 @@ export function guarda(gioco, pezzi, quale) {
         lettore = null;
         const pezzo = pezzi[quale];
         nome.textContent = `${gioco}: ${pezzo.nome}`;
-        posto.textContent = `${quale + 1} di ${pezzi.length}`;
+        posto.textContent = t`${quale + 1} di ${pezzi.length}`;
         if (pezzo.video) {
             const video = el("video", { controls: true, playsinline: true, controlslist: "nodownload noremoteplayback", poster: pezzo.fermo });
             video.volume = stato.scelte.volume / 100;
@@ -61,7 +62,7 @@ export function guarda(gioco, pezzi, quale) {
             });
             video.addEventListener("ended", () => pezzi[quale + 1]?.video && gira(1));
             schermo.replaceChildren(video);
-            lettore = suona(video, pezzo.video, { muto: false, guasto: () => avvisa("Questo trailer non parte. Prova con il prossimo.", { male: true }) });
+            lettore = suona(video, pezzo.video, { muto: false, guasto: () => avvisa(t`Questo trailer non parte. Prova con il prossimo.`, { male: true }) });
             video.focus();
         } else {
             const intera = el("img", { src: pezzo.foto, alt: `${pezzo.nome}, ${gioco}` });

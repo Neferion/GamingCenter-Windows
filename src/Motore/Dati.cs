@@ -48,5 +48,18 @@ public static class Dati
     }
 }
 
-/// <summary>Un errore già scritto in parole semplici, da mostrare così com'è.</summary>
-public sealed class Problema(string testo, Exception? causa = null) : Exception(testo, causa);
+/// <summary>Un errore già scritto in parole semplici, e nelle due lingue: si mostra così com'è.</summary>
+public sealed class Problema(Detto testo, Exception? causa = null) : Exception(testo, causa)
+{
+    public Problema(string frase, Exception? causa = null) : this(Lingua.Dico(frase), causa)
+    {
+    }
+
+    public Problema(Frase frase, Exception? causa = null) : this(Lingua.Dico(frase), causa)
+    {
+    }
+
+    public Detto Testo => testo;
+
+    public override string Message => testo;
+}

@@ -1,5 +1,7 @@
 // I mattoni della finestra. I testi che arrivano da fuori passano sempre da qui, mai come HTML.
 
+import { codice, luogo, t } from "./lingua.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 
 export function el(tipo, proprieta, ...figli) {
@@ -103,7 +105,7 @@ export function barra(quanto) {
 }
 
 /** Un pulsante con tre puntini e le sue voci: [testo, icona, cosa fa]. */
-export function menu(voci, { nome = "Altro", classe = "quadro" } = {}) {
+export function menu(voci, { nome = t`Altro`, classe = "quadro" } = {}) {
     const elenco = el("ul", { role: "menu", hidden: true });
     const punti = el("button", { class: classe, "aria-label": nome, title: nome, "aria-haspopup": "menu", "aria-expanded": "false" }, segno("altro"));
     const nodo = el("div", { class: "menu" }, punti, elenco);
@@ -138,21 +140,21 @@ export function menu(voci, { nome = "Altro", classe = "quadro" } = {}) {
 
 // --- Numeri e date, come si dicono ------------------------------------------------------------
 
-const numeri = new Intl.NumberFormat("it-IT", { useGrouping: "always" });
-const decimi = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
-const giornoMese = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long" });
-const giornoMeseAnno = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" });
-const mese = new Intl.DateTimeFormat("it-IT", { month: "long" });
+const numeri = new Intl.NumberFormat(luogo, { useGrouping: "always" });
+const decimi = new Intl.NumberFormat(luogo, { maximumFractionDigits: 1 });
+const giornoMese = new Intl.DateTimeFormat(luogo, { day: "numeric", month: "long" });
+const giornoMeseAnno = new Intl.DateTimeFormat(luogo, { day: "numeric", month: "long", year: "numeric" });
+const mese = new Intl.DateTimeFormat(luogo, { month: "long" });
 
 export const conta = quanti => numeri.format(quanti);
 
 export function ore(minuti) {
     if (minuti < 60) {
-        return minuti === 1 ? "1 minuto" : `${minuti} minuti`;
+        return minuti === 1 ? t`1 minuto` : t`${minuti} minuti`;
     }
     const quante = minuti / 60;
     const testo = quante < 10 ? decimi.format(quante) : numeri.format(Math.round(quante));
-    return testo === "1" ? "1 ora" : `${testo} ore`;
+    return testo === "1" ? t`1 ora` : t`${testo} ore`;
 }
 
 export function spazio(byte) {
@@ -166,26 +168,26 @@ export function quandoFu(secondi) {
     const mezzanotte = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const giorni = Math.round((mezzanotte(adesso) - mezzanotte(allora)) / 864e5);
     if (giorni <= 0) {
-        return "oggi";
+        return t`oggi`;
     }
     if (giorni === 1) {
-        return "ieri";
+        return t`ieri`;
     }
     if (giorni < 14) {
-        return `${giorni} giorni fa`;
+        return t`${giorni} giorni fa`;
     }
     if (giorni < 31) {
-        return `${Math.round(giorni / 7)} settimane fa`;
+        return t`${Math.round(giorni / 7)} settimane fa`;
     }
     if (giorni < 330) {
         const nome = mese.format(allora);
-        return nome.startsWith("a") ? `ad ${nome}` : `a ${nome}`;
+        return nome.startsWith("a") ? t`ad ${nome}` : t`a ${nome}`;
     }
-    return `nel ${allora.getFullYear()}`;
+    return t`nel ${allora.getFullYear()}`;
 }
 
-// Il primo del mese è l'unico giorno che non si dice con il numero
-const primo = testo => testo.replace(/^1(?= )/, "1º");
+// In italiano il primo del mese è l'unico giorno che non si dice con il numero
+const primo = testo => codice === "it" ? testo.replace(/^1(?= )/, "1º") : testo;
 
 export function data(secondi) {
     const giorno = new Date(secondi * 1000);

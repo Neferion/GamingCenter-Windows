@@ -1,10 +1,11 @@
 // La chiacchierata con Claude dentro il Gaming Center.
 
 import { chiedi, quando } from "./ponte.js";
+import { t } from "./lingua.js";
 import { bottone, el, figura, segno } from "./pezzi.js";
 import { avvisa, chiediConferma, prova, vai } from "./stato.js";
 
-const SPUNTI = ["Cosa gioco stasera? Ho un'ora", "Cosa mi manca per giocare con gli amici?", "Quali giochi non apro da mesi e occupano tanto?"];
+const SPUNTI = [t`A cosa gioco stasera? Ho un'ora`, t`Cosa mi manca per giocare con gli amici?`, t`Quali giochi non apro da mesi e occupano tanto?`];
 
 // La conversazione resta anche se si cambia pagina: finisce quando si chiude il programma o si ricomincia
 const battute = [];
@@ -20,7 +21,7 @@ quando("ia", notizia => {
             ultima.testo += notizia.pezzo;
             break;
         case "guarda":
-            ultima.guarda = `Guardo ${notizia.cosa}`;
+            ultima.guarda = notizia.testo;
             // Fra un giro e l'altro il testo riprende da capo riga
             ultima.testo += ultima.testo ? "\n\n" : "";
             break;
@@ -60,12 +61,12 @@ function scrivi(testo) {
 const grassetti = testo => testo.split(/\*\*(.+?)\*\*/).map((p, i) => i % 2 ? el("b", null, p) : p).filter(p => p !== "");
 
 const AZIONI = {
-    gioca: ["Gioca a", "avvia", id => prova("gioco.avvia", { id: Number(id) })],
-    installa_gioco: ["Installa", "installa", id => prova("gioco.installa", { id: Number(id) })],
-    scheda_gioco: ["Guarda", "giochi", id => vai(`gioco/${id}`)],
-    installa_programma: ["Installa", "installa", id => prova("programma.installa", { id })],
-    aggiorna_programma: ["Aggiorna", "aggiorna", id => prova("programma.aggiorna", { id })],
-    apri_programma: ["Apri", "avvia", id => prova("programma.apri", { id })],
+    gioca: [nome => t`Gioca a ${nome}`, "avvia", id => prova("gioco.avvia", { id: Number(id) })],
+    installa_gioco: [nome => t`Installa ${nome}`, "installa", id => prova("gioco.installa", { id: Number(id) })],
+    scheda_gioco: [nome => t`Vedi ${nome}`, "giochi", id => vai(`gioco/${id}`)],
+    installa_programma: [nome => t`Installa ${nome}`, "installa", id => prova("programma.installa", { id })],
+    aggiorna_programma: [nome => t`Aggiorna ${nome}`, "aggiorna", id => prova("programma.aggiorna", { id })],
+    apri_programma: [nome => t`Apri ${nome}`, "avvia", id => prova("programma.apri", { id })],
 };
 
 function battuta(b) {
@@ -75,25 +76,25 @@ function battuta(b) {
     return el("div", { class: "battuta" }, scrivi(b.testo),
         b.guarda && el("p", { class: "guarda" }, b.guarda),
         b.guaio && el("p", { class: "guaio" }, b.guaio),
-        b.fermato && !b.testo && el("p", { class: "guarda" }, "Fermato."),
+        b.fermato && !b.testo && el("p", { class: "guarda" }, t`Interrotto.`),
         b.pulsanti.length > 0 && el("div", { class: "azioni" }, b.pulsanti.map(({ cosa, id, nome }) => {
-            const [verbo, icona, fai] = AZIONI[cosa];
-            return bottone(`${verbo} ${nome}`, () => fai(id), { icona });
+            const [testo, icona, fai] = AZIONI[cosa];
+            return bottone(testo(nome), () => fai(id), { icona });
         })));
 }
 
 export function claude() {
-    const posto = el("section", { class: "claude", "aria-label": "Chiedi a Claude" });
+    const posto = el("section", { class: "claude", "aria-label": t`Chiedi a Claude` });
 
     function presentazione() {
-        const campo = el("input", { type: "password", placeholder: "sk-ant-", "aria-label": "Chiave API di Anthropic", autocomplete: "off", spellcheck: "false" });
-        const salva = el("button", { class: "bottone oro" }, "Salva la chiave");
+        const campo = el("input", { type: "password", placeholder: "sk-ant-", "aria-label": t`Chiave API di Anthropic`, autocomplete: "off", spellcheck: "false" });
+        const salva = el("button", { class: "bottone oro" }, t`Salva la chiave`);
         posto.replaceChildren(
             figura(["programma/claude?installato=no", "icone/ai.svg"], { alt: "" }),
             el("div", { class: "invito" },
-                el("h2", null, "Chiedi a Claude"),
-                el("p", null, "Vede i tuoi giochi e i programmi di questo PC. Ti consiglia a cosa giocare, trova quello che manca e ti prepara il pulsante: a premerlo sei sempre tu."),
-                el("p", null, "Serve una chiave API di Anthropic. I piani Max e Ultra hanno già dei crediti compresi ogni mese: si attivano su claude.ai, nelle impostazioni, alla voce fatturazione."),
+                el("h2", null, t`Chiedi a Claude`),
+                el("p", null, t`Vede i tuoi giochi e i programmi di questo PC. Ti consiglia a cosa giocare, trova quello che manca e ti prepara il pulsante: a premerlo sei sempre tu.`),
+                el("p", null, t`Serve una chiave API di Anthropic. I piani Max, Ultra e Team includono crediti API ogni mese: si attivano su claude.ai, in Impostazioni, Fatturazione.`),
                 el("form", { onsubmit: async e => {
                     e.preventDefault();
                     salva.disabled = true;
@@ -104,15 +105,15 @@ export function claude() {
                         disegna();
                         posto.querySelector("textarea").focus();
                     }
-                } }, campo, salva, bottone("Crea una chiave", () => prova("ia.console"), { tipo: "nudo", icona: "fuori", type: "button" })),
-                el("p", { class: "piccolo" }, "La chiave resta su questo PC, cifrata per il tuo utente di Windows. Le domande e l'elenco dei tuoi giochi vanno ai server di Anthropic.")));
+                } }, campo, salva, bottone(t`Crea una chiave`, () => prova("ia.console"), { tipo: "nudo", icona: "fuori", type: "button" })),
+                el("p", { class: "piccolo" }, t`La chiave resta su questo PC, cifrata per il tuo utente di Windows. Le domande e gli elenchi dei tuoi giochi e programmi vanno ai server di Anthropic.`)));
     }
 
     function chiacchierata() {
         const elenco = el("div", { class: "battute", role: "log" });
-        const campo = el("textarea", { rows: "1", placeholder: "Chiedi a Claude", "aria-label": "Chiedi a Claude", maxlength: "4000" });
-        const manda = el("button", { class: "quadro", "aria-label": "Manda", title: "Manda", onclick: () => risponde ? prova("ia.ferma") : invia(campo.value) });
-        const cima = el("header", null, el("h2", null, "Chiedi a Claude"));
+        const campo = el("textarea", { rows: "1", placeholder: t`Chiedi a Claude`, "aria-label": t`Chiedi a Claude`, maxlength: "4000" });
+        const manda = el("button", { class: "quadro", "aria-label": t`Invia`, title: t`Invia`, onclick: () => risponde ? prova("ia.ferma") : invia(campo.value) });
+        const cima = el("header", null, el("h2", null, t`Chiedi a Claude`));
         const misura = () => {
             campo.style.height = "auto";
             campo.style.height = `${Math.min(campo.scrollHeight, 140)}px`;
@@ -125,7 +126,7 @@ export function claude() {
             }
             campo.value = "";
             misura();
-            battute.push({ mia: true, testo }, { testo: "", guarda: "Ci penso", pulsanti: [] });
+            battute.push({ mia: true, testo }, { testo: "", guarda: t`Ci penso`, pulsanti: [] });
             risponde = true;
             posto.aggiorna();
             try {
@@ -149,20 +150,20 @@ export function claude() {
         posto.aggiorna = () => {
             const inFondo = elenco.scrollHeight - elenco.scrollTop - elenco.clientHeight < 60;
             elenco.replaceChildren(...(battute.length ? battute.map(battuta)
-                : [el("p", { class: "guarda" }, "Vede i tuoi giochi e i programmi di questo PC. Prova con una di queste:"),
+                : [el("p", { class: "guarda" }, t`Vede i tuoi giochi e i programmi di questo PC. Prova con una di queste:`),
                     el("div", { class: "azioni" }, SPUNTI.map(s => bottone(s, () => invia(s))))]));
             manda.replaceChildren(segno(risponde ? "ferma" : "manda"));
-            manda.title = risponde ? "Ferma" : "Manda";
+            manda.title = risponde ? t`Ferma` : t`Invia`;
             manda.setAttribute("aria-label", manda.title);
-            cima.replaceChildren(el("h2", null, "Chiedi a Claude"),
-                battute.length > 0 && !risponde ? bottone("Ricomincia", async () => {
+            cima.replaceChildren(el("h2", null, t`Chiedi a Claude`),
+                battute.length > 0 && !risponde ? bottone(t`Nuova conversazione`, async () => {
                     await prova("ia.ricomincia");
                     battute.length = 0;
                     posto.aggiorna();
                     campo.focus();
                 }, { tipo: "nudo" }) : "",
-                bottone("Dimentica la chiave", async () => {
-                    if (await chiediConferma("Dimenticare la chiave?", "La tolgo da questo PC. Su Anthropic resta valida finché non la cancelli da lì.", "Dimentica")) {
+                bottone(t`Rimuovi la chiave`, async () => {
+                    if (await chiediConferma(t`Rimuovere la chiave?`, t`La tolgo da questo PC. Su Anthropic resta valida finché non la cancelli da lì.`, t`Rimuovi`)) {
                         await prova("ia.scorda");
                         battute.length = 0;
                         chiave = false;

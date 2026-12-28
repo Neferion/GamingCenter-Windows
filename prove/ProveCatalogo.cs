@@ -4,7 +4,7 @@ namespace GamingCenter.Prove;
 
 public class ProveCatalogo
 {
-    private static readonly Catalogo Catalogo = Catalogo.Carica();
+    private static readonly Catalogo Catalogo = Catalogo.Carica("IT");
 
     [Fact]
     public void Ogni_voce_e_completa()
@@ -27,6 +27,25 @@ public class ProveCatalogo
     }
 
     [Theory]
+    [InlineData("IT", "RiotGames.LeagueOfLegends.EUW", "RiotGames.Valorant.EU")]
+    [InlineData("US", "RiotGames.LeagueOfLegends.NA", "RiotGames.Valorant.NA")]
+    [InlineData("PL", "RiotGames.LeagueOfLegends.EUNE", "RiotGames.Valorant.EU")]
+    [InlineData("AU", "RiotGames.LeagueOfLegends.OC1", "RiotGames.Valorant.AP")]
+    public void I_giochi_di_riot_arrivano_dalla_regione_giusta(string paese, string lol, string valorant)
+    {
+        var qui = Catalogo.Carica(paese);
+        Assert.Equal((lol, valorant), (qui.Trova("lol")!.Winget, qui.Trova("valorant")!.Winget));
+    }
+
+    [Fact]
+    public void Un_paese_non_ha_due_regioni() => Assert.All(Catalogo.Tutti.Where(p => p.Regioni is not null), p =>
+    {
+        var paesi = p.Regioni!.Values.SelectMany(r => r.Split(' ')).ToList();
+        Assert.Equal(paesi.Count, paesi.Distinct().Count());
+        Assert.All(paesi, paese => Assert.Matches("^[A-Z]{2}$", paese));
+    });
+
+    [Theory]
     [InlineData("fortnite", "epic")]
     [InlineData("WoW", "battlenet")]
     [InlineData("gta", "rockstar")]
@@ -46,6 +65,12 @@ public class ProveCatalogo
     [InlineData("chatgpt", "chatgpt")]
     [InlineData("ps2", "pcsx2")]
     [InlineData("driver nvidia", "nvidia")]
+    [InlineData("dlss 5", "dlss5swapper")]
+    [InlineData("power toys", "powertoys")]
+    [InlineData("damage meter", "act")]
+    [InlineData("keyboard lights", "ghub")]
+    [InlineData("ps2 emulator", "pcsx2")]
+    [InlineData("bulk", "powertoys")]
     public void La_ricerca_porta_al_programma_giusto(string cerco, string atteso) =>
         Assert.Equal(atteso, Catalogo.Cerca(cerco)[0].Id);
 
