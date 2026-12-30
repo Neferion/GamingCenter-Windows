@@ -1,7 +1,7 @@
 // Il palco: il gioco scelto riempie lo sfondo, e dopo un attimo parte il suo trailer.
 
 import { t } from "./lingua.js";
-import { barra, bottone, el, figura, gemma, maiuscola, menu, ore, quandoFu, segno } from "./pezzi.js";
+import { barra, bottone, el, figura, gemma, maiuscola, menu, ore, quandoFu, quandoSara, segno } from "./pezzi.js";
 import { calma, chiediConferma, prova, stato, vai } from "./stato.js";
 import { suona } from "./video.js";
 import { apriCinema, cinemaAperto } from "./cinema.js";
@@ -23,7 +23,9 @@ export function frase(gioco) {
         case "inPausa":
             return t`Il download è in pausa.`;
         case "inCoda":
-            return stato.giochi.steamAperto ? t`Il download è in coda su Steam.` : t`Il download non è finito. Steam lo continua quando lo apri.`;
+            return gioco.turno === "programmato" ? t`Steam lo scarica ${quandoSara(gioco.quando)}.`
+                : gioco.turno === "inCoda" ? t`Il download è in coda su Steam.`
+                    : stato.giochi.steamAperto ? t`Il download non è finito. Fallo ripartire dai download di Steam.` : t`Il download non è finito. Steam lo continua quando lo apri.`;
         case "daAggiornare":
             return insieme(t`C'è un aggiornamento: Steam lo scarica prima di farti giocare.`, storia);
         case "assente":
@@ -101,7 +103,7 @@ export class Palco {
     /** Un gioco della libreria. Si può richiamare quando cambia qualcosa: rifà solo quello che è diverso. */
     mostra(gioco) {
         this.#sfondo(gioco.sfondo, gioco.trailer);
-        this.#racconta(gioco.nome, gioco.logo, [gioco.stato, gioco.avanzamento, gioco.minuti, gioco.ultima, stato.acceso === gioco.id, stato.giochi.steamAperto].join(), () => [
+        this.#racconta(gioco.nome, gioco.logo, [gioco.stato, gioco.turno, gioco.quando, gioco.avanzamento, gioco.minuti, gioco.ultima, stato.acceso === gioco.id, stato.giochi.steamAperto].join(), () => [
             el("p", { class: "frase" }, frase(gioco)),
             gioco.stato === "inArrivo" ? barra(null) : gioco.avanzamento > 0 && barra(gioco.avanzamento),
             el("div", { class: "azioni" },

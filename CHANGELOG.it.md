@@ -6,6 +6,12 @@ Tutte le versioni di Gaming Center, dalla più nuova alla prima. Dalla 1.0 in po
 
 Fatto da Neferion & Claude AI.
 
+## 1.0.6 (30 dicembre 2026)
+
+- **Corretto**: un aggiornamento che Steam aveva programmato per un altro giorno risultava «in coda», mentre nella coda di Steam non c'era niente. Adesso la pagina Aggiornamenti divide i giochi come la pagina Download di Steam: cosa scarica, cosa è in pausa, cosa è in coda, cosa è programmato e per quando, e cosa non è programmato.
+- **Corretto**: se di un gioco era rimasta una vecchia copia in un'altra libreria di Steam, il Gaming Center poteva guardare quella, e segnalare un aggiornamento che non esisteva. Adesso guarda quella che usa Steam.
+- Se in Steam hai scelto di aggiornare un gioco solo quando lo avvii, c'è scritto.
+
 ## 1.0.5 (30 dicembre 2026)
 
 - **Corretto**: fra gli aggiornamenti dei giochi restavano cose vecchie. Un download interrotto risultava «In download» anche a Steam chiuso, e quel gioco da qui non si poteva avviare. Adesso, con Steam aperto, si vede quello che sta facendo in quel momento: cosa scarica, cosa è in coda e cosa è in pausa. Con Steam chiuso c'è scritto, insieme a quello che gli resta da fare.

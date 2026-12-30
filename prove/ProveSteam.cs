@@ -104,6 +104,7 @@ public class ProveSteam
     // Quando si apre un gioco Steam gira un attimo, ma non c'è niente da scaricare
     [InlineData(4 + 8 + 256, StatoGioco.Pronto)]
     [InlineData(1, StatoGioco.Assente)]
+    [InlineData(0, StatoGioco.Assente)]
     [InlineData(518, StatoGioco.InPausa)]
     [InlineData(1538, StatoGioco.InPausa)]
     // Chi presta solo dei file: FINAL FANTASY XIV sotto la prova gratuita, Half-Life sotto un suo server, SpellForce 3 Versus Edition
@@ -188,6 +189,78 @@ public class ProveSteam
         var righe = new List<string>();
         Assert.Equal(atteso, new Steam(finto.Radice).Installati(racconta: righe.Add).Single(g => g.Id == 526870).Stato);
         Assert.Contains(righe, r => r.StartsWith("526870 Satisfactory: ", StringComparison.Ordinal) && r.Contains($"buildid {questa}", StringComparison.Ordinal));
+    }
+
+    /// <summary>Le sezioni della pagina Download di Steam. La diretta è quello che ha scritto nel suo diario da quando è aperto, se ha scritto qualcosa.</summary>
+    [Theory]
+    // «A seguire»
+    [InlineData("0", "0", "Update Required,Fully Installed,Update Queued,", Turno.InCoda)]
+    // «Programmati»: l'ora sta nella scheda, e nel diario finché Steam non la scrive
+    [InlineData("1717388325", "0", null, Turno.Programmato, 1717388325)]
+    [InlineData("1717388325", "0", "Update Required,Fully Installed, (Update delayed for 364250 secs)", Turno.Programmato, 1717388325)]
+    [InlineData("0", "0", "Update Required,Fully Installed, (Update delayed for 364250 secs)", Turno.Programmato, 364250)]
+    // Programmato, e poi fatto partire a mano: finisce in coda
+    [InlineData("1717388325", "0", "Update Required,Fully Installed,Update Queued, (Update delayed for 362887 secs)", Turno.InCoda)]
+    // «Non programmati»
+    [InlineData("0", "0", null, Turno.Fuori)]
+    [InlineData("0", "0", "Update Required,Fully Installed,", Turno.Fuori)]
+    // «Aspetta che avvii il gioco»: l'ora c'è, ma Steam non la rispetta
+    [InlineData("0", "1", null, Turno.AllAvvio)]
+    [InlineData("1717388325", "1", "Update Required,Fully Installed, (Update delayed for 364250 secs)", Turno.AllAvvio)]
+    [InlineData("1717388325", "1", "Update Required,Fully Installed,Update Queued,", Turno.InCoda)]
+    // Finito, anche se la scheda non è ancora stata riscritta
+    [InlineData("1717388325", "0", "Fully Installed,", Turno.Nessuno, 0, StatoGioco.Pronto)]
+    // Lo sta facendo: non aspetta più niente
+    [InlineData("1717388325", "0", "Update Required,Fully Installed,Update Queued,Update Running,Update Started,", Turno.Nessuno, 0, StatoGioco.InArrivo)]
+    public void Un_aggiornamento_sta_dove_lo_mette_steam(string fissata, string scelta, string? diretta, Turno atteso, long quando = 0, StatoGioco stato = StatoGioco.DaAggiornare)
+    {
+        using var finto = new SteamFinto();
+        SteamFinto.Gioco(finto.Radice, 1142710, "Total War: WARHAMMER III", 1030, $"""
+            "buildid" "21210000" "TargetBuildID" "21330000" "AutoUpdateBehavior" "{scelta}" "ScheduledAutoUpdate" "{fissata}"
+            """);
+        finto.Scrivi("logs/content_log.txt", "[2026-12-30 18:16:00] Client version: 1797911874\n" +
+            (diretta is null ? "" : $"[2026-12-30 18:16:01] AppID 1142710 state changed : {diretta}\n"));
+        var steam = new Steam(finto.Radice);
+        steam.Diretta.Leggi();
+        var righe = new List<string>();
+        var gioco = steam.Installati(aperto: true, righe.Add).Single(g => g.Id == 1142710);
+        // Un numero piccolo sono i secondi di ritardo, contati dalla riga del diario
+        var ora = quando is > 0 and < 1_000_000 ? new DateTimeOffset(new DateTime(2026, 12, 30, 18, 16, 1, DateTimeKind.Local)).ToUnixTimeSeconds() + quando : quando;
+        Assert.Equal((stato, atteso, ora), (gioco.Stato, gioco.Turno, gioco.Quando));
+        Assert.Equal(atteso is Turno.Programmato, righe.Exists(r => r.Contains("da aggiornare, programmato per 20", StringComparison.Ordinal)));
+    }
+
+    /// <summary>Con Steam chiuso niente è in coda: si sa solo se aveva un'ora fissata.</summary>
+    [Fact]
+    public void Con_steam_chiuso_niente_e_in_coda()
+    {
+        using var finto = new SteamFinto();
+        SteamFinto.Gioco(finto.Radice, 1142710, "Total War: WARHAMMER III", 6, "\"TargetBuildID\" \"17\" \"ScheduledAutoUpdate\" \"1717388325\"");
+        finto.Scrivi("logs/content_log.txt", "[2026-12-30 18:16:01] AppID 1091500 state changed : Update Required,Fully Installed,Update Queued,\n");
+        var steam = new Steam(finto.Radice);
+        steam.Diretta.Leggi();
+        var giochi = steam.Installati().ToDictionary(g => g.Id);
+        Assert.Equal((Turno.Programmato, 1717388325), (giochi[1142710].Turno, giochi[1142710].Quando));
+        Assert.Equal((StatoGioco.DaAggiornare, Turno.Nessuno), (giochi[1091500].Stato, giochi[1091500].Turno));
+        Assert.Equal((StatoGioco.InCoda, Turno.Nessuno), (giochi[570].Stato, giochi[570].Turno));
+        Assert.Equal((StatoGioco.Pronto, Turno.Nessuno), (giochi[730].Stato, giochi[730].Turno));
+    }
+
+    /// <summary>Provato con SteamCMD: se due librerie hanno la scheda dello stesso gioco vale la prima, e l'altra Steam non la tocca più.</summary>
+    [Theory]
+    [InlineData(4, StatoGioco.Pronto)]
+    [InlineData(1, null)]
+    [InlineData(64, null)]
+    public void Di_un_gioco_in_due_librerie_conta_la_prima(int stato, StatoGioco? atteso)
+    {
+        using var finto = new SteamFinto();
+        SteamFinto.Gioco(finto.Radice, 1142710, "Total War: WARHAMMER III", stato);
+        SteamFinto.Gioco(finto.Altro, 1142710, "Total War: WARHAMMER III", 6, "\"buildid\" \"16\" \"TargetBuildID\" \"17\"");
+        var righe = new List<string>();
+        var gioco = new Steam(finto.Radice).Installati(racconta: righe.Add).SingleOrDefault(g => g.Id == 1142710);
+        Assert.Equal(atteso, gioco?.Stato);
+        Assert.True(gioco is null || gioco.Cartella.StartsWith(finto.Radice, StringComparison.Ordinal));
+        Assert.Contains(righe, r => r.Contains("è una copia che Steam non guarda", StringComparison.Ordinal) && r.Contains(finto.Altro, StringComparison.Ordinal));
     }
 
     [Fact]

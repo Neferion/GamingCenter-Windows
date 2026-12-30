@@ -2,7 +2,7 @@
 
 import { chiedi } from "./ponte.js";
 import { codice, luogo, t } from "./lingua.js";
-import { barra, bottone, conta, data, dataIntera, el, figura, maiuscola, menu, ore, quandoFu, segno, spazio } from "./pezzi.js";
+import { barra, bottone, conta, data, dataIntera, el, figura, maiuscola, menu, ore, quandoFu, quandoSara, segno, spazio } from "./pezzi.js";
 import { claude } from "./claude.js";
 import { Palco } from "./palco.js";
 import { apriCinema, pellicola } from "./cinema.js";
@@ -70,7 +70,7 @@ function scaffale(titolo, testo, azione) {
 const segnoDi = gioco => stato.acceso === gioco.id ? ["avvia", t`In gioco`]
     : { daAggiornare: ["rombo-mezzo", t`Da aggiornare`], inArrivo: ["installa", t`In download`], inPausa: ["pausa", t`In pausa`], inCoda: ["installa", t`Da finire di scaricare`] }[gioco.stato];
 
-const firmaCopertina = g => [g.nome, g.stato, g.avanzamento, g.peso, g.copertina, stato.acceso === g.id, stato.giochi.steamAperto, g.minuti, g.ultima].join();
+const firmaCopertina = g => [g.nome, g.stato, g.turno, g.quando, g.avanzamento, g.peso, g.copertina, stato.acceso === g.id, stato.giochi.steamAperto, g.minuti, g.ultima].join();
 
 function copertina(gioco, { sotto, ...proprieta }) {
     const marca = segnoDi(gioco);
@@ -276,19 +276,30 @@ export function giochi() {
     };
 }
 
-/** Cosa ne sta facendo Steam. Mentre scarica non scrive da nessuna parte a che punto è: la percentuale c'è solo quando si ferma. */
+/**
+ * Cosa ne sta facendo Steam, diviso come nella sua pagina dei download: così le due si possono confrontare. Mentre scarica non scrive da nessuna
+ * parte a che punto è: la percentuale c'è solo quando si ferma.
+ */
 function daSteam(gioco) {
+    const programmato = gioco.turno === "programmato" && t`Programmato per ${quandoSara(gioco.quando)}`;
     switch (gioco.stato) {
         case "inArrivo":
             return gioco.peso ? t`In download, ${spazio(gioco.peso)} in tutto` : t`In download`;
         case "inPausa":
             return gioco.avanzamento ? t`Download in pausa, ${Math.round(gioco.avanzamento * 100)}%` : t`Download in pausa`;
         case "inCoda":
-            return stato.giochi.steamAperto ? t`Download in coda` : t`Da finire di scaricare`;
+            return programmato || (gioco.turno === "inCoda" ? t`Download in coda` : t`Da finire di scaricare`);
         case "daAggiornare":
-            return stato.giochi.steamAperto ? t`Aggiornamento in coda` : t`Da aggiornare`;
+            return programmato || ({ inCoda: t`Aggiornamento in coda`, allAvvio: t`Si aggiorna quando lo avvii`, fuori: t`Aggiornamento non programmato` }[gioco.turno]
+                ?? t`Da aggiornare`);
     }
 }
+
+/** Lo stesso ordine di Steam: chi scarica, chi è in pausa, la coda, i programmati e gli altri. */
+const inOrdine = giochi => {
+    const posto = g => g.stato === "inArrivo" ? 0 : g.stato === "inPausa" ? 1 : g.turno === "inCoda" ? 2 : g.turno === "programmato" ? 3 : 4;
+    return giochi.sort((a, b) => posto(a) - posto(b) || a.quando - b.quando);
+};
 
 function sottotitolo(gioco) {
     if (inViaggio(gioco)) {
@@ -684,12 +695,12 @@ export function aggiornamenti() {
         const autonomi = vociCatalogo().filter(p => p.daSolo && stato.programmi.get(p.id)?.presenza === "presente").map(p => p.nome);
         const daFare = vecchi().filter(p => !inCorso(stato.programmi.get(p.id).lavoro));
         const { ceSteam, steamAperto } = stato.giochi;
-        const inSteam = stato.giochi.giochi.filter(g => g.stato === "daAggiornare" || inViaggio(g));
+        const inSteam = inOrdine(stato.giochi.giochi.filter(g => g.stato === "daAggiornare" || inViaggio(g)));
         // Con Steam chiuso si sa solo quello che ha lasciato scritto: dirlo è meglio che far finta di sapere
         if (firmaSteam !== `${steamAperto} ${inSteam.length > 0}`) {
             firmaSteam = `${steamAperto} ${inSteam.length > 0}`;
-            comeStaSteam.replaceChildren(steamAperto ? el("p", null, t`Li aggiorna Steam, quando il gioco è chiuso.`)
-                : nota("rombo-vuoto", inSteam.length ? t`Steam è chiuso. Quando lo apri continua con questi.` : t`Steam è chiuso. Aprilo per sapere se i giochi hanno aggiornamenti.`,
+            comeStaSteam.replaceChildren(steamAperto ? el("p", null, t`Li aggiorna Steam, quando tocca a loro. Se non vuoi aspettare, falli partire dai suoi download.`)
+                : nota("rombo-vuoto", inSteam.length ? t`Steam è chiuso: questi aspettano che lo apri.` : t`Steam è chiuso. Aprilo per sapere se i giochi hanno aggiornamenti.`,
                     bottone(t`Apri Steam`, () => prova("steam.scaricamenti"), { icona: "avvia" })));
         }
         metti(elenco);

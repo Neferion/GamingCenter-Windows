@@ -444,6 +444,8 @@ public sealed class Assistente(
             g.Stato switch
             {
                 StatoGioco.Assente => "non installato",
+                StatoGioco.DaAggiornare when g.Turno is Turno.Programmato =>
+                    $"installato, Steam lo aggiorna il {DateTimeOffset.FromUnixTimeSeconds(g.Quando).LocalDateTime:yyyy-MM-dd 'alle' HH:mm}",
                 StatoGioco.DaAggiornare => "installato, da aggiornare",
                 StatoGioco.InArrivo => "in download",
                 StatoGioco.InPausa or StatoGioco.InCoda => "da finire di scaricare",

@@ -44,6 +44,27 @@ public sealed class ProveDiretta : IDisposable
         Assert.Equal(StatoGioco.Assente, Steam.Stato(diretta.Somma(4020)!.Value, true));
     }
 
+    /// <summary>Le righe sono quelle di uno Steam vero, con un gioco a cui non si gioca da un po'.</summary>
+    [Fact]
+    public void Un_aggiornamento_rimandato_ha_la_sua_ora_e_non_e_in_coda()
+    {
+        var ora = new DateTimeOffset(new DateTime(2025, 12, 25, 20, 21, 14, DateTimeKind.Local)).ToUnixTimeSeconds() + 364250;
+        Scrive(Apre, "[2025-12-25 20:21:14] AppID 107100 state changed : Update Required,Fully Installed, (Update delayed for 364250 secs)");
+        Assert.Equal((2 + 4, ora), (diretta.Somma(107100), diretta.Quando(107100)));
+        // I secondi calano, l'ora è sempre quella: la finestra non va svegliata
+        var passi = diretta.Passi;
+        Scrive("[2025-12-25 20:21:38] AppID 107100 state changed : Update Required,Fully Installed,Prefetching Info, (Update delayed for 364226 secs)",
+            "[2025-12-25 20:21:38] AppID 107100 state changed : Update Required,Fully Installed, (Update delayed for 364226 secs)");
+        Assert.Equal((ora, passi), (diretta.Quando(107100), diretta.Passi));
+        // Lo si fa partire a mano: il motivo di prima resta scritto, ma adesso è in coda
+        Scrive("[2025-12-25 20:43:57] AppID 107100 scheduler update : Priority Manual, not played for 50385378 seconds, update disabled for 0 seconds",
+            "[2025-12-25 20:43:57] AppID 107100 state changed : Update Required,Fully Installed,Update Queued, (Update delayed for 362887 secs)");
+        Assert.Equal(2 + 4 + 8, diretta.Somma(107100));
+        Scrive("[2025-12-25 20:44:10] AppID 107100 state changed : Fully Installed,");
+        Assert.Equal((4, 0), (diretta.Somma(107100), diretta.Quando(107100)));
+        Assert.Equal(0, diretta.Quando(730));
+    }
+
     [Fact]
     public void Quando_steam_si_riapre_non_vale_piu_quello_di_prima()
     {

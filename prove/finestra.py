@@ -744,16 +744,23 @@ def giochi_da_aggiornare(gc):
     return parte.locator(":scope > div").first.inner_text().split("\n")[0], dict(zip(parte.locator(".nome").all_inner_texts(), parte.locator(".testo").all_inner_texts()))
 
 
+MESI = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+
+
 def aggiornamenti_di_steam(gc, steam):
-    """Quello che dice Steam in quel momento, non quello che è rimasto scritto sul disco."""
-    # Hanno il segno dell'aggiornamento anche SpellForce 3 Versus Edition, che presta solo dei file, e Total War: WARHAMMER III, Proton e il suo
-    # runtime, lasciati lì dallo Steam di un Linux
+    """Quello che dice Steam in quel momento, diviso come nella sua pagina dei download."""
+    ora = time.localtime(int(re.search(r'"ScheduledAutoUpdate" "(\d+)"', (steam / "steamapps/appmanifest_1142710.acf").read_text(encoding="utf-8"))[1]))
+    giorno = f"l'{ora.tm_mday}" if ora.tm_mday in (8, 11) else "il 1º" if ora.tm_mday == 1 else f"il {ora.tm_mday}"
+    programmato = f"Programmato per {giorno} {MESI[ora.tm_mon - 1]} alle {ora.tm_hour:02}:{ora.tm_min:02}"
+    # Hanno il segno dell'aggiornamento anche SpellForce 3 Versus Edition, che presta solo dei file, Stardew Valley, Proton e il suo runtime,
+    # lasciati lì dallo Steam di un Linux, e una copia di ELDEN RING dimenticata in un'altra libreria
     dice = giochi_da_aggiornare(gc)
     segna("con Steam chiuso dice cosa gli restava da fare, e nient'altro", "Steam è chiuso" in dice[0]
-          and dice[1] == {"Cyberpunk 2077": "Da aggiornare", "Path of Exile 2": "Da finire di scaricare"}, dice)
+          and dice[1] == {"Cyberpunk 2077": "Da aggiornare", "Path of Exile 2": "Da finire di scaricare", "Total War: WARHAMMER III": programmato}, dice)
     foto("aggiornamenti-steam-chiuso")
-    gc.vai("gioco/1142710", 2.5)
-    segna("un gioco lasciato a metà da Linux si può avviare", gc.pagina.locator(".palco button", has_text="Gioca").count() == 1, gc.pagina.inner_text(".palco .detto").replace("\n", " "))
+    for nome, numero in (("lasciato a metà da Linux", 413150), ("con un aggiornamento programmato", 1142710)):
+        gc.vai(f"gioco/{numero}", 2.5)
+        segna(f"un gioco {nome} si può avviare", gc.pagina.locator(".palco button", has_text="Gioca").count() == 1, gc.pagina.inner_text(".palco .detto").replace("\n", " "))
     gc.vai("aggiornamenti")
 
     diario = steam / "logs/content_log.txt"
@@ -768,11 +775,18 @@ def aggiornamenti_di_steam(gc, steam):
     processo = subprocess.Popen([str(steam / "steam.exe")])
     steam_aperto(processo.pid)
     scrive("Client version: 1797911874", "AppID 2694490 state changed : Update Required,Update Queued,Update Running,Update Started,")
-    segna("si apre Steam e scarica: lo dice da solo", aspetta(lambda: (d := giochi_da_aggiornare(gc)) and d[1] == {"Cyberpunk 2077": "Aggiornamento in coda", "Path of Exile 2": "In download, 104,9 GB in tutto"}, 8), giochi_da_aggiornare(gc))
+    # In coda non c'è niente: chi scarica, chi ha un'ora fissata e chi no, nell'ordine in cui li mette Steam
+    attesi = [("Path of Exile 2", "In download, 104,9 GB in tutto"), ("Total War: WARHAMMER III", programmato), ("Cyberpunk 2077", "Aggiornamento non programmato")]
+    segna("si apre Steam e scarica: lo dice da solo, e non chiama in coda chi non lo è", aspetta(lambda: list(giochi_da_aggiornare(gc)[1].items()) == attesi, 8), giochi_da_aggiornare(gc))
     foto("aggiornamenti")
+    scrive("AppID 1091500 state changed : Update Required,Fully Installed, (Update delayed for 32400 secs)")
+    attesi[1:] = [("Cyberpunk 2077", "Programmato per il 31 dicembre alle 03:16"), attesi[1]]
+    segna("Steam fissa un'ora: è quella, e viene prima chi tocca prima", aspetta(lambda: list(giochi_da_aggiornare(gc)[1].items()) == attesi, 8), giochi_da_aggiornare(gc))
+    scrive("AppID 1091500 state changed : Update Required,Fully Installed,Update Queued, (Update delayed for 32390 secs)")
+    segna("lo si fa partire a mano: adesso è in coda", aspetta(lambda: giochi_da_aggiornare(gc)[1].get("Cyberpunk 2077") == "Aggiornamento in coda", 8), giochi_da_aggiornare(gc))
     scrive("AppID 2694490 state changed : Update Required,Update Paused,Update Started,")
     segna("il download va in pausa", aspetta(lambda: giochi_da_aggiornare(gc)[1].get("Path of Exile 2") == "Download in pausa, 38%", 8), giochi_da_aggiornare(gc))
-    scrive("AppID 2694490 state changed : Fully Installed,", "AppID 1091500 state changed : Fully Installed,")
+    scrive(*(f"AppID {numero} state changed : Fully Installed," for numero in (2694490, 1091500, 1142710)))
     segna("quando ha finito tutto non resta niente", aspetta(lambda: giochi_da_aggiornare(gc) == ("", {}), 8), giochi_da_aggiornare(gc))
     processo.kill()
     segna("si chiude Steam, e lo dice", aspetta(lambda: "Steam è chiuso" in giochi_da_aggiornare(gc)[0], 8), giochi_da_aggiornare(gc))

@@ -20,11 +20,30 @@ public enum StatoGioco
     InCoda,
 }
 
+/// <summary>Quando tocca a un download che non è ancora partito. Sono le sezioni della pagina Download di Steam.</summary>
+public enum Turno
+{
+    /// <summary>Non c'è niente che aspetta, oppure Steam è chiuso e non si può sapere.</summary>
+    Nessuno,
+
+    /// <summary>«A seguire».</summary>
+    InCoda,
+
+    /// <summary>«Programmati»: Steam ha fissato un'ora, anche a giorni di distanza se al gioco non si gioca da un po'.</summary>
+    Programmato,
+
+    /// <summary>In Steam si è scelto di aggiornarlo solo quando lo si avvia. Un'ora Steam gliela scrive lo stesso, ma poi non la rispetta.</summary>
+    AllAvvio,
+
+    /// <summary>«Non programmati»: c'è, ma non parte da solo.</summary>
+    Fuori,
+}
+
 /// <summary>
 /// Un gioco che Steam ha su questo PC, letto dal suo appmanifest. Avanzamento c'è solo se è in pausa: mentre scarica, sul disco Steam non lo
-/// scrive. Peso è quanto c'è da scaricare in tutto.
+/// scrive. Peso è quanto c'è da scaricare in tutto. Quando è l'ora fissata da Steam (secondi dal 1970), se è programmato.
 /// </summary>
-public sealed record Installato(int Id, string Nome, StatoGioco Stato, double? Avanzamento, long Peso, long Spazio, string Cartella, long Ultima);
+public sealed record Installato(int Id, string Nome, StatoGioco Stato, Turno Turno, long Quando, double? Avanzamento, long Peso, long Spazio, string Cartella, long Ultima);
 
 /// <summary>Quanto e quando si è giocato: minuti in tutto, minuti nelle ultime due settimane, ultima volta (secondi dal 1970).</summary>
 public sealed record Partite(int Minuti, int Recenti, long Ultima);
@@ -58,7 +77,8 @@ public sealed partial class Steam(string cartella)
 
     private const long ZeroDegliAccount = 76561197960265728;
 
-    private static readonly string[] DellAggiornamento = ["buildid", "TargetBuildID", "ScheduledAutoUpdate", "BytesToDownload", "BytesDownloaded"];
+    private static readonly string[] DellAggiornamento =
+        ["buildid", "TargetBuildID", "ScheduledAutoUpdate", "AutoUpdateBehavior", "BytesToDownload", "BytesDownloaded"];
 
     private (long Quando, IReadOnlyDictionary<int, Partite> Cosa)? partiteLette;
 
@@ -92,15 +112,28 @@ public sealed partial class Steam(string cartella)
     /// </summary>
     public IReadOnlyList<Installato> Installati(bool aperto = false, Action<string>? racconta = null)
     {
-        var giochi = new Dictionary<int, Installato>();
+        var giochi = new List<Installato>();
+        var visti = new Dictionary<int, string>();
         foreach (var file in Manifesti())
         {
-            if (LeggiManifesto(file, aperto, racconta) is { } gioco)
+            var campi = Vdf.DaFile(file)?["AppState"];
+            var id = (int)(campi?.Numero("appid") ?? 0);
+            if (campi is null || id <= 0 || NonGiochi.Contains(id))
             {
-                giochi[gioco.Id] = gioco;
+                continue;
+            }
+            // Lo stesso gioco in due librerie: Steam tiene la scheda della prima, qualunque cosa dica, e l'altra non la tocca più
+            if (!visti.TryAdd(id, file))
+            {
+                racconta?.Invoke($"{id} {campi.Testo("name")}: {file} è una copia che Steam non guarda, conta {visti[id]}");
+                continue;
+            }
+            if (LeggiManifesto(file, campi, id, aperto, racconta) is { } gioco)
+            {
+                giochi.Add(gioco);
             }
         }
-        return [.. giochi.Values];
+        return giochi;
     }
 
     /// <summary>Cambia quando cambia qualcosa nei giochi installati. Costa poco, si può chiedere spesso.</summary>
@@ -271,14 +304,8 @@ public sealed partial class Steam(string cartella)
         }
     }
 
-    private Installato? LeggiManifesto(string file, bool aperto, Action<string>? racconta)
+    private Installato? LeggiManifesto(string file, Vdf campi, int id, bool aperto, Action<string>? racconta)
     {
-        var campi = Vdf.DaFile(file)?["AppState"];
-        var id = (int)(campi?.Numero("appid") ?? 0);
-        if (campi is null || id <= 0 || NonGiochi.Contains(id))
-        {
-            return null;
-        }
         var nome = campi.Testo("name");
         if (DiLinux().IsMatch(nome))
         {
@@ -287,9 +314,18 @@ public sealed partial class Steam(string cartella)
         }
         var scritta = campi.Numero("StateFlags");
         var adesso = aperto ? Diretta.Somma(id) : null;
-        // Che stia scaricando lo dice solo la diretta. Chi presta dei file e basta è segnato sul disco
-        var somma = adesso is { } viva ? viva | (scritta & SharedOnly) : scritta & ~UpdateRunning;
-        var stato = Stato(somma, (adesso & (UpdateQueued | UpdateRunning | UpdatePaused)) > 0 || CeUnAggiornamento(campi));
+        // Che stia scaricando, o che sia in coda, lo dice solo la diretta. Chi presta dei file e basta è segnato sul disco
+        var somma = adesso is { } viva ? viva | (scritta & SharedOnly) : scritta & ~(UpdateRunning | UpdateQueued);
+        var fissata = campi.Numero("ScheduledAutoUpdate") is > 0 and var sulDisco ? sulDisco : aperto ? Diretta.Quando(id) : 0;
+        var stato = Stato(somma, fissata > 0 || (adesso & (UpdateQueued | UpdateRunning | UpdatePaused)) > 0 || CeUnAggiornamento(campi));
+        var turno = stato is not (StatoGioco.DaAggiornare or StatoGioco.InCoda) ? Turno.Nessuno
+            // Fatto partire a mano finisce in coda, anche se l'ora fissata resta scritta
+            : (somma & UpdateQueued) != 0 ? Turno.InCoda
+            : campi.Numero("AutoUpdateBehavior") == 1 ? Turno.AllAvvio
+            : fissata > 0 ? Turno.Programmato
+            : aperto ? Turno.Fuori
+            : Turno.Nessuno;
+        var quando = turno is Turno.Programmato ? fissata : 0;
         if (stato is not StatoGioco.Pronto || (scritta & (UpdateRequired | UpdatePaused | UpdateStarted)) != 0)
         {
             var come = stato switch
@@ -302,6 +338,14 @@ public sealed partial class Steam(string cartella)
                 StatoGioco.InCoda => "da finire di scaricare",
                 _ => "ha il segno di un aggiornamento, ma niente da scaricare",
             };
+            come += turno switch
+            {
+                Turno.InCoda => ", in coda",
+                Turno.Programmato => string.Create(CultureInfo.InvariantCulture, $", programmato per {DateTimeOffset.FromUnixTimeSeconds(quando).LocalDateTime:yyyy-MM-dd HH:mm}"),
+                Turno.AllAvvio => ", solo quando si avvia",
+                Turno.Fuori => ", non programmato",
+                _ => "",
+            };
             racconta?.Invoke($"{id} {nome}: {come}, StateFlags {scritta}{(adesso is null ? "" : $" e adesso {adesso}")}, " +
                 string.Join(", ", DellAggiornamento.Select(c => $"{c} {campi.Numero(c)}")));
         }
@@ -312,7 +356,7 @@ public sealed partial class Steam(string cartella)
         var tutti = campi.Numero("BytesToDownload");
         double? avanzamento = stato is StatoGioco.InPausa && tutti > 0 ? Math.Clamp((double)campi.Numero("BytesDownloaded") / tutti, 0, 1) : null;
         var dove = Path.Combine(Path.GetDirectoryName(file)!, "common", campi.Testo("installdir"));
-        return new Installato(id, nome.Length > 0 ? nome : $"Gioco {id}", stato, avanzamento, tutti, campi.Numero("SizeOnDisk"), dove, campi.Numero("LastPlayed"));
+        return new Installato(id, nome.Length > 0 ? nome : $"Gioco {id}", stato, turno, quando, avanzamento, tutti, campi.Numero("SizeOnDisk"), dove, campi.Numero("LastPlayed"));
     }
 
     /// <summary>
@@ -322,7 +366,7 @@ public sealed partial class Steam(string cartella)
     /// </summary>
     public static StatoGioco Stato(long somma, bool ceUnAggiornamento) => somma switch
     {
-        _ when (somma & (SharedOnly | Uninstalled)) != 0 => StatoGioco.Assente,
+        _ when somma == 0 || (somma & (SharedOnly | Uninstalled)) != 0 => StatoGioco.Assente,
         // Quando si apre un gioco Steam ricontrolla i suoi file: gira un attimo anche se non c'è niente da aggiornare
         _ when (somma & UpdateRunning) != 0 && (somma & (UpdateRequired | UpdateStarted)) != 0 => StatoGioco.InArrivo,
         _ when (somma & FullyInstalled) == 0 => (somma & UpdatePaused) != 0 ? StatoGioco.InPausa : StatoGioco.InCoda,
@@ -330,10 +374,9 @@ public sealed partial class Steam(string cartella)
         _ => (somma & UpdatePaused) != 0 ? StatoGioco.InPausa : StatoGioco.DaAggiornare,
     };
 
-    /// <summary>Un aggiornamento che c'è davvero ha una versione da raggiungere, un'ora fissata o qualcosa ancora da scaricare.</summary>
+    /// <summary>Un aggiornamento che c'è davvero ha un'ora fissata, una versione da raggiungere o qualcosa ancora da scaricare.</summary>
     private static bool CeUnAggiornamento(Vdf campi) =>
         (campi.Numero("TargetBuildID") is not 0 and var nuova && nuova != campi.Numero("buildid")) ||
-        campi.Numero("ScheduledAutoUpdate") > 0 ||
         campi.Numero("BytesToDownload") > campi.Numero("BytesDownloaded");
 
     // Gli strumenti con cui Steam fa girare i giochi su Linux. Su un disco in comune con Linux ci sono anche qui

@@ -145,6 +145,7 @@ const decimi = new Intl.NumberFormat(luogo, { maximumFractionDigits: 1 });
 const giornoMese = new Intl.DateTimeFormat(luogo, { day: "numeric", month: "long" });
 const giornoMeseAnno = new Intl.DateTimeFormat(luogo, { day: "numeric", month: "long", year: "numeric" });
 const mese = new Intl.DateTimeFormat(luogo, { month: "long" });
+const oraMinuti = new Intl.DateTimeFormat(luogo, { timeStyle: "short" });
 
 export const conta = quanti => numeri.format(quanti);
 
@@ -192,6 +193,12 @@ const primo = testo => codice === "it" ? testo.replace(/^1(?= )/, "1º") : testo
 export function data(secondi) {
     const giorno = new Date(secondi * 1000);
     return primo((giorno.getFullYear() === new Date().getFullYear() ? giornoMese : giornoMeseAnno).format(giorno));
+}
+
+/** Un'ora fissata. Sempre con il giorno scritto: «domani» diventerebbe sbagliato, se la pagina resta aperta fino a domani. */
+export function quandoSara(secondi) {
+    const allora = new Date(secondi * 1000);
+    return t`il ${primo(giornoMese.format(allora))} alle ${oraMinuti.format(allora)}`;
 }
 
 export const dataIntera = secondi => primo(giornoMeseAnno.format(new Date(secondi * 1000)));

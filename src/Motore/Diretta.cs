@@ -29,7 +29,7 @@ public sealed partial class Diretta(string steam)
 
     private readonly string file = Path.Combine(steam, "logs", "content_log.txt");
     private readonly Lock chiave = new();
-    private readonly Dictionary<int, long> somme = [];
+    private readonly Dictionary<int, (long Somma, long Quando)> stati = [];
     private string inizio = "";
     private string avanzo = "";
     private long letto;
@@ -42,7 +42,16 @@ public sealed partial class Diretta(string steam)
     {
         lock (chiave)
         {
-            return somme.TryGetValue(id, out var somma) ? somma : null;
+            return stati.TryGetValue(id, out var stato) ? stato.Somma : null;
+        }
+    }
+
+    /// <summary>L'ora che Steam ha fissato per l'aggiornamento di un gioco (secondi dal 1970), oppure 0.</summary>
+    public long Quando(int id)
+    {
+        lock (chiave)
+        {
+            return stati.GetValueOrDefault(id).Quando;
         }
     }
 
@@ -92,12 +101,16 @@ public sealed partial class Diretta(string steam)
             // Steam si è appena aperto: quello che c'è prima parla di un'altra volta
             Scorda();
         }
-        else if (CambiaStato().Match(riga) is { Success: true } trovato && int.TryParse(trovato.Groups[1].ValueSpan, CultureInfo.InvariantCulture, out var id))
+        else if (CambiaStato().Match(riga) is { Success: true } trovato && int.TryParse(trovato.Groups[2].ValueSpan, CultureInfo.InvariantCulture, out var id))
         {
-            var somma = trovato.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries).Aggregate(0L, (s, nome) => s | Nomi.GetValueOrDefault(nome));
-            if (somma != 0 && somme.GetValueOrDefault(id) != somma)
+            var somma = trovato.Groups[3].Value.Split(',', StringSplitOptions.TrimEntries).Aggregate(0L, (s, nome) => s | Nomi.GetValueOrDefault(nome));
+            // «Rimandato di tot secondi», a contare dall'ora della riga
+            var quando = long.TryParse(trovato.Groups[4].ValueSpan, CultureInfo.InvariantCulture, out var fra) &&
+                DateTime.TryParseExact(trovato.Groups[1].ValueSpan, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var ora)
+                ? new DateTimeOffset(ora).ToUnixTimeSeconds() + fra : 0;
+            if (somma != 0 && stati.GetValueOrDefault(id) != (somma, quando))
             {
-                somme[id] = somma;
+                stati[id] = (somma, quando);
                 Passi++;
             }
         }
@@ -105,14 +118,15 @@ public sealed partial class Diretta(string steam)
 
     private void Scorda()
     {
-        if (somme.Count > 0)
+        if (stati.Count > 0)
         {
-            somme.Clear();
+            stati.Clear();
             Passi++;
         }
     }
 
     // [2026-12-30 18:23:16] AppID 4020 state changed : Update Required,Update Queued,Update Running,Update Started, (Suspended)
-    [GeneratedRegex(@"\] AppID (\d+) state changed : ([^(]*)")]
+    // [2026-12-30 18:23:16] AppID 107100 state changed : Update Required,Fully Installed, (Update delayed for 364250 secs)
+    [GeneratedRegex(@"^\[([\d :-]+)\] AppID (\d+) state changed : ([^(]*)(?:\(Update delayed for (\d+) secs\))?")]
     private static partial Regex CambiaStato();
 }

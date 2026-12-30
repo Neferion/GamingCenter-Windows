@@ -6,6 +6,12 @@ Every version of Gaming Center, from the newest to the first. You can download t
 
 Made by Neferion & Claude AI.
 
+## 1.0.6 (December 30, 2026)
+
+- **Fixed**: an update that Steam had scheduled for another day showed as "waiting", while there was nothing in Steam's queue. Now the Updates page sorts games the way Steam's Downloads page does: what's downloading, what's paused, what's queued, what's scheduled and for when, and what isn't scheduled.
+- **Fixed**: if an old copy of a game was left in another Steam library, Gaming Center could look at that one, and report an update that didn't exist. Now it looks at the one Steam uses.
+- If you've set a game in Steam to update only when you launch it, it says so.
+
 ## 1.0.5 (December 30, 2026)
 
 - **Fixed**: old entries stayed among the game updates. An interrupted download still showed as "Downloading" even with Steam closed, and you couldn't start that game from here. Now, with Steam open, you see what it's doing at that moment: what's downloading, what's waiting and what's paused. When Steam is closed it says so, along with what's left to do.

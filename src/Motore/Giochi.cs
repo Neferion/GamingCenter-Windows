@@ -3,6 +3,11 @@ namespace GamingCenter.Motore;
 /// <summary>Un gioco come lo mostra la finestra: quello che sa il disco più quello che sa il negozio.</summary>
 public sealed record Gioco(int Id, string Nome, StatoGioco Stato)
 {
+    /// <summary>Se aspetta, in che sezione della pagina Download di Steam si trova.</summary>
+    public Turno Turno { get; init; }
+
+    /// <summary>L'ora fissata da Steam, se è programmato.</summary>
+    public long Quando { get; init; }
     public double? Avanzamento { get; init; }
 
     /// <summary>Quanto c'è da scaricare in tutto, se è in download.</summary>
@@ -179,6 +184,8 @@ public sealed class Giochi : IDisposable
         var logo = Figure(Immagine.Logo);
         return new Gioco(id, qui?.Nome is { } nome && scheda is null ? nome : scheda?.Nome ?? qui!.Nome, qui?.Stato ?? StatoGioco.Assente)
         {
+            Turno = qui?.Turno ?? Turno.Nessuno,
+            Quando = qui?.Quando ?? 0,
             Avanzamento = qui?.Avanzamento,
             Peso = qui is { Stato: StatoGioco.InArrivo } ? qui.Peso : 0,
             Acceso = acceso == id,

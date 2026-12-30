@@ -78,9 +78,17 @@ public sealed class ProveGiochi : IDisposable
         giochi.Riguarda(tutto: true);
         Assert.Equal(2, avvisi);
 
+        // Un aggiornamento che Steam rimanda arriva alla finestra con la sua ora, e non come se fosse in coda
+        (Turno, long) Cyberpunk() => giochi.Elenco().Giochi.Where(g => g.Id == 1091500).Select(g => (g.Turno, g.Quando)).Single();
+        Assert.Equal((Turno.Fuori, 0), Cyberpunk());
+        File.AppendAllText(Path.Combine(steam.Radice, "logs", "content_log.txt"), "[2026-12-30 18:16:05] AppID 1091500 state changed : Update Required,Fully Installed, (Update delayed for 3600 secs)\n");
+        giochi.Riguarda();
+        Assert.Equal((3, (Turno.Programmato, new DateTimeOffset(new DateTime(2026, 12, 30, 19, 16, 5, DateTimeKind.Local)).ToUnixTimeSeconds())), (avvisi, Cyberpunk()));
+
         windows.SteamAperto = false;
         giochi.Riguarda();
-        Assert.Equal((3, false, StatoGioco.InCoda), (avvisi, giochi.Elenco().SteamAperto, Dota()));
+        Assert.Equal((4, false, StatoGioco.InCoda), (avvisi, giochi.Elenco().SteamAperto, Dota()));
+        Assert.Equal((Turno.Nessuno, 0), Cyberpunk());
     }
 
     [Fact]
