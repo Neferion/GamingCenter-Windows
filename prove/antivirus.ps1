@@ -22,16 +22,36 @@ foreach ($file in $installatore, (Get-Item "$Cartella/programma/GamingCenter.exe
 }
 
 $defender = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+# Su una macchina appena accesa il suo servizio può essere ancora fermo: si aspetta che risponda
+for ($volta = 1; $volta -le 12 -and -not (Get-MpComputerStatus -ErrorAction SilentlyContinue).AMServiceEnabled; $volta++) {
+    Write-Host '   Defender non risponde ancora'
+    Start-Service WinDefend -ErrorAction SilentlyContinue
+    Start-Sleep 15
+}
 & $defender -SignatureUpdate | Out-Null
 Write-Host "   definizioni: $((Get-MpComputerStatus).AntivirusSignatureVersion)"
-function Guarda($cosa) { & $defender -Scan -ScanType 3 -File $cosa -DisableRemediation | Out-Host; $LASTEXITCODE }
+
+# Finisce con 2 sia quando trova un virus sia quando non riesce a guardare: in quel caso però dà il numero dell'errore, e si riprova
+function Guarda($cosa) {
+    for ($volta = 1; $volta -le 4; $volta++) {
+        $dice = & $defender -Scan -ScanType 3 -File $cosa -DisableRemediation 2>&1
+        $codice = $LASTEXITCODE
+        $dice | Out-Host
+        if (-not ($dice -match 'hr = 0x')) { return $(if ($codice -eq 0) { 'niente' } else { 'qualcosa' }) }
+        Start-Sleep 15
+    }
+    'non risponde'
+}
 
 # Prima si controlla che sia sveglio: è il finto virus che tutti gli antivirus conoscono, scritto a pezzi perché non trovi questo file
 $finto = "$env:TEMP\finto.com"
 [IO.File]::WriteAllText($finto, 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-' + 'TEST-FILE!$H+H*')
-Segna 'Defender è sveglio' ((Guarda $finto) -eq 2) ''
+$trova = Guarda $finto
+Segna 'Defender è sveglio' ($trova -eq 'qualcosa') "nel finto virus trova: $trova"
 Remove-Item $finto -Force -ErrorAction SilentlyContinue
-Segna "Defender non trova niente nell'installatore" ((Guarda $installatore.FullName) -eq 0) ''
-Segna 'Defender non trova niente nel programma' ((Guarda (Resolve-Path "$Cartella/programma").Path) -eq 0) ''
+$trova = Guarda $installatore.FullName
+Segna "Defender non trova niente nell'installatore" ($trova -eq 'niente') "trova: $trova"
+$trova = Guarda (Resolve-Path "$Cartella/programma").Path
+Segna 'Defender non trova niente nel programma' ($trova -eq 'niente') "trova: $trova"
 Write-Host "   sha256 $((Get-FileHash $installatore).Hash.ToLower())"
 exit [int]$male
