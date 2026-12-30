@@ -1123,7 +1123,7 @@ with sync_playwright() as p:
         subprocess.run(["taskkill", "/IM", f"{INSTALLATORE.stem}*", "/F"], capture_output=True)
         Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
     quali = os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0"
-    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q.split(): primi_avvii(p, int(q[1])) if q[0] == "avvii" else programmi(p, *q)) for q in quali.split(",")),
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q.split(): primi_avvii(p, int(q[1])) if q[0] == "avvii" else subprocess.run([sys.executable, "-u", str(QUI / "steam_vero.py"), str(CASA / "steamvero"), *q[1:]]) and None if q[0] == "steam" else programmi(p, *q)) for q in quali.split(",")),
                                  ("installatore", lambda: aggiorna_e_togli(p)), ("prima", lambda: da_quella_di_prima(p))) if solo in ("", n)]:
         try:
             if gc := prova():
