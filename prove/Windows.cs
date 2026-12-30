@@ -9,6 +9,7 @@ internal sealed class Windows(string? steam = null) : ISistema
     public List<string> Mostrati { get; } = [];
     public string? CartellaSteam => steam;
     public uint AccountSteam => 0;
+    public bool SteamAperto { get; set; }
     public int GiocoAcceso { get; set; }
     public Pc Pc { get; set; } = new("", "", "", 0, "");
     public List<string> File { get; } = [];

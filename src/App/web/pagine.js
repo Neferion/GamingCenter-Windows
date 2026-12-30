@@ -68,9 +68,9 @@ function scaffale(titolo, testo, azione) {
 }
 
 const segnoDi = gioco => stato.acceso === gioco.id ? ["avvia", t`In gioco`]
-    : { daAggiornare: ["rombo-mezzo", t`Da aggiornare`], inArrivo: ["installa", t`In download`], inPausa: ["pausa", t`In pausa`] }[gioco.stato];
+    : { daAggiornare: ["rombo-mezzo", t`Da aggiornare`], inArrivo: ["installa", t`In download`], inPausa: ["pausa", t`In pausa`], inCoda: ["installa", t`Da finire di scaricare`] }[gioco.stato];
 
-const firmaCopertina = g => [g.nome, g.stato, Math.round((g.avanzamento ?? 0) * 100), g.copertina, stato.acceso === g.id, g.minuti, g.ultima].join();
+const firmaCopertina = g => [g.nome, g.stato, g.avanzamento, g.peso, g.copertina, stato.acceso === g.id, stato.giochi.steamAperto, g.minuti, g.ultima].join();
 
 function copertina(gioco, { sotto, ...proprieta }) {
     const marca = segnoDi(gioco);
@@ -78,13 +78,13 @@ function copertina(gioco, { sotto, ...proprieta }) {
         el("span", { class: "carta" },
             figura(gioco.copertina, { riprova: true, riserva: () => el("span", { class: "scritta" }, gioco.nome) }),
             marca && el("span", { class: "segno", title: marca[1] }, segno(marca[0])),
-            gioco.stato === "inArrivo" && barra(gioco.avanzamento ?? null)),
+            gioco.stato === "inArrivo" && barra(null)),
         sotto && el("span", { class: "sotto" }, el("span", { class: "nome" }, gioco.nome), el("small", null, sotto)));
 }
 
 function prezzo(articolo) {
     if (articolo.mio) {
-        return el("span", { class: "prezzo" }, articolo.mio === "assente" ? t`Nella tua libreria` : t`Installato`);
+        return el("span", { class: "prezzo" }, articolo.mio === "pronto" || articolo.mio === "daAggiornare" ? t`Installato` : t`Nella tua libreria`);
     }
     if (articolo.gratis) {
         return el("span", { class: "prezzo" }, articolo.atteso ? t`In uscita` : t`Gratis`);
@@ -217,7 +217,7 @@ function bottoniDi(id) {
 
 // --- I tuoi giochi ------------------------------------------------------------------------------------
 
-const inViaggio = gioco => gioco.stato === "inArrivo" || gioco.stato === "inPausa";
+const inViaggio = gioco => ["inArrivo", "inPausa", "inCoda"].includes(gioco.stato);
 const FILTRI = { tutti: t`Tutti`, qui: t`Installati`, altrove: t`Da installare` };
 const ORDINI = {
     // Quelli in download davanti: sono i più recenti di tutti
@@ -276,12 +276,23 @@ export function giochi() {
     };
 }
 
-function sottotitolo(gioco) {
-    if (gioco.stato === "inArrivo") {
-        return gioco.avanzamento ? t`In download, ${Math.round(gioco.avanzamento * 100)}%` : t`In download`;
+/** Cosa ne sta facendo Steam. Mentre scarica non scrive da nessuna parte a che punto è: la percentuale c'è solo quando si ferma. */
+function daSteam(gioco) {
+    switch (gioco.stato) {
+        case "inArrivo":
+            return gioco.peso ? t`In download, ${spazio(gioco.peso)} in tutto` : t`In download`;
+        case "inPausa":
+            return gioco.avanzamento ? t`Download in pausa, ${Math.round(gioco.avanzamento * 100)}%` : t`Download in pausa`;
+        case "inCoda":
+            return stato.giochi.steamAperto ? t`Download in coda` : t`Da finire di scaricare`;
+        case "daAggiornare":
+            return stato.giochi.steamAperto ? t`Aggiornamento in coda` : t`Da aggiornare`;
     }
-    if (gioco.stato === "inPausa") {
-        return t`Download in pausa`;
+}
+
+function sottotitolo(gioco) {
+    if (inViaggio(gioco)) {
+        return daSteam(gioco);
     }
     if (ordine === "spazio" && gioco.spazio) {
         return spazio(gioco.spazio);
@@ -648,15 +659,17 @@ export function aggiornamenti() {
     const daSoli = el("p", { class: "da-soli" });
     const parteProgrammi = el("section", { class: "gruppo" }, el("h2", null, t`Programmi`), programmi);
     const parteDriver = el("section", { class: "gruppo" }, el("h2", null, t`Scheda video`), el("div", { class: "righe" }, rigaDriver()));
-    const parteGiochi = el("section", { class: "gruppo" }, el("h2", null, t`Giochi`), el("p", null, t`Li aggiorna Steam, quando il gioco è chiuso.`), giochiVecchi);
+    const comeStaSteam = el("div");
+    const parteGiochi = el("section", { class: "gruppo" }, el("h2", null, t`Giochi`), comeStaSteam, giochiVecchi);
+    let firmaSteam = "";
     const visti = new Set();
 
     const metti = vivo(programmi, p => p.id, () => "", p => riga(p, p.sezione));
-    const mettiGiochi = vivo(giochiVecchi, g => g.id, g => `${g.stato} ${Math.round((g.avanzamento ?? 0) * 100)}`, g => el("article", { class: "programma" },
+    const mettiGiochi = vivo(giochiVecchi, g => g.id, firmaCopertina, g => el("article", { class: "programma" },
         figura([...g.copertina, "icone/gioco.svg"]),
-        el("div", null, el("p", { class: "nome" }, g.nome), el("p", { class: "testo" }, g.stato === "daAggiornare" ? t`L'aggiornamento è in coda.` : sottotitolo(g)),
-            g.stato !== "daAggiornare" && barra(g.avanzamento ?? null)),
-        el("div", { class: "fare" }, bottone(t`Vedi i download`, () => prova("steam.scaricamenti"), { icona: "fuori" }))));
+        el("div", null, el("p", { class: "nome" }, g.nome), el("p", { class: "testo" }, daSteam(g)),
+            g.stato === "inArrivo" ? barra(null) : g.avanzamento > 0 && barra(g.avanzamento)),
+        stato.giochi.steamAperto && el("div", { class: "fare" }, bottone(t`Vedi i download`, () => prova("steam.scaricamenti"), { icona: "fuori" }))));
 
     function aggiorna() {
         avvisoWinget(guaio);
@@ -670,14 +683,22 @@ export function aggiornamenti() {
         const elenco = vociCatalogo().filter(p => visti.has(p.id));
         const autonomi = vociCatalogo().filter(p => p.daSolo && stato.programmi.get(p.id)?.presenza === "presente").map(p => p.nome);
         const daFare = vecchi().filter(p => !inCorso(stato.programmi.get(p.id).lavoro));
-        const inSteam = stato.giochi.giochi.filter(g => ["daAggiornare", "inArrivo", "inPausa"].includes(g.stato));
+        const { ceSteam, steamAperto } = stato.giochi;
+        const inSteam = stato.giochi.giochi.filter(g => g.stato === "daAggiornare" || inViaggio(g));
+        // Con Steam chiuso si sa solo quello che ha lasciato scritto: dirlo è meglio che far finta di sapere
+        if (firmaSteam !== `${steamAperto} ${inSteam.length > 0}`) {
+            firmaSteam = `${steamAperto} ${inSteam.length > 0}`;
+            comeStaSteam.replaceChildren(steamAperto ? el("p", null, t`Li aggiorna Steam, quando il gioco è chiuso.`)
+                : nota("rombo-vuoto", inSteam.length ? t`Steam è chiuso. Quando lo apri continua con questi.` : t`Steam è chiuso. Aprilo per sapere se i giochi hanno aggiornamenti.`,
+                    bottone(t`Apri Steam`, () => prova("steam.scaricamenti"), { icona: "avvia" })));
+        }
         metti(elenco);
         righe(programmi);
         righe(parteDriver);
         mettiGiochi(inSteam);
         parteDriver.hidden = !stato.driver;
         parteProgrammi.hidden = elenco.length === 0;
-        parteGiochi.hidden = inSteam.length === 0;
+        parteGiochi.hidden = !ceSteam || (steamAperto && inSteam.length === 0);
         daSoli.hidden = autonomi.length === 0;
         daSoli.textContent = autonomi.length === 1 ? t`${autonomi[0]} si aggiorna da solo, quindi qui non compare.` : t`${elenca(autonomi)} si aggiornano da soli, quindi qui non compaiono.`;
         tutto.hidden = daFare.length < 2;
@@ -687,7 +708,7 @@ export function aggiornamenti() {
             : quanti === 1 ? driver ? t`Un programma ha una versione nuova, e la scheda video un driver nuovo.` : t`Un programma ha una versione nuova.`
                 : quanti ? driver ? t`${quanti} programmi hanno una versione nuova, e la scheda video un driver nuovo.` : t`${quanti} programmi hanno una versione nuova.`
                     : driver ? t`C'è un driver nuovo per la scheda video.`
-                        : stato.guaio ? "" : inSteam.length ? t`I programmi sono tutti aggiornati.` : t`È tutto aggiornato, programmi e giochi.`;
+                        : stato.guaio ? "" : parteGiochi.hidden ? t`È tutto aggiornato, programmi e giochi.` : t`I programmi sono tutti aggiornati.`;
     }
 
     aggiorna();

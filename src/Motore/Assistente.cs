@@ -445,7 +445,8 @@ public sealed class Assistente(
             {
                 StatoGioco.Assente => "non installato",
                 StatoGioco.DaAggiornare => "installato, da aggiornare",
-                StatoGioco.InArrivo or StatoGioco.InPausa => "in download",
+                StatoGioco.InArrivo => "in download",
+                StatoGioco.InPausa or StatoGioco.InCoda => "da finire di scaricare",
                 _ => "installato",
             },
             g.Minuti == 0 ? "mai giocato" : $"{g.Minuti / 60.0:0.#} ore",
@@ -453,7 +454,8 @@ public sealed class Assistente(
             g.Spazio == 0 ? "-" : $"{g.Spazio / 1e9:0} GB",
             schede.TryGetValue(g.Id, out var scheda) ? string.Join(", ", scheda.Etichette) : "-"));
         return $"numero | nome | stato | tempo di gioco | ultima volta | spazio | genere\n{string.Join('\n', righe)}\n" +
-            "Mancano i giochi della libreria mai aperti e senza copertina sul disco, e quelli di altri negozi.";
+            "Mancano i giochi della libreria mai aperti e senza copertina sul disco, e quelli di altri negozi." +
+            (raccolta.SteamAperto ? "" : " Steam è chiuso: gli aggiornamenti e i download sono quelli che gli restavano da fare quando si è chiuso.");
     }
 
     private string IProgrammi()

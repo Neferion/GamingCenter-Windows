@@ -14,7 +14,7 @@ Fatto da Neferion & Claude AI. È il fratello del Gaming Center di [NeferOS](htt
 
 ## Cosa fa
 
-- **I tuoi giochi**: quelli di Steam, con copertine, tempo di gioco e spazio occupato. Da qui li avvii, li installi e li togli, e dietro a quello scelto parte il trailer, se in Windows le animazioni sono accese.
+- **I tuoi giochi**: quelli di Steam, con copertine, tempo di gioco e spazio occupato. Da qui li avvii, li installi e li togli, e dietro a quello scelto parte il trailer, se in Windows le animazioni sono accese. Con Steam aperto vedi anche cosa sta scaricando.
 - **Screenshot**: un album per gioco. Li trova dove li lasciano Steam, la NVIDIA App, AMD, Xbox Game Bar e i giochi che hanno un tasto loro, più le cartelle che aggiungi tu. Quelli in HDR (`.jxr`) si vedono con le luci giuste.
 - **Scopri**: i giochi più giocati, i più venduti nel tuo Paese, le offerte e le prossime uscite di Steam, con prezzi, recensioni, immagini e trailer.
 - **Negozi, mod e addon, strumenti, emulatori e cloud gaming**: più di 70 voci. Quelle su winget si installano da qui, insieme a quello che serve per farle funzionare, come .NET, e sempre da qui si aggiornano e si disinstallano. Le altre ti portano al sito ufficiale o al Microsoft Store. Se un programma può costarti l'account di un gioco, c'è scritto.

@@ -26,6 +26,11 @@ INSTALLATI = [
     (311290, "SpellForce 3 Reforced", 4, 48, 2520, 26, '"SharedDepots"\n\t{\n\t\t"1416261" "1416260"\n\t}'),
     # Gli presta i file e basta: per Steam non è installato, anche se ha una scheda con il segno dell'aggiornamento
     (1416260, "SpellForce 3 Versus Edition", 70, 0, 2520, 26, '"LastOwner" "0"\n\t"InstalledDepots"\n\t{\n\t\t"1416261" { "manifest" "1" "size" "1" }\n\t}'),
+    # Lasciato a metà dallo Steam di un Linux che usa lo stesso disco: qui è installato e non ha niente da scaricare
+    (1142710, "Total War: WARHAMMER III", 1030, 119, 9300, 2, '"buildid" "21210000"\n\t"TargetBuildID" "21210000"\n\t"BytesToDownload" "0"\n\t"BytesDownloaded" "0"'),
+    # Anche questi li mette Linux, per far girare i giochi di Windows
+    (1493710, "Proton Experimental", 1538, 0, 0, 0, '"BytesToDownload" "0"\n\t"BytesDownloaded" "0"'),
+    (4183110, "Steam Linux Runtime 4.0", 1538, 0, 0, 0, '"BytesToDownload" "0"\n\t"BytesDownloaded" "0"'),
     (228980, "Steamworks Common Redistributables", 4, 1, 0, 0, ""),
 ]
 # giocati ma non più installati

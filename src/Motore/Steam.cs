@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace GamingCenter.Motore;
 
@@ -7,13 +8,23 @@ public enum StatoGioco
     /// <summary>Nella libreria, ma non su questo PC.</summary>
     Assente,
     Pronto,
+
+    /// <summary>Si può giocare, e c'è un aggiornamento che aspetta.</summary>
     DaAggiornare,
+
+    /// <summary>Steam lo sta scaricando in questo momento.</summary>
     InArrivo,
     InPausa,
+
+    /// <summary>Il download è cominciato o deve cominciare, ma adesso è fermo.</summary>
+    InCoda,
 }
 
-/// <summary>Un gioco che Steam ha su questo PC, letto dal suo appmanifest.</summary>
-public sealed record Installato(int Id, string Nome, StatoGioco Stato, double? Avanzamento, long Spazio, string Cartella, long Ultima);
+/// <summary>
+/// Un gioco che Steam ha su questo PC, letto dal suo appmanifest. Avanzamento c'è solo se è in pausa: mentre scarica, sul disco Steam non lo
+/// scrive. Peso è quanto c'è da scaricare in tutto.
+/// </summary>
+public sealed record Installato(int Id, string Nome, StatoGioco Stato, double? Avanzamento, long Peso, long Spazio, string Cartella, long Ultima);
 
 /// <summary>Quanto e quando si è giocato: minuti in tutto, minuti nelle ultime due settimane, ultima volta (secondi dal 1970).</summary>
 public sealed record Partite(int Minuti, int Recenti, long Ultima);
@@ -30,25 +41,30 @@ public enum Immagine
 }
 
 /// <summary>Quello che Steam scrive sul disco: librerie, giochi, partite e immagini. Si legge e basta.</summary>
-public sealed class Steam(string cartella)
+public sealed partial class Steam(string cartella)
 {
+    // I pezzi di StateFlags che servono qui, con i nomi che Steam gli dà
+    internal const long Uninstalled = 1;
+    internal const long UpdateRequired = 2;
+    internal const long FullyInstalled = 4;
+    internal const long UpdateQueued = 8;
+    internal const long SharedOnly = 64;
+    internal const long UpdateRunning = 256;
+    internal const long UpdatePaused = 512;
+    internal const long UpdateStarted = 1024;
+
     // Pezzi che Steam installa per conto suo, e che non sono giochi
     private static readonly HashSet<int> NonGiochi = [228980, 250820, 1070560, 1391110, 1628350];
 
     private const long ZeroDegliAccount = 76561197960265728;
-
-    // I pezzi di StateFlags che servono qui, con i nomi che Steam gli dà
-    private const long UpdateRequired = 2;
-    private const long FullyInstalled = 4;
-    private const long SharedOnly = 64;
-    private const long UpdatePaused = 512;
-    private const long UpdateStarted = 1024;
 
     private static readonly string[] DellAggiornamento = ["buildid", "TargetBuildID", "ScheduledAutoUpdate", "BytesToDownload", "BytesDownloaded"];
 
     private (long Quando, IReadOnlyDictionary<int, Partite> Cosa)? partiteLette;
 
     public string Cartella { get; } = cartella;
+
+    public Diretta Diretta { get; } = new(cartella);
 
     public static bool CiSta(string? cartella) =>
         !string.IsNullOrEmpty(cartella) && Directory.Exists(Path.Combine(cartella, "steamapps"));
@@ -70,13 +86,16 @@ public sealed class Steam(string cartella)
         return [.. trovate.Select(p => Path.Combine(Path.GetFullPath(p), "steamapps")).Distinct(confronto).Where(Directory.Exists)];
     }
 
-    /// <summary>I giochi su questo PC. Racconta riceve il perché di quelli da aggiornare, e di quelli lasciati fuori.</summary>
-    public IReadOnlyList<Installato> Installati(Action<string>? racconta = null)
+    /// <summary>
+    /// I giochi su questo PC. Se Steam è aperto conta quello che sta facendo adesso, altrimenti l'ultimo stato che ha lasciato sul disco. Racconta
+    /// riceve il perché di quelli da aggiornare, e di quelli lasciati fuori.
+    /// </summary>
+    public IReadOnlyList<Installato> Installati(bool aperto = false, Action<string>? racconta = null)
     {
         var giochi = new Dictionary<int, Installato>();
         foreach (var file in Manifesti())
         {
-            if (LeggiManifesto(file, racconta) is { } gioco)
+            if (LeggiManifesto(file, aperto, racconta) is { } gioco)
             {
                 giochi[gioco.Id] = gioco;
             }
@@ -252,7 +271,7 @@ public sealed class Steam(string cartella)
         }
     }
 
-    private static Installato? LeggiManifesto(string file, Action<string>? racconta)
+    private Installato? LeggiManifesto(string file, bool aperto, Action<string>? racconta)
     {
         var campi = Vdf.DaFile(file)?["AppState"];
         var id = (int)(campi?.Numero("appid") ?? 0);
@@ -260,41 +279,55 @@ public sealed class Steam(string cartella)
         {
             return null;
         }
-        var somma = campi.Numero("StateFlags");
-        var stato = Stato(somma, CeUnAggiornamento(campi));
-        if (stato is StatoGioco.Assente)
+        var nome = campi.Testo("name");
+        if (DiLinux().IsMatch(nome))
         {
-            racconta?.Invoke($"{id} {campi.Testo("name")}: presta solo dei file a un altro gioco, StateFlags {somma}");
+            racconta?.Invoke($"{id} {nome}: serve solo a Linux");
             return null;
         }
-        if ((somma & UpdateRequired) != 0 && stato is StatoGioco.DaAggiornare or StatoGioco.Pronto)
+        var scritta = campi.Numero("StateFlags");
+        var adesso = aperto ? Diretta.Somma(id) : null;
+        // Che stia scaricando lo dice solo la diretta. Chi presta dei file e basta è segnato sul disco
+        var somma = adesso is { } viva ? viva | (scritta & SharedOnly) : scritta & ~UpdateRunning;
+        var stato = Stato(somma, (adesso & (UpdateQueued | UpdateRunning | UpdatePaused)) > 0 || CeUnAggiornamento(campi));
+        if (stato is not StatoGioco.Pronto || (scritta & (UpdateRequired | UpdatePaused | UpdateStarted)) != 0)
         {
-            racconta?.Invoke($"{id} {campi.Testo("name")}: {(stato is StatoGioco.Pronto ? "ha il segno dell'aggiornamento ma niente da scaricare" : "da aggiornare")}, " +
-                string.Join(", ", DellAggiornamento.Prepend("StateFlags").Select(c => $"{c} {campi.Numero(c)}")));
+            var come = stato switch
+            {
+                StatoGioco.Assente when (somma & SharedOnly) != 0 => "presta solo dei file a un altro gioco",
+                StatoGioco.Assente => "disinstallato",
+                StatoGioco.DaAggiornare => "da aggiornare",
+                StatoGioco.InArrivo => "in download",
+                StatoGioco.InPausa => "in pausa",
+                StatoGioco.InCoda => "da finire di scaricare",
+                _ => "ha il segno di un aggiornamento, ma niente da scaricare",
+            };
+            racconta?.Invoke($"{id} {nome}: {come}, StateFlags {scritta}{(adesso is null ? "" : $" e adesso {adesso}")}, " +
+                string.Join(", ", DellAggiornamento.Select(c => $"{c} {campi.Numero(c)}")));
         }
-        double? avanzamento = null;
-        if (stato is StatoGioco.InArrivo or StatoGioco.InPausa && campi.Numero("BytesToDownload") is > 0 and var tutti)
+        if (stato is StatoGioco.Assente)
         {
-            avanzamento = Math.Clamp((double)campi.Numero("BytesDownloaded") / tutti, 0, 1);
+            return null;
         }
-        var nome = campi.Testo("name") is { Length: > 0 } scritto ? scritto : $"Gioco {id}";
+        var tutti = campi.Numero("BytesToDownload");
+        double? avanzamento = stato is StatoGioco.InPausa && tutti > 0 ? Math.Clamp((double)campi.Numero("BytesDownloaded") / tutti, 0, 1) : null;
         var dove = Path.Combine(Path.GetDirectoryName(file)!, "common", campi.Testo("installdir"));
-        return new Installato(id, nome, stato, avanzamento, campi.Numero("SizeOnDisk"), dove, campi.Numero("LastPlayed"));
+        return new Installato(id, nome.Length > 0 ? nome : $"Gioco {id}", stato, avanzamento, tutti, campi.Numero("SizeOnDisk"), dove, campi.Numero("LastPlayed"));
     }
 
     /// <summary>
     /// StateFlags è una somma. Un gioco che presta soltanto dei file a un altro ha una scheda anche lui, ma per Steam non è installato: succede
-    /// a FINAL FANTASY XIV quando c'è solo la prova gratuita. E il segno dell'aggiornamento da solo non basta, perché può restare acceso
-    /// quando non c'è niente da scaricare.
+    /// a FINAL FANTASY XIV quando c'è solo la prova gratuita. Un aggiornamento cominciato non vuol dire che stia scaricando, e i segni
+    /// dell'aggiornamento da soli non bastano, perché possono restare accesi quando non c'è niente da scaricare.
     /// </summary>
     public static StatoGioco Stato(long somma, bool ceUnAggiornamento) => somma switch
     {
-        _ when (somma & SharedOnly) != 0 => StatoGioco.Assente,
-        _ when (somma & UpdatePaused) != 0 => StatoGioco.InPausa,
-        _ when (somma & UpdateStarted) != 0 => StatoGioco.InArrivo,
-        _ when (somma & FullyInstalled) == 0 => StatoGioco.InArrivo,
-        _ when (somma & UpdateRequired) != 0 && ceUnAggiornamento => StatoGioco.DaAggiornare,
-        _ => StatoGioco.Pronto,
+        _ when (somma & (SharedOnly | Uninstalled)) != 0 => StatoGioco.Assente,
+        // Quando si apre un gioco Steam ricontrolla i suoi file: gira un attimo anche se non c'è niente da aggiornare
+        _ when (somma & UpdateRunning) != 0 && (somma & (UpdateRequired | UpdateStarted)) != 0 => StatoGioco.InArrivo,
+        _ when (somma & FullyInstalled) == 0 => (somma & UpdatePaused) != 0 ? StatoGioco.InPausa : StatoGioco.InCoda,
+        _ when !ceUnAggiornamento || (somma & (UpdateRequired | UpdatePaused | UpdateStarted)) == 0 => StatoGioco.Pronto,
+        _ => (somma & UpdatePaused) != 0 ? StatoGioco.InPausa : StatoGioco.DaAggiornare,
     };
 
     /// <summary>Un aggiornamento che c'è davvero ha una versione da raggiungere, un'ora fissata o qualcosa ancora da scaricare.</summary>
@@ -302,6 +335,10 @@ public sealed class Steam(string cartella)
         (campi.Numero("TargetBuildID") is not 0 and var nuova && nuova != campi.Numero("buildid")) ||
         campi.Numero("ScheduledAutoUpdate") > 0 ||
         campi.Numero("BytesToDownload") > campi.Numero("BytesDownloaded");
+
+    // Gli strumenti con cui Steam fa girare i giochi su Linux. Su un disco in comune con Linux ci sono anche qui
+    [GeneratedRegex(@"^(Proton (\d|Experimental|Hotfix|Next|BattlEye|EasyAntiCheat)|Steam Linux Runtime)")]
+    private static partial Regex DiLinux();
 
     private static uint NumeroDi(Vdf utente) =>
         long.TryParse(utente.Nome, out var lungo) && lungo > ZeroDegliAccount ? (uint)(lungo - ZeroDegliAccount) : 0;

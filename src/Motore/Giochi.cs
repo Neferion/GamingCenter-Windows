@@ -4,6 +4,9 @@ namespace GamingCenter.Motore;
 public sealed record Gioco(int Id, string Nome, StatoGioco Stato)
 {
     public double? Avanzamento { get; init; }
+
+    /// <summary>Quanto c'è da scaricare in tutto, se è in download.</summary>
+    public long Peso { get; init; }
     public bool Acceso { get; init; }
     public long Spazio { get; init; }
     public int Minuti { get; init; }
@@ -18,8 +21,11 @@ public sealed record Gioco(int Id, string Nome, StatoGioco Stato)
     public string? Assaggio { get; init; }
 }
 
-/// <summary>Falso in Completa vuol dire che stanno ancora arrivando nomi e copertine dal negozio.</summary>
-public sealed record Raccolta(bool CeSteam, string? Persona, bool Completa, IReadOnlyList<Gioco> Giochi);
+/// <summary>
+/// Falso in Completa vuol dire che stanno ancora arrivando nomi e copertine dal negozio. Con Steam chiuso, quello che c'è da aggiornare è
+/// l'ultimo che Steam ha scritto, e può essere cambiato.
+/// </summary>
+public sealed record Raccolta(bool CeSteam, bool SteamAperto, string? Persona, bool Completa, IReadOnlyList<Gioco> Giochi);
 
 /// <summary>I giochi di Steam di questo PC, sempre aggiornati.</summary>
 public sealed class Giochi : IDisposable
@@ -36,6 +42,8 @@ public sealed class Giochi : IDisposable
     private bool interrotta;
     private long riprovaAlle;
     private int acceso;
+    private bool aperto;
+    private string guaio = "";
     private IReadOnlyList<Gioco> ultimi = [];
 
     public Giochi(ISistema sistema, Negozio negozio, Diario diario)
@@ -67,6 +75,16 @@ public sealed class Giochi : IDisposable
     /// <summary>I giochi installati a cui si è giocato per ultimi, com'erano l'ultima volta che li si è letti: qui il disco non si tocca.</summary>
     public IEnumerable<Gioco> Recenti => ultimi.Where(g => g is { Ultima: > 0, Stato: StatoGioco.Pronto or StatoGioco.DaAggiornare });
 
+    /// <summary>Guarda subito, senza aspettare il prossimo giro. Se lo chiede la persona si rilegge tutto, anche se non sembra cambiato niente.</summary>
+    public void Riguarda(bool tutto = false)
+    {
+        Guarda();
+        if (tutto)
+        {
+            Cambiati?.Invoke();
+        }
+    }
+
     public void Sorveglia() => _ = Task.Run(async () =>
     {
         try
@@ -97,11 +115,11 @@ public sealed class Giochi : IDisposable
         var qui = Steam;
         if (qui is null)
         {
-            return new Raccolta(false, null, true, []);
+            return new Raccolta(false, false, null, true, []);
         }
         var chi = qui.Chi(sistema.AccountSteam);
         var partite = qui.Partite(chi);
-        var installati = qui.Installati(Racconta).ToDictionary(g => g.Id);
+        var installati = qui.Installati(aperto, Racconta).ToDictionary(g => g.Id);
         var schede = negozio.Pronti(installati.Keys.Union(qui.InLibreria(chi)));
         var giochi = new List<Gioco>();
         foreach (var gioco in installati.Values)
@@ -120,7 +138,7 @@ public sealed class Giochi : IDisposable
             }
         }
         ultimi = [.. giochi.OrderByDescending(g => g.Ultima).ThenBy(g => g.Nome, StringComparer.CurrentCultureIgnoreCase)];
-        return new Raccolta(true, chi?.Nome, completa, ultimi);
+        return new Raccolta(true, aperto, chi?.Nome, completa, ultimi);
     }
 
     public void Avvia(int id) => sistema.Apri($"steam://rungameid/{id}");
@@ -162,6 +180,7 @@ public sealed class Giochi : IDisposable
         return new Gioco(id, qui?.Nome is { } nome && scheda is null ? nome : scheda?.Nome ?? qui!.Nome, qui?.Stato ?? StatoGioco.Assente)
         {
             Avanzamento = qui?.Avanzamento,
+            Peso = qui is { Stato: StatoGioco.InArrivo } ? qui.Peso : 0,
             Acceso = acceso == id,
             Spazio = qui?.Spazio ?? 0,
             Minuti = partite?.Minuti ?? 0,
@@ -199,12 +218,17 @@ public sealed class Giochi : IDisposable
             var dove = sistema.CartellaSteam;
             var adesso = Motore.Steam.CiSta(dove) ? Steam is { } gia && gia.Cartella == dove ? gia : new Steam(dove!) : null;
             var gioco = sistema.GiocoAcceso;
-            var nuova = adesso is null ? "" : $"{adesso.Cartella} {adesso.Impronta()} {sistema.AccountSteam} {gioco}";
+            var va = adesso is not null && sistema.SteamAperto;
+            if (va)
+            {
+                adesso!.Diretta.Leggi();
+            }
+            var nuova = adesso is null ? "" : $"{adesso.Cartella} {adesso.Impronta()} {va} {adesso.Diretta.Passi} {sistema.AccountSteam} {gioco}";
             bool cambiato, partito;
             lock (chiave)
             {
                 (cambiato, partito) = (nuova != impronta, gioco != acceso);
-                (steam, impronta, acceso) = (adesso, nuova, gioco);
+                (steam, impronta, acceso, aperto) = (adesso, nuova, gioco, va);
             }
             if (partito)
             {
@@ -219,9 +243,14 @@ public sealed class Giochi : IDisposable
                 }
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
         {
-            diario.Scrivi("steam", e);
+            // Qualunque cosa succeda si riprova al prossimo giro: se ci si fermasse qui, i giochi resterebbero com'erano
+            if (guaio != e.Message)
+            {
+                guaio = e.Message;
+                diario.Scrivi("steam", e);
+            }
         }
     }
 

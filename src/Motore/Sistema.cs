@@ -31,6 +31,9 @@ public interface ISistema
     /// <summary>Chi è entrato adesso in Steam, 0 se è chiuso.</summary>
     uint AccountSteam { get; }
 
+    /// <summary>Vero se Steam è aperto, anche solo vicino all'orologio.</summary>
+    bool SteamAperto { get; }
+
     /// <summary>Il gioco di Steam acceso in questo momento, 0 se nessuno.</summary>
     int GiocoAcceso { get; }
 

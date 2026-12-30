@@ -394,7 +394,7 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 
 .gruppo + .gruppo { margin-top: 34px; }
 .gruppo > h2 { margin-bottom: 4px; }
-.gruppo > p, .da-soli { color: var(--testo-piano); max-width: 68ch; }
+.gruppo > p, .gruppo > div > p, .da-soli { color: var(--testo-piano); max-width: 68ch; }
 .da-soli { margin-top: 34px; }
 .righe { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 0 40px; margin-top: 8px; }
 .programma { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; min-height: 84px; padding: 12px 0; border-bottom: 1px solid #222a4e; }
@@ -417,6 +417,7 @@ select { height: 34px; padding: 0 10px; border: 0; border-radius: 8px; backgroun
 .nota { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; padding: 14px 18px; border-radius: 10px; background: var(--piano); }
 .nota p { flex: 1; min-width: 0; }
 .nota > svg { color: var(--oro); }
+.gruppo > div > .nota { margin: 12px 0 8px; }
 .strisce > div > .nota { margin: 26px var(--margine) 0; }
 .strisce > div > .scaffale:first-child { margin-top: 32px; }
 .testa-scopri { padding-bottom: 0; }

@@ -10,12 +10,14 @@ public sealed class ProveGiochi : IDisposable
     private readonly string cartella = Directory.CreateTempSubdirectory("gc-giochi").FullName;
     private readonly Rete rete = new();
     private readonly HttpClient cliente;
+    private readonly Windows windows;
     private readonly Giochi giochi;
 
     public ProveGiochi()
     {
         cliente = new HttpClient(rete);
-        giochi = new Giochi(new Windows(steam.Radice), new Negozio(cliente, cartella), new Diario(Path.Combine(cartella, "diario.txt"))) { Attesa = TimeSpan.Zero };
+        windows = new Windows(steam.Radice);
+        giochi = new Giochi(windows, new Negozio(cliente, cartella), new Diario(Path.Combine(cartella, "diario.txt"))) { Attesa = TimeSpan.Zero };
     }
 
     public void Dispose()
@@ -51,8 +53,34 @@ public sealed class ProveGiochi : IDisposable
         Assert.DoesNotContain(giochi.Elenco().Giochi, g => g.Id == 1416260);
         giochi.Elenco();
         var diario = File.ReadAllLines(Path.Combine(cartella, "diario.txt"));
-        Assert.Single(diario, r => r.EndsWith("1416260 SpellForce 3 Versus Edition: presta solo dei file a un altro gioco, StateFlags 70", StringComparison.Ordinal));
+        Assert.Single(diario, r => r.Contains("1416260 SpellForce 3 Versus Edition: presta solo dei file a un altro gioco, StateFlags 70", StringComparison.Ordinal));
+        Assert.Single(diario, r => r.EndsWith("1493710 Proton Experimental: serve solo a Linux", StringComparison.Ordinal));
         Assert.Single(diario, r => r.Contains("1091500 Cyberpunk 2077: da aggiornare, StateFlags 6, buildid 16, TargetBuildID 17", StringComparison.Ordinal));
+    }
+
+    /// <summary>Apre Steam, comincia un download, Steam si chiude: la finestra lo sa ogni volta, senza che nessuno tocchi le schede sul disco.</summary>
+    [Fact]
+    public void Segue_steam_mentre_lavora()
+    {
+        var avvisi = 0;
+        giochi.Cambiati += () => avvisi++;
+        StatoGioco Dota() => giochi.Elenco().Giochi.Single(g => g.Id == 570).Stato;
+        Assert.False(giochi.Elenco().SteamAperto);
+        Assert.Equal(StatoGioco.InCoda, Dota());
+
+        windows.SteamAperto = true;
+        steam.Scrivi("logs/content_log.txt", "[2026-12-30 18:16:00] Client version: 1797911874\n[2026-12-30 18:16:01] AppID 570 state changed : Update Required,Update Queued,Update Running,Update Started,\n");
+        giochi.Riguarda();
+        Assert.Equal((1, true, StatoGioco.InArrivo), (avvisi, giochi.Elenco().SteamAperto, Dota()));
+
+        giochi.Riguarda();
+        Assert.Equal(1, avvisi);
+        giochi.Riguarda(tutto: true);
+        Assert.Equal(2, avvisi);
+
+        windows.SteamAperto = false;
+        giochi.Riguarda();
+        Assert.Equal((3, false, StatoGioco.InCoda), (avvisi, giochi.Elenco().SteamAperto, Dota()));
     }
 
     [Fact]

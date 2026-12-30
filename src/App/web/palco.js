@@ -22,6 +22,8 @@ export function frase(gioco) {
             return t`Steam lo sta scaricando.`;
         case "inPausa":
             return t`Il download è in pausa.`;
+        case "inCoda":
+            return stato.giochi.steamAperto ? t`Il download è in coda su Steam.` : t`Il download non è finito. Steam lo continua quando lo apri.`;
         case "daAggiornare":
             return insieme(t`C'è un aggiornamento: Steam lo scarica prima di farti giocare.`, storia);
         case "assente":
@@ -39,6 +41,7 @@ function principale(gioco) {
     switch (gioco.stato) {
         case "inArrivo":
         case "inPausa":
+        case "inCoda":
             return gemma(t`Vedi il download`, () => prova("steam.scaricamenti"), { icona: "installa" });
         case "assente":
             return gemma(t`Installa`, () => prova("gioco.installa", { id: gioco.id }), { icona: "installa" });
@@ -98,15 +101,14 @@ export class Palco {
     /** Un gioco della libreria. Si può richiamare quando cambia qualcosa: rifà solo quello che è diverso. */
     mostra(gioco) {
         this.#sfondo(gioco.sfondo, gioco.trailer);
-        this.#racconta(gioco.nome, gioco.logo, [gioco.stato, gioco.minuti, gioco.ultima, stato.acceso === gioco.id].join(), () => [
+        this.#racconta(gioco.nome, gioco.logo, [gioco.stato, gioco.avanzamento, gioco.minuti, gioco.ultima, stato.acceso === gioco.id, stato.giochi.steamAperto].join(), () => [
             el("p", { class: "frase" }, frase(gioco)),
-            this.progresso = gioco.stato === "inArrivo" || gioco.stato === "inPausa" ? barra(gioco.avanzamento ?? null) : null,
+            gioco.stato === "inArrivo" ? barra(null) : gioco.avanzamento > 0 && barra(gioco.avanzamento),
             el("div", { class: "azioni" },
                 principale(gioco),
                 gioco.trailer && bottone(t`Trailer`, () => apriCinema(gioco.id, 0), { icona: "avvia" }),
                 this.intero ? altreAzioni(gioco) : bottone(t`Dettagli`, () => vai(`gioco/${gioco.id}`))),
         ]);
-        this.progresso?.metti(gioco.avanzamento ?? null);
     }
 
     /** Un gioco del negozio che non è nella libreria. */

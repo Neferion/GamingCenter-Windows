@@ -6,6 +6,13 @@ Tutte le versioni di Gaming Center, dalla più nuova alla prima. Dalla 1.0 in po
 
 Fatto da Neferion & Claude AI.
 
+## 1.0.5 (30 dicembre 2026)
+
+- **Corretto**: fra gli aggiornamenti dei giochi restavano cose vecchie. Un download interrotto risultava «In download» anche a Steam chiuso, e quel gioco da qui non si poteva avviare. Adesso, con Steam aperto, si vede quello che sta facendo in quel momento: cosa scarica, cosa è in coda e cosa è in pausa. Con Steam chiuso c'è scritto, insieme a quello che gli resta da fare.
+- **Corretto**: se lo stesso disco lo usa anche Steam su Linux, fra i giochi comparivano Proton e Steam Linux Runtime, che su Windows non servono.
+- Mentre un gioco si scarica vedi quanto pesa. La percentuale c'è solo quando il download è in pausa: finché scarica Steam non la scrive sul disco, e quella che si vedeva prima restava ferma.
+- **Controlla adesso** rilegge anche i giochi.
+
 ## 1.0.4 (29 dicembre 2026)
 
 - **Corretto**: fra gli aggiornamenti poteva comparire un gioco che non aveva niente da aggiornare. È successo con SpellForce 3 Versus Edition. Certi giochi prestano soltanto dei file a un altro: Steam ne tiene una scheda, ma non li conta fra quelli installati. Adesso fa così anche il Gaming Center.

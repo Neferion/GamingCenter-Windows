@@ -61,6 +61,31 @@ internal sealed class SistemaWindows : ISistema
         }
     }
 
+    /// <summary>
+    /// Steam scrive nel registro il numero del suo processo. Se il PC si spegne di colpo ci resta quello vecchio, quindi si guarda anche se c'è
+    /// ancora e se è davvero lui.
+    /// </summary>
+    public bool SteamAperto
+    {
+        get
+        {
+            using var chiave = Registry.CurrentUser.OpenSubKey(ChiaveSteam + @"\ActiveProcess");
+            if (chiave?.GetValue("pid") is not int numero || numero == 0)
+            {
+                return false;
+            }
+            try
+            {
+                using var processo = Process.GetProcessById(numero);
+                return processo.ProcessName.StartsWith("steam", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+            {
+                return false;
+            }
+        }
+    }
+
     public int GiocoAcceso
     {
         get

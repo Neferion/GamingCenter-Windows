@@ -52,7 +52,7 @@ public sealed record Impostazioni
 /// </summary>
 public sealed class Centro : IDisposable
 {
-    public const string Versione = "1.0.4";
+    public const string Versione = "1.0.5";
 
     private readonly string cartella;
     private readonly ISistema sistema;
@@ -136,7 +136,7 @@ public sealed class Centro : IDisposable
     }
 
     /// <summary>La finestra è tornata davanti: si guarda cosa è cambiato intanto.</summary>
-    public Task Riguarda() => Task.WhenAll(Driver.Riguarda(), Programmi.Riguarda());
+    public Task Riguarda() => Task.WhenAll(Driver.Riguarda(), Programmi.Riguarda(), Task.Run(() => Giochi.Riguarda()));
 
     /// <summary>Vero solo la prima volta: dopo, la persona sa dove ritrovarlo.</summary>
     public bool Presentati()
@@ -209,7 +209,7 @@ public sealed class Centro : IDisposable
         ["programmi"] = _ => Subito(StatoProgrammi()),
         ["programmi.controlla"] = async _ =>
         {
-            await Task.WhenAll(Programmi.Controlla(), Driver.Controlla(), Proprio.Controlla());
+            await Task.WhenAll(Programmi.Controlla(), Driver.Controlla(), Proprio.Controlla(), Task.Run(() => Giochi.Riguarda(tutto: true)));
             return StatoProgrammi();
         },
 

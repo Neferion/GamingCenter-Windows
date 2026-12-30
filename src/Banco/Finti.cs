@@ -9,6 +9,7 @@ public sealed class SistemaFinto(string? steam, Catalogo catalogo) : ISistema
 
     public string? CartellaSteam { get; set; } = steam;
     public uint AccountSteam => 0;
+    public bool SteamAperto { get; set; }
     public int GiocoAcceso { get; set; }
     public List<string> Aperti { get; } = [];
 

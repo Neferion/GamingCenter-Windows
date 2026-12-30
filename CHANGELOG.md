@@ -6,6 +6,13 @@ Every version of Gaming Center, from the newest to the first. You can download t
 
 Made by Neferion & Claude AI.
 
+## 1.0.5 (December 30, 2026)
+
+- **Fixed**: old entries stayed among the game updates. An interrupted download still showed as "Downloading" even with Steam closed, and you couldn't start that game from here. Now, with Steam open, you see what it's doing at that moment: what's downloading, what's waiting and what's paused. When Steam is closed it says so, along with what's left to do.
+- **Fixed**: if Steam on Linux uses the same drive, Proton and Steam Linux Runtime showed up among the games. They do nothing on Windows.
+- While a game downloads, you see how big the download is. The percentage is there only when it's paused: Steam doesn't write it to disk while downloading, and the one you saw before never moved.
+- **Check now** also looks at the games again.
+
 ## 1.0.4 (December 29, 2026)
 
 - **Fixed**: a game with nothing to update could show up among the updates. It happened with SpellForce 3 Versus Edition. Some games only lend files to another one: Steam keeps a record of them, but doesn't count them as installed. Now Gaming Center doesn't either.

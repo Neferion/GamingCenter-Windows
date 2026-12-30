@@ -10,6 +10,7 @@ Il Windows di GitHub è in inglese: l'installatore e la prima apertura si provan
 """
 import base64
 import ctypes
+import io
 import json
 import os
 import re
@@ -18,6 +19,8 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
+import zipfile
 from ctypes import wintypes
 from pathlib import Path
 
@@ -331,6 +334,11 @@ def acceso(gioco):
     subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam", "/v", "RunningAppID", "/t", "REG_DWORD", "/d", str(gioco), "/f"], check=True, capture_output=True)
 
 
+def steam_aperto(pid):
+    """E anche il numero del suo processo. Se finisce di colpo ci resta quello vecchio."""
+    subprocess.run(["reg", "add", r"HKCU\Software\Valve\Steam\ActiveProcess", "/v", "pid", "/t", "REG_DWORD", "/d", str(pid), "/f"], check=True, capture_output=True)
+
+
 # --- L'installatore ---
 
 def finestre(titolo):
@@ -577,8 +585,8 @@ def con_i_giochi(p):
     gc = Programma(p, base / "dati", base / "steam", "NVIDIA GeForce RTX 4090|610.47")
     g = gc.pagina
     segna("si apre", gc.h and g, f"{gc.avvio:.1f} secondi")
-    segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() == 9, 30), g.locator(".fila .copertina").count())
-    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 9, 30))
+    segna("trova i giochi", aspetta(lambda: g.locator(".fila .copertina").count() == 10, 30), g.locator(".fila .copertina").count())
+    segna("arrivano le copertine", aspetta(lambda: g.evaluate("[...document.querySelectorAll('.fila .copertina img')].filter(i => i.naturalWidth > 100).length") == 10, 30))
     segna("parte il trailer", *trailer(g, 40))
     fermo = lambda: g.evaluate("document.querySelector('.palco video').paused")
     g.emulate_media(reduced_motion="reduce")
@@ -639,10 +647,7 @@ def con_i_giochi(p):
             segna("mod e addon, con i loghi di chi li fa", loghi and g.locator(".programma").count() == 13, g.locator(".gruppo h2").all_inner_texts())
             foto("mod")
         if nome == "aggiornamenti":
-            # Anche SpellForce 3 Versus Edition ha il segno dell'aggiornamento, ma presta solo dei file a SpellForce 3 Reforced
-            nomi = g.locator(".gruppo", has_text="Li aggiorna Steam").locator(".nome").all_inner_texts()
-            segna("fra i giochi da aggiornare c'è solo chi ha un aggiornamento", sorted(nomi) == ["Cyberpunk 2077", "Path of Exile 2"], nomi)
-            foto("aggiornamenti")
+            aggiornamenti_di_steam(gc, base / "steam")
     del_driver(gc, "NVIDIA", "610.47")
     lingue(gc)
     gc.vai("impostazioni")
@@ -729,6 +734,87 @@ TAGLIATE = """() => [...document.querySelectorAll('.voci button')].filter(b => {
     era || b.removeAttribute('aria-current');
     return tagliata;
 }).map(b => b.textContent)"""
+
+
+def giochi_da_aggiornare(gc):
+    """La parte dei giochi nella pagina Aggiornamenti: cosa dice in cima, e il testo accanto a ogni nome."""
+    parte = gc.pagina.locator(".gruppo", has=gc.pagina.locator("h2", has_text="Giochi"))
+    if not parte.is_visible():
+        return "", {}
+    return parte.locator(":scope > div").first.inner_text().split("\n")[0], dict(zip(parte.locator(".nome").all_inner_texts(), parte.locator(".testo").all_inner_texts()))
+
+
+def aggiornamenti_di_steam(gc, steam):
+    """Quello che dice Steam in quel momento, non quello che è rimasto scritto sul disco."""
+    # Hanno il segno dell'aggiornamento anche SpellForce 3 Versus Edition, che presta solo dei file, e Total War: WARHAMMER III, Proton e il suo
+    # runtime, lasciati lì dallo Steam di un Linux
+    dice = giochi_da_aggiornare(gc)
+    segna("con Steam chiuso dice cosa gli restava da fare, e nient'altro", "Steam è chiuso" in dice[0]
+          and dice[1] == {"Cyberpunk 2077": "Da aggiornare", "Path of Exile 2": "Da finire di scaricare"}, dice)
+    foto("aggiornamenti-steam-chiuso")
+    gc.vai("gioco/1142710", 2.5)
+    segna("un gioco lasciato a metà da Linux si può avviare", gc.pagina.locator(".palco button", has_text="Gioca").count() == 1, gc.pagina.inner_text(".palco .detto").replace("\n", " "))
+    gc.vai("aggiornamenti")
+
+    diario = steam / "logs/content_log.txt"
+    diario.parent.mkdir(exist_ok=True)
+
+    def scrive(*righe):
+        with open(diario, "a", encoding="utf-8", newline="\r\n") as f:
+            f.writelines(f"[2026-12-30 18:16:00] {r}\n" for r in righe)
+    # Un programma che non fa niente, e si chiama come lui
+    subprocess.run(["powershell", "-NoProfile", "-c", "Add-Type -OutputType ConsoleApplication -OutputAssembly '" + str(steam / "steam.exe")
+                    + "' -TypeDefinition 'class Steam { static void Main() { System.Threading.Thread.Sleep(600000); } }'"], check=True)
+    processo = subprocess.Popen([str(steam / "steam.exe")])
+    steam_aperto(processo.pid)
+    scrive("Client version: 1797911874", "AppID 2694490 state changed : Update Required,Update Queued,Update Running,Update Started,")
+    segna("si apre Steam e scarica: lo dice da solo", aspetta(lambda: (d := giochi_da_aggiornare(gc)) and d[1] == {"Cyberpunk 2077": "Aggiornamento in coda", "Path of Exile 2": "In download, 104,9 GB in tutto"}, 8), giochi_da_aggiornare(gc))
+    foto("aggiornamenti")
+    scrive("AppID 2694490 state changed : Update Required,Update Paused,Update Started,")
+    segna("il download va in pausa", aspetta(lambda: giochi_da_aggiornare(gc)[1].get("Path of Exile 2") == "Download in pausa, 38%", 8), giochi_da_aggiornare(gc))
+    scrive("AppID 2694490 state changed : Fully Installed,", "AppID 1091500 state changed : Fully Installed,")
+    segna("quando ha finito tutto non resta niente", aspetta(lambda: giochi_da_aggiornare(gc) == ("", {}), 8), giochi_da_aggiornare(gc))
+    processo.kill()
+    segna("si chiude Steam, e lo dice", aspetta(lambda: "Steam è chiuso" in giochi_da_aggiornare(gc)[0], 8), giochi_da_aggiornare(gc))
+
+
+def steam_vero(p, app="4020"):
+    """Il Gaming Center accanto a uno Steam vero che scarica: SteamCMD, quello di Valve per i server, che non chiede un account.
+
+    Si lancia da GitHub scrivendo «steam» al posto dei programmi da provare."""
+    print("\n== Accanto a uno Steam vero che scarica")
+    base = CASA / "steamcmd"
+    zipfile.ZipFile(io.BytesIO(urllib.request.urlopen("https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip", timeout=60).read())).extractall(base)
+    comando = [str(base / "steamcmd.exe"), "+login", "anonymous", "+app_info_update", "1"]
+    for _ in range(2):
+        subprocess.run([*comando, "+quit"], capture_output=True, timeout=300)
+    gc = Programma(p, CASA / "gc-vero", base, "NVIDIA GeForce RTX 4090|610.47")
+    gc.vai("aggiornamenti")
+
+    def scarica():
+        processo = subprocess.Popen([*comando, "+app_update", app, "+quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        steam_aperto(processo.pid)
+        return processo
+    dice = lambda: next(iter(giochi_da_aggiornare(gc)[1].values()), "")
+    stati = lambda: [r for r in (base / "logs/content_log.txt").read_text(encoding="utf-8", errors="replace").splitlines() if f"AppID {app} state changed" in r][-1]
+    segna("a Steam chiuso non inventa niente", giochi_da_aggiornare(gc) == ("Steam è chiuso. Aprilo per sapere se i giochi hanno aggiornamenti.", {}), giochi_da_aggiornare(gc))
+    processo = scarica()
+    segna("comincia a scaricare", aspetta(lambda: "Update Running" in stati() and dice().startswith("In download"), 40), (dice(), stati()))
+    segna("dice quanto c'è da scaricare", aspetta(lambda: " GB in tutto" in dice(), 20), dice())
+    time.sleep(5)
+    foto("40-scarica")
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(processo.pid)], capture_output=True)
+    chiuso = aspetta(lambda: "Steam è chiuso" in giochi_da_aggiornare(gc)[0] and dice() == "Da finire di scaricare", 8)
+    segna("se si chiude di colpo non dice più che scarica", chiuso, (giochi_da_aggiornare(gc), stati()))
+    foto("41-chiuso-di-colpo")
+    processo = scarica()
+    segna("si riapre, e riprende", aspetta(lambda: " GB in tutto" in dice(), 40), dice())
+    finito = aspetta(lambda: processo.poll() is not None, 420, 1)
+    segna("finisce, e fra gli aggiornamenti non c'è più", finito and aspetta(lambda: not giochi_da_aggiornare(gc)[1], 8), (giochi_da_aggiornare(gc), stati()))
+    segna("nessun errore nella pagina", not gc.errori, gc.errori)
+    gc.scelte(chiudendo="normale")
+    gc.chiudi()
+    return gc
 
 
 def stretta(gc):
@@ -1123,7 +1209,7 @@ with sync_playwright() as p:
         subprocess.run(["taskkill", "/IM", f"{INSTALLATORE.stem}*", "/F"], capture_output=True)
         Persona([str(INSTALLATORE), "/VERYSILENT", "/SUPPRESSMSGBOXES"]).wait(120)
     quali = os.environ.get("GC_PROGRAMMA") or "moonlight MoonlightGameStreamingProject.Moonlight 6.1.0.0"
-    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q.split(): primi_avvii(p, int(q[1])) if q[0] == "avvii" else programmi(p, *q)) for q in quali.split(",")),
+    for prova in [f for n, f in (("giochi", lambda: con_i_giochi(p)), *(("programmi", lambda q=q.split(): primi_avvii(p, int(q[1])) if q[0] == "avvii" else steam_vero(p, *q[1:]) if q[0] == "steam" else programmi(p, *q)) for q in quali.split(",")),
                                  ("installatore", lambda: aggiorna_e_togli(p)), ("prima", lambda: da_quella_di_prima(p))) if solo in ("", n)]:
         try:
             if gc := prova():
